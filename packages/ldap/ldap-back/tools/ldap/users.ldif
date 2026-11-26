@@ -1,0 +1,91 @@
+dn: ou=people,dc=example,dc=test
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=group,dc=example,dc=test
+objectClass: organizationalUnit
+ou: group
+
+dn: cn=Implementaciones,ou=group,dc=example,dc=test
+objectClass: posixGroup
+cn: Implementaciones
+gidNumber: 1000
+memberUid: ldap.user
+
+dn: cn=ldap.user,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+cn: ldap.user
+sn: User
+uid: ldap.user
+uidNumber: 1000
+gidNumber: 1000
+homeDirectory: /home/ldap.user
+mail: ldap.user@example.test
+userPassword: Directory-Test-Only-42!
+
+dn: cn=alice\,admin,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+cn: alice,admin
+sn: Admin
+uid: alice
+uidNumber: 1001
+gidNumber: 1000
+homeDirectory: /home/alice
+mail: alice@example.test
+userPassword: Directory-Test-Only-42!
+
+dn: cn=no-group,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+cn: no-group
+sn: No Group
+uid: no-group
+uidNumber: 1002
+gidNumber: 2000
+homeDirectory: /home/unmapped
+mail: no-group@example.test
+userPassword: Directory-Test-Only-42!
+
+dn: cn=Primary Operations,ou=group,dc=example,dc=test
+objectClass: posixGroup
+cn: Primary Operations
+cn: Operations Alias
+gidNumber: 3000
+
+dn: cn=namecollision,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+cn: namecollision
+sn: Test
+uid: namecollision
+uidNumber: 1003
+gidNumber: 1000
+homeDirectory: /home/namecollision
+mail: name-collision@example.test
+userPassword: Directory-Test-Only-42!
+
+dn: cn=mail-collision,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+cn: mail-collision
+sn: Test
+uid: mail-collision
+uidNumber: 1004
+gidNumber: 1000
+homeDirectory: /home/mail-collision
+mail: mail-collision@example.test
+userPassword: Directory-Test-Only-42!
+
+dn: cn=ambiguous-group,ou=people,dc=example,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+cn: ambiguous-group
+sn: Test
+uid: ambiguous-group
+uidNumber: 1005
+gidNumber: 3000
+homeDirectory: /home/ambiguous-group
+mail: ambiguous-group@example.test
+userPassword: Directory-Test-Only-42!

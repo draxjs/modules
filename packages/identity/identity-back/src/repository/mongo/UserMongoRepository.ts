@@ -77,7 +77,7 @@ class UserMongoRepository extends AbstractMongoRepository<IUser,IUserCreate,IUse
     async findByUsernameWithPassword(username: string): Promise<IUser> {
         const user = await UserModel
             .findOne({username: username})
-            .select('+password')
+            .select('+password +authSubject')
             .populate(['role','tenant'])
             .lean(this._lean)
             .exec()
@@ -86,7 +86,7 @@ class UserMongoRepository extends AbstractMongoRepository<IUser,IUserCreate,IUse
 
     async findByIdWithPassword(id: string): Promise<IUser> {
         const user = await UserModel.findById(id)
-            .select('+password')
+            .select('+password +authSubject')
             .populate(['role','tenant'])
             .lean(this._lean)
             .exec()

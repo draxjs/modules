@@ -21,6 +21,7 @@ import {DynamicEntityRoutes, DynamicEntityRecordRoutes} from "@drax/dynamic-back
 import {DashboardRoutes} from "@drax/dashboard-back";
 import {AuditRoutes} from "@drax/audit-back";
 import {SettingRoutes} from "@drax/settings-back";
+import {LdapRoutes} from '@drax/ldap-back';
 import {AILogRoutes,AIRoutes, DraxAgentRoutes, AgentSessionRoutes, TTSRoutes, TTSVoiceRoutes} from "@drax/ai-back";
 import {CrudSavedQueryFastifyRoutes} from "@drax/crud-back";
 
@@ -43,6 +44,7 @@ function YogaFastifyServerFactory(rootDir:string) {
 
 
     server.fastifyRegister(UserRoutes)
+    server.fastifyRegister(LdapRoutes)
     server.fastifyRegister(RoleRoutes)
     server.fastifyRegister(TenantRoutes)
     server.fastifyRegister(UserApiKeyRoutes)

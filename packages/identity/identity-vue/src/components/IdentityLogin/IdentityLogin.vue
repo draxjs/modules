@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed, ref, type PropType} from 'vue'
 import {useAuth} from '../../composables/useAuth.js'
 import IdentityProfileView from "../IdentityProfileView/IdentityProfileView.vue";
 import {useI18n} from "vue-i18n";
@@ -11,7 +11,8 @@ const {t, te} = useI18n()
 const {login, isAuthenticated} = useAuth()
 
 
-defineProps({
+const props = defineProps({
+  authenticate: Function as PropType<(username: string, password: string, rememberMe?: boolean) => Promise<void>>,
   recovery: {type: Boolean, default: false},
   register: {type: Boolean, default: false},
 }
@@ -32,8 +33,9 @@ async function submitLogin() {
   try {
     loading.value = true
     authError.value = ''
-    if (isRememberMeEnabled() && rememberMe.value) await login(username.value, password.value, true)
-    else await login(username.value, password.value)
+    const authenticate = props.authenticate ?? login
+    if (isRememberMeEnabled() && rememberMe.value) await authenticate(username.value, password.value, true)
+    else await authenticate(username.value, password.value)
     emit('loginSuccess')
   } catch (e) {
     const error = e as Error

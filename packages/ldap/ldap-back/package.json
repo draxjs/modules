@@ -1,0 +1,46 @@
+{
+  "name": "@drax/ldap-back",
+  "version": "0.1.0",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "ISC",
+  "main": "dist/index.js",
+  "types": "types/index.d.ts",
+  "files": [
+    "dist",
+    "types"
+  ],
+  "dependencies": {
+    "@drax/common-back": "^3.58.0",
+    "@drax/identity-back": "^3.71.0",
+    "@drax/ldap-share": "^0.1.0",
+    "ldapts": "9.2.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "peerDependencies": {
+    "better-sqlite3": "^11.0.0 || ^12.0.0",
+    "fastify": "^5.7.1",
+    "graphql": "^16.8.2",
+    "mongoose": "^8.23.0",
+    "zod": "^4.3.5"
+  },
+  "scripts": {
+    "prepublish": "tsc && npm run copygql",
+    "copygql": "copyfiles -u 1 ./**/*.graphql dist/",
+    "test": "vitest run",
+    "testLdapIntegration": "node tools/ldap/run-integration.mjs"
+  },
+  "devDependencies": {
+    "@graphql-tools/merge": "^9.0.0",
+    "@types/node": "^25.2.3",
+    "copyfiles": "^2.4.1",
+    "graphql-yoga": "^5.3.1",
+    "mongodb-memory-server": "^10.1.4",
+    "typescript": "^5.9.3",
+    "vitest": "^3.0.8"
+  }
+}

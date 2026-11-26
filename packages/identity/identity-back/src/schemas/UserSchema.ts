@@ -1,5 +1,5 @@
 import {RoleSchema} from "./RoleSchema.js"
-import {email, iso,  object, string, boolean, array, record, any} from "zod"
+import {email, iso,  object, string, boolean, array, record, any, union} from "zod"
 
 const UserBaseSchema = object({
     name: string({error: "validation.required"})
@@ -23,6 +23,12 @@ const UserCreateSchema = UserBaseSchema.extend({
 
 
 const UserUpdateSchema = UserBaseSchema.partial();
+
+const UserProfileUpdateSchema = UserUpdateSchema.extend({
+    avatar: string().optional(),
+    groups: union([array(string()), string()]).optional(),
+    origin: string().optional()
+});
 
 const UserSchema = UserBaseSchema
     .extend({
@@ -54,4 +60,5 @@ export {
     UserSchema,
     UserCreateSchema,
     UserUpdateSchema,
+    UserProfileUpdateSchema,
 }

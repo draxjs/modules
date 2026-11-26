@@ -12,6 +12,7 @@ import InitializeAudit from "./InitializeAudit.js";
 import {projectPasswordPolicy} from "./data/policies/PasswordPolicy.js";
 import {projectTenantDeleteGuard} from "./data/policies/TenantDeleteGuard.js";
 import {initializeAgent} from "./InitializeAgent.js";
+import {SetupLdap} from '@drax/ldap-back';
 
 
 async function SetupDrax(){
@@ -27,6 +28,8 @@ async function SetupDrax(){
         const mongooseConector = new MongooseConector(mongooseUri)
         await mongooseConector.connect()
     }
+
+    await SetupLdap()
 
     //Setup Permissions
     InitializePermissions()
