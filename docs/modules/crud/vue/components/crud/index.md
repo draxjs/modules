@@ -28,6 +28,7 @@ Los eventos se reemiten desde `CrudForm`, por lo que la página consumidora pued
 - `item.<key>`: customiza una celda puntual del listado.
 - `item`: personaliza el item completo cuando se usa galería.
 - `item.actions`: agrega o reemplaza acciones por registro.
+- `dialog-toolbar-actions`: agrega botones en la barra del diálogo, antes del botón de cerrar. Recibe `{ form, operation }`.
 - `tools`: contenido adicional dentro del dialog.
 - `form`: reemplaza el formulario completo.
 - `field.<name>`: personaliza un campo puntual del formulario.
@@ -38,6 +39,10 @@ Los eventos se reemiten desde `CrudForm`, por lo que la página consumidora pued
 - Elige entre `CrudListTable` y `CrudListGallery` según `entity.listMode` y el breakpoint `xs`.
 - Mantiene `CrudDialog` sincronizado con `useCrud(entity)`.
 - Inserta `CrudNotify` para feedback simple de operación.
+
+En modo vista, **Ver JSON** muestra el registro con las referencias por ID. **Copiar JSON** copia el contenido que se ve en pantalla. El `_id` del registro se omite por defecto y se puede agregar con **Incluir _id**.
+
+En modo creación, **Crear desde JSON** carga un objeto pegado en el formulario para revisarlo y guardarlo con el flujo habitual. Si el objeto incluye `_id`, se envía al proveedor junto con los demás valores del formulario.
 
 ## Ejemplo
 

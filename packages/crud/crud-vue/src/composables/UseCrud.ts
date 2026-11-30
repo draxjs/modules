@@ -473,6 +473,35 @@ export function useCrud(entity: IEntityCrud) {
         return castFields(entity.fields, initializeFormDefaults(entity.fields, item))
     }
 
+    function getFormJson(includeId = false): string {
+        const item = {...form.value}
+        if (!includeId) {
+            delete item._id
+        }
+        return JSON.stringify(item, null, 2)
+    }
+
+    function applyFormJson(json: string): boolean {
+        let item: unknown
+        try {
+            item = JSON.parse(json)
+        } catch {
+            return false
+        }
+
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+            return false
+        }
+
+        const values = cast({...entity.form, ...item})
+        if (!Object.prototype.hasOwnProperty.call(item, '_id')) {
+            delete values._id
+        }
+        store.setForm(values)
+        store.resetErrors()
+        return true
+    }
+
     function onView(item: object) {
         store.setOperation("view")
         store.setForm(cast(cloneItem(item)))
@@ -669,7 +698,7 @@ export function useCrud(entity: IEntityCrud) {
         onView, onCreate, onEdit, onDelete, onCancel, onSubmit, resetCrudStore,
         onViewAt, onEditAt, onDeleteAt, navigateView, resolveViewIndex, openItemAt,
         dialog,  notify, error, paginationError, message, formValid,
-        form, getForm, setForm,
+        form, getForm, setForm, getFormJson, applyFormJson,
         operation, getOperation, setOperation,
         currentViewIndex, canNavigateItems, canNavigatePrev, canNavigateNext,
         loading, itemsPerPage, page, sortBy, search, totalItems, items,

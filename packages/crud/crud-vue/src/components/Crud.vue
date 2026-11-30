@@ -8,6 +8,7 @@ import CrudForm from "./CrudForm.vue";
 import CrudRouteForm from "./CrudRouteForm.vue";
 import CrudNotify from "./CrudNotify.vue";
 import CrudDialog from "./CrudDialog.vue";
+import CrudRecordJson from "./CrudRecordJson.vue";
 import CrudAiButton from "./buttons/CrudAiButton.vue";
 import CrudDialogNextButton from "./buttons/CrudDialogNextButton.vue";
 import CrudDialogPrevButton from "./buttons/CrudDialogPrevButton.vue";
@@ -275,6 +276,15 @@ watch(dialog, (value) => {
             :entity="entity"
             v-model="aiExpanded"
         />
+
+        <crud-record-json
+            v-if="dialog && (operation === 'create' || operation === 'view')"
+            :key="operation"
+            :entity="entity"
+            :operation="operation"
+        />
+
+        <slot name="dialog-toolbar-actions" v-bind="{form, operation}" />
       </template>
 
       <slot name="tools">

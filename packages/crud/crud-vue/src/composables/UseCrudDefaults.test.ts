@@ -260,3 +260,69 @@ describe('EntityCrud.form defaults integration', () => {
     expect(definitions.find(entry => entry.name === 'partial')?.default).toEqual({preferences: {theme: 'dark'}})
   })
 })
+
+describe('useCrud record JSON', () => {
+  it('copies populated relations as IDs and creates a new record from the same JSON', async () => {
+    const entity = new DefaultsEntity('RecordJson', [
+      field('id', {name: '_id'}),
+      field('ref', {name: 'owner'}),
+      field('array.ref', {name: 'reviewers'}),
+      field('object', {
+        name: 'details', objectFields: [field('ref', {name: 'category'})],
+      }),
+      field('array.object', {
+        name: 'questions', objectFields: [field('array.ref', {name: 'options'})],
+      }),
+    ])
+    const create = vi.fn(async item => ({...item, _id: 'new-id'}))
+    vi.spyOn(entity, 'provider', 'get').mockReturnValue({
+      create,
+      paginate: vi.fn(async () => ({items: [], total: 0})),
+    } as unknown as EntityCrud['provider'])
+
+    const crud = setupCrud(entity)
+    const item = {
+      _id: 'original-id',
+      owner: {_id: 'owner-id', name: 'Owner'},
+      reviewers: [{_id: 'reviewer-id', name: 'Reviewer'}, 'second-reviewer'],
+      details: {category: {_id: 'category-id'}},
+      questions: [{_id: 'question-id', options: [{_id: 'option-id'}]}],
+    }
+    crud.onView(item)
+
+    const json = crud.getFormJson()
+    const values = {
+      owner: 'owner-id',
+      reviewers: ['reviewer-id', 'second-reviewer'],
+      details: {category: 'category-id'},
+      questions: [{_id: 'question-id', options: ['option-id']}],
+    }
+    expect(JSON.parse(json)).toEqual(values)
+    const jsonWithId = crud.getFormJson(true)
+    expect(JSON.parse(jsonWithId)).toEqual({...values, _id: 'original-id'})
+    expect(crud.form.value._id).toBe('original-id')
+    expect(item.owner).toEqual({_id: 'owner-id', name: 'Owner'})
+
+    crud.onCreate()
+    expect(crud.applyFormJson(JSON.stringify(item))).toBe(true)
+    expect(crud.form.value).toEqual({...values, _id: 'original-id'})
+    expect(crud.applyFormJson(jsonWithId)).toBe(true)
+    expect(crud.form.value._id).toBe('original-id')
+    expect(crud.applyFormJson(json)).toBe(true)
+    expect(crud.operation.value).toBe('create')
+    expect(create).not.toHaveBeenCalled()
+
+    expect(await crud.onSubmit(crud.form.value)).toEqual({status: 'created', item: {...values, _id: 'new-id'}})
+    expect(create).toHaveBeenCalledWith(values)
+  })
+
+  it.each(['{', '[]', 'null', '1', '"text"'])('keeps the create draft intact for %s', json => {
+    const crud = setupCrud()
+    crud.onCreate()
+    const draft = crud.form.value
+
+    expect(crud.applyFormJson(json)).toBe(false)
+    expect(crud.form.value).toBe(draft)
+    expect(crud.dialog.value).toBe(true)
+  })
+})

@@ -40,10 +40,10 @@ const title = computed(() => {
   >
     <v-card id="crud-dialog-card" class="crud-dialog__card">
       <v-toolbar id="crud-dialog-toolbar" class="crud-dialog__toolbar">
-        <v-toolbar-title id="crud-dialog-title" class="crud-dialog__title">{{title}}</v-toolbar-title>
-        <v-spacer></v-spacer>
+        <v-toolbar-title id="crud-dialog-title" class="crud-dialog__title flex-grow-0">{{title}}</v-toolbar-title>
         <slot name="toolbar-actions"></slot>
-        <v-btn id="crud-dialog-close-button" class="crud-dialog__close-button" icon @click="dialog = false"><v-icon>mdi-close</v-icon></v-btn>
+        <v-spacer></v-spacer>
+        <v-btn id="crud-dialog-close-button" class="crud-dialog__close-button" icon="mdi-close" :aria-label="t('action.close')" @click="dialog = false" />
       </v-toolbar>
       <v-card-text id="crud-dialog-content" class="crud-dialog__content">
         <slot></slot>

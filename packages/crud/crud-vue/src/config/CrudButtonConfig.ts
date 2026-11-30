@@ -4,6 +4,7 @@ export type CrudButtonName =
     "ai"
     | "columns"
     | "create"
+    | "createFromJson"
     | "createOnTheFly"
     | "delete"
     | "dialogNext"
@@ -16,7 +17,8 @@ export type CrudButtonName =
     | "refresh"
     | "savedQueries"
     | "update"
-    | "view";
+    | "view"
+    | "viewJson";
 
 export type CrudButtonRounded = boolean | string | number;
 export type CrudButtonVariant = "flat" | "text" | "elevated" | "outlined" | "plain" | "tonal";
@@ -40,6 +42,7 @@ const crudButtonDefaultStyles: Record<CrudButtonName, CrudButtonStyle> = {
     ai: {icon: "mdi-robot-outline", variant: "text"},
     columns: {icon: "mdi-view-column", variant: "text"},
     create: {icon: "mdi-plus", variant: "text"},
+    createFromJson: {icon: "mdi-file-import-outline", variant: "text"},
     createOnTheFly: {icon: "mdi-plus", variant: "text"},
     delete: {icon: "mdi-delete", variant: "text", color: "red"},
     dialogNext: {icon: "mdi-chevron-right", variant: "text"},
@@ -53,6 +56,7 @@ const crudButtonDefaultStyles: Record<CrudButtonName, CrudButtonStyle> = {
     savedQueries: {icon: "mdi-content-save-cog", variant: "text"},
     update: {icon: "mdi-pencil", variant: "text", color: "blue"},
     view: {icon: "mdi-magnify", variant: "text", color: "teal"},
+    viewJson: {icon: "mdi-code-json", variant: "text"},
 };
 
 const crudButtonsConfigGlobalKey = "__draxCrudVueCrudButtonsConfig";
