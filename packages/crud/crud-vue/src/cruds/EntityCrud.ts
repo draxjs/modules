@@ -268,7 +268,7 @@ class EntityCrud implements IEntityCrud {
   }
 
   get containerFluid() {
-    return false
+    return true
   }
 
   get cardDensity(): 'default' | 'comfortable' | 'compact' | undefined {
@@ -344,7 +344,7 @@ class EntityCrud implements IEntityCrud {
   }
 
   get isRouteFormEnable(): boolean{
-    return true
+    return false
   }
 
   get navigationOperations(): IEntityCrudOperation[] {

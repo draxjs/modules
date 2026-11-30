@@ -220,12 +220,17 @@ const generateMenus = (entity: IEntitySchema) => {
 
 export const TemplateEntityCrud = (entity: IEntitySchema) => `
 import {EntityCrud, useCrudStore} from "@drax/crud-vue";
-import type{
+import type {
   IDraxCrudProvider,
+  IDraxFieldFilter,
   IEntityCrud,
   IEntityCrudField,
+  IEntityCrudFieldVariant,
   IEntityCrudFilter,
-  IEntityCrudHeader, 
+  IEntityCrudForm,
+  IEntityCrudHeader,
+  IEntityCrudOnInput,
+  IEntityCrudOperation,
   IEntityCrudPermissions,
   IEntityCrudRefs,
   IEntityCrudRules
@@ -253,7 +258,15 @@ class ${entity.name}Crud extends EntityCrud implements IEntityCrud {
     return ${entity.name}Crud.singleton
   }
 
-  get permissions(): IEntityCrudPermissions{
+  get identifier(): string {
+    return '_id'
+  }
+
+  get i18nName(): string {
+    return super.i18nName
+  }
+
+  get permissions(): IEntityCrudPermissions {
     return {
       manage: '${entity.name.toLowerCase()}:manage', 
       view: '${entity.name.toLowerCase()}:view', 
@@ -273,7 +286,7 @@ class ${entity.name}Crud extends EntityCrud implements IEntityCrud {
     return this.headers.map(header => header.key)
   }
   
-  get actionHeaders():IEntityCrudHeader[]{
+  get actionHeaders(): IEntityCrudHeader[] {
     return [
       {
         title: 'action.actions',
@@ -286,71 +299,119 @@ class ${entity.name}Crud extends EntityCrud implements IEntityCrud {
     ]
   }
 
-  get provider(): IDraxCrudProvider<any, any, any>{
+  get provider(): IDraxCrudProvider<any, any, any> {
     return ${entity.name}Provider.instance
   }
   
-  get refs(): IEntityCrudRefs{
+  get refs(): IEntityCrudRefs {
     return {
       ${generateRefs(entity.schema)}
     }
   }
 
-  get rules():IEntityCrudRules{
+  get rules(): IEntityCrudRules {
     return {
       ${generateRules(entity.schema)}
     }
   }
 
-  get fields(): IEntityCrudField[]{
+  get onInputs(): IEntityCrudOnInput {
+    return {}
+  }
+
+  get fields(): IEntityCrudField[] {
     return [
         ${generateFields(entity.schema)}
     ]
   }
   
-  get filters():IEntityCrudFilter[]{
+  get createFields(): IEntityCrudField[] {
+    return super.createFields
+  }
+
+  get updateFields(): IEntityCrudField[] {
+    return super.updateFields
+  }
+
+  get viewFields(): IEntityCrudField[] {
+    return super.viewFields
+  }
+
+  get deleteFields(): IEntityCrudField[] {
+    return super.deleteFields
+  }
+
+  get form(): IEntityCrudForm {
+    return super.form
+  }
+
+  get filters(): IEntityCrudFilter[] {
     return [
       //{name: '_id', type: 'string', label: 'ID', default: '', operator: 'eq' },
     ]
   }
   
-  get isViewable(){
+  get formFilters(): IDraxFieldFilter[] {
+    return super.formFilters
+  }
+
+  get sortBy(): string | undefined {
+    return undefined
+  }
+
+  get sortOrder(): 'desc' | 'asc' {
+    return 'asc'
+  }
+
+  get isViewable() {
     return true
   }
 
-  get isEditable(){
+  get isEditable() {
     return true
   }
 
-  get isCreatable(){
+  get isCreatable() {
     return true
   }
 
-  get isDeletable(){
+  get isDeletable() {
     return true
   }
 
-  get isExportable(){
+  get isExportable() {
     return true
   }
 
-  get exportFormats(){
+  get exportFormats() {
     return ['CSV', 'JSON']
   }
 
-  get exportHeaders(){
+  get exportHeaders() {
     return ['_id']
   }
 
-  get exportPretty(){
+  get exportFileName() {
+    return 'export'
+  }
+
+  get exportPretty() {
     return true
   }
 
-  get isImportable(){
+  get isImportable() {
     return false
   }
   
+  get isRecordJsonEnabled(): boolean {
+    return true
+  }
+
   get isColumnSelectable() {
+    return true
+  }
+
+  get isRefreshable() {
     return true
   }
 
@@ -358,52 +419,148 @@ class ${entity.name}Crud extends EntityCrud implements IEntityCrud {
     return true
   }
 
-  get importFormats(){
+  get importFormats() {
     return ['CSV', 'JSON']
   }
 
-  get dialogFullscreen(){
+  get dialogFullscreen() {
     return false
   }
   
-  get tabs() {
+  get dialogMaxWidth() {
+    return ''
+  }
+
+  get dialogZindex() {
+    return 1999
+  }
+
+  get tabs(): string[] {
     return [
      ${generateTabs(entity)}
     ]
   }
   
-  get menus() {
+  get menus(): string[] {
     return [
      ${generateMenus(entity)}
     ]
   }
   
+  get sections(): string[] {
+    return []
+  }
+
+  get menuMaxHeight() {
+    return '300px'
+  }
+
   get searchEnable() {
     return true
   }
 
-   get filtersEnable(){
+  get isFilterable() {
     return true
   }
 
-  get dynamicFiltersEnable(){
+  get filtersEnable() {
     return true
   }
 
-  get isAiAssistable(){
+  get dynamicFiltersEnable() {
+    return true
+  }
+
+  get filterButtons() {
+    return true
+  }
+
+  get applyFilterClass() {
+    return 'bg-primary'
+  }
+
+  get cleanFilterClass() {
+    return 'text-grey'
+  }
+
+  get containerFluid() {
+    return true
+  }
+
+  get cardDensity(): 'default' | 'comfortable' | 'compact' | undefined {
+    return undefined
+  }
+
+  get cardClass(): string {
+    return ''
+  }
+
+  get toolbarDensity(): 'default' | 'comfortable' | 'compact' | undefined {
+    return undefined
+  }
+
+  get toolbarClass(): string {
+    return 'bg-primary'
+  }
+
+  get tableDensity(): 'default' | 'comfortable' | 'compact' | undefined {
+    return undefined
+  }
+
+  get headerProps() {
+    return {class: 'bg-primary'}
+  }
+
+  get tableStriped(): null | 'odd' | 'even' {
+    return 'even'
+  }
+
+  get footerClass() {
+    return 'bg-primary'
+  }
+
+  get isAiAssistable() {
     return false
   }
 
-  get navigationOperations(){
+  get isRouteFormEnable(): boolean {
+    return false
+  }
+
+  get navigationOperations(): IEntityCrudOperation[] {
     return ['view'] // edit, delete
   }
-  
-  get isSavedQueriesEnabled(){
+
+  get isSavedQueriesEnabled() {
     return true
   }
-  
+
+  get submitBtnFormClass() {
+    return 'bg-primary'
+  }
+
+  get cancelBtnFormClass() {
+    return 'text-grey'
+  }
+
   get formActionsFixed(): boolean {
     return true
+  }
+
+  get inputVariantCreate(): IEntityCrudFieldVariant {
+    return 'outlined'
+  }
+
+  get inputVariantEdit(): IEntityCrudFieldVariant {
+    return 'outlined'
+  }
+
+  get inputVariantView(): IEntityCrudFieldVariant {
+    return 'solo-filled'
+  }
+
+  get inputVariantDelete(): IEntityCrudFieldVariant {
+    return 'solo-filled'
   }
 
 }
