@@ -39,6 +39,7 @@ interface IEntityCrud {
   isDeletable: boolean
   isExportable: boolean
   isImportable: boolean
+  isRecordJsonEnabled?: boolean
   isFilterable: boolean
   isColumnSelectable: boolean
   isRefreshable: boolean

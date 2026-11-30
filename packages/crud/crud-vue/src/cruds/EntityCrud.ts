@@ -193,6 +193,10 @@ class EntityCrud implements IEntityCrud {
     return true
   }
 
+  get isRecordJsonEnabled(): boolean {
+    return true
+  }
+
   get importFormats() {
     return ['CSV', 'JSON']
   }

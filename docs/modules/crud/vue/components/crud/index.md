@@ -44,6 +44,8 @@ En modo vista, **Ver JSON** muestra el registro con las referencias por ID. **Co
 
 En modo creación, **Crear desde JSON** carga un objeto pegado en el formulario para revisarlo y guardarlo con el flujo habitual. Si el objeto incluye `_id`, se envía al proveedor junto con los demás valores del formulario.
 
+Las dos acciones están habilitadas por defecto. Para deshabilitarlas en una entidad, sobrescribí el getter `isRecordJsonEnabled` y devolvé `false`.
+
 ## Ejemplo
 
 ```vue

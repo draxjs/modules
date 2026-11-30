@@ -278,7 +278,7 @@ watch(dialog, (value) => {
         />
 
         <crud-record-json
-            v-if="dialog && (operation === 'create' || operation === 'view')"
+            v-if="entity.isRecordJsonEnabled !== false && dialog && (operation === 'create' || operation === 'view')"
             :key="operation"
             :entity="entity"
             :operation="operation"
