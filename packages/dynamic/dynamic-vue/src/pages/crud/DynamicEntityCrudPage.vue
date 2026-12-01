@@ -100,7 +100,7 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
     </template>
     <template #item.actions="{item}">
       <dynamic-entity-api-dialog :identifier="(item as DynamicEntity).identifier" :label="(item as DynamicEntity).label"
-                                 :status="(item as DynamicEntity).status" />
+                                 :fields="(item as DynamicEntity).fields" :status="(item as DynamicEntity).status" />
       <dynamic-entity-actions :item="item as DynamicEntity" :disabled="pending" @transition="transition" />
       <v-btn v-if="(item as DynamicEntity).status === 'draft'" icon="mdi-delete-outline"
              size="small" variant="text" :aria-label="t('action.delete')" @click="onDelete(item as DynamicEntity)" />

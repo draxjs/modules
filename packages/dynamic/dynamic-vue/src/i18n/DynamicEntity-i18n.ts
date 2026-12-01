@@ -27,6 +27,10 @@ export const DynamicEntityI18n = {
             api: {
                 button: 'API', title: 'API for {entity}', method: 'Method', endpoint: 'Endpoint',
                 usage: 'Usage', permission: 'Required permission',
+                bodyTitle: 'Request body for POST, PUT and PATCH', attribute: 'Attribute',
+                bodyJson: 'Send a JSON object with Content-Type',
+                nestedBody: 'Nested requirements apply when the parent object is sent. For arrays of objects, they apply to each item.',
+                required: 'Required', optional: 'Optional', isoDate: 'ISO 8601 string',
                 unpublished: 'These endpoints become available when the entity is published.',
                 auth: 'Send Authorization: Bearer <token>. Access follows the active Identity context and the permission shown for each operation.',
                 filters: 'Use the filters query parameter to combine expressions. Separate expressions with a vertical bar. The format is',
@@ -106,6 +110,10 @@ export const DynamicEntityI18n = {
             api: {
                 button: 'API', title: 'API de {entity}', method: 'Método', endpoint: 'Endpoint',
                 usage: 'Uso', permission: 'Permiso requerido',
+                bodyTitle: 'Cuerpo de la solicitud para POST, PUT y PATCH', attribute: 'Atributo',
+                bodyJson: 'Enviá un objeto JSON con Content-Type',
+                nestedBody: 'Los requisitos de los subcampos se aplican cuando enviás el objeto que los contiene. En arreglos de objetos, se aplican a cada elemento.',
+                required: 'Obligatorio', optional: 'Opcional', isoDate: 'Texto ISO 8601',
                 unpublished: 'Estos endpoints estarán disponibles cuando publiques la entidad.',
                 auth: 'Enviá Authorization: Bearer <token>. El acceso depende del contexto activo de Identity y del permiso de cada operación.',
                 filters: 'Usá el parámetro filters para combinar expresiones. Separalas con una barra vertical. El formato es',

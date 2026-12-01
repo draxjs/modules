@@ -3,10 +3,26 @@ import {computed, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {dynamicEntityPath, dynamicRecordPermissions} from '@drax/dynamic-share'
 
-const props = defineProps<{identifier: string; label: string; status?: 'draft' | 'published' | 'archived'}>()
+import type {DynamicField} from '@drax/dynamic-share'
+
+const props = defineProps<{
+  identifier: string
+  label: string
+  fields: DynamicField[]
+  status?: 'draft' | 'published' | 'archived'
+}>()
 const {t} = useI18n()
 const open = ref(false)
 const entityPath = computed(() => `${dynamicEntityPath}/${encodeURIComponent(props.identifier)}`)
+function bodyFields(fields: DynamicField[], prefix = ''): {path: string; field: DynamicField; nested: boolean}[] {
+  return fields.flatMap(field => {
+    const path = prefix + field.name
+    const childrenPrefix = path + (field.type === 'array.object' ? '[].' : '.')
+    return [{path, field, nested: Boolean(prefix)}, ...bodyFields(field.fields ?? [], childrenPrefix)]
+  })
+}
+
+const bodyRows = computed(() => bodyFields(props.fields))
 const {View, Create, Update, Delete} = dynamicRecordPermissions
 const endpoints = [
   {method: 'GET', suffix: '/metadata', action: 'metadata', permission: View},
@@ -44,6 +60,39 @@ const endpoints = [
         </v-alert>
         <p class="mb-2">{{ t('dynamicentity.api.auth') }}</p>
         <p class="mb-2">{{ t('dynamicentity.api.filters') }} <code>field;operator;value[;orGroup]</code></p>
+        <section class="my-4">
+          <h3 class="text-subtitle-1 font-weight-bold">{{ t('dynamicentity.api.bodyTitle') }}</h3>
+          <p class="mb-2">{{ t('dynamicentity.api.bodyJson') }} <code>application/json</code></p>
+          <p class="mb-2">{{ t('dynamicentity.api.nestedBody') }}</p>
+          <v-table v-if="bodyRows.length" density="compact">
+            <thead><tr>
+              <th>{{ t('dynamicentity.api.attribute') }}</th>
+              <th>{{ t('dynamicentity.field.type') }}</th>
+              <th>POST</th>
+              <th>PUT</th>
+              <th>PATCH</th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="{path, field, nested} in bodyRows" :key="path">
+                <td><code>{{ path }}</code><div>{{ field.label }}</div></td>
+                <td>
+                  <code>{{ field.type === 'longString' ? 'string' : field.type }}</code>
+                  <span v-if="field.type === 'date'"> · {{ t('dynamicentity.api.isoDate') }}</span>
+                  <div v-if="field.options?.length"><code>{{ field.options.map(option => JSON.stringify(option)).join(', ') }}</code></div>
+                </td>
+                <td>
+                  {{ t('dynamicentity.api.' + (field.default !== undefined ? 'optional' : field.required ? 'required' : 'optional')) }}
+                  <div v-if="field.default !== undefined">
+                    {{ t('dynamicentity.field.default') }} <code>{{ JSON.stringify(field.default) }}</code>
+                  </div>
+                </td>
+                <td>{{ t('dynamicentity.api.' + (field.required ? 'required' : 'optional')) }}</td>
+                <td>{{ t('dynamicentity.api.' + (nested && field.required ? 'required' : 'optional')) }}</td>
+              </tr>
+            </tbody>
+          </v-table>
+          <p v-else><code>{}</code></p>
+        </section>
         <v-table density="compact">
           <thead><tr>
             <th>{{ t('dynamicentity.api.method') }}</th>
