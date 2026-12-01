@@ -1,4 +1,4 @@
-{
+  {
   "name": "@drax/dynamic-back",
   "publishConfig": {
     "access": "public"
