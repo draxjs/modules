@@ -1,3 +1,4 @@
+import {DynamicEntityI18n} from "@drax/dynamic-vue/i18n"
 import {IdentityI18nMessages} from "@drax/identity-front"
 import {CommonI18nMessages } from "@drax/common-front"
 import {SettingI18nMessages } from "@drax/settings-front"
@@ -15,6 +16,7 @@ import main from './main-i18n'
 
 const messages = merge.all([
   main,
+  DynamicEntityI18n,
   people,
   SettingI18nMessages,
   CommonI18nMessages,

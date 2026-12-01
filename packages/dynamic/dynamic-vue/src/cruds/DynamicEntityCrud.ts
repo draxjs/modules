@@ -1,0 +1,51 @@
+import {EntityCrud} from '@drax/crud-vue';
+import type {IEntityCrudField, IEntityCrudHeader} from '@drax/crud-share';
+import {DynamicEntityProvider} from '@drax/dynamic-front';
+import {dynamicEntityManage} from '@drax/dynamic-share';
+
+export class DynamicEntityCrud extends EntityCrud {
+    name = 'DynamicEntity';
+    private definitions: DynamicEntityProvider;
+
+    constructor(canUpdateTenant?: () => boolean) {
+        super();
+        this.definitions = new DynamicEntityProvider(canUpdateTenant);
+    }
+
+    get provider() { return this.definitions; }
+    get listMode() { return 'table' as const; }
+    get permissions() {
+        return {
+            manage: dynamicEntityManage, view: dynamicEntityManage, create: dynamicEntityManage,
+            update: dynamicEntityManage, delete: dynamicEntityManage,
+        };
+    }
+
+    get fields(): IEntityCrudField[] {
+        return [
+            {name: 'identifier', label: 'identifier', type: 'string', default: ''},
+            {name: 'label', label: 'label', type: 'string', default: ''},
+            {name: 'collection', label: 'collection', type: 'string', default: ''},
+            {name: 'tenant', label: 'tenant', type: 'string', default: null},
+            {name: 'status', label: 'status', type: 'string', default: 'draft', readonly: true},
+            {name: 'fields', label: 'fields', type: 'array.object', default: []},
+        ];
+    }
+
+    get createFields() { return this.fields.filter(field => field.name !== 'status'); }
+    get headers(): IEntityCrudHeader[] {
+        return this.fields.filter(field => field.name !== 'fields')
+            .map(field => ({key: field.name, title: field.label, sortable: !['collection', 'tenant'].includes(field.name)}));
+    }
+
+    get filters() { return []; }
+    get isImportable() { return false; }
+    get isExportable() { return false; }
+    get isFilterable() { return false; }
+    get filterButtons() { return false; }
+    get filtersEnable() { return false; }
+    get dynamicFiltersEnable() { return false; }
+    get isRecordJsonEnabled() { return false; }
+    get dialogFullscreen() { return true; }
+    get isDeletable() { return false; }
+}

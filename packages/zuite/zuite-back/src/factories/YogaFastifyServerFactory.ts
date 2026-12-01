@@ -17,7 +17,7 @@ import {GroupZoneFastifyRoutes} from "../modules/collections/routes/GroupZoneRou
 import {CovenantFastifyRoutes} from "../modules/collections/routes/CovenantRoutes.js"
 
 import ModuleMerger from "../merge/ModuleMerger.js";
-import {DynamicFormRoutes} from "@drax/dynamic-back";
+import {DynamicEntityRoutes, DynamicEntityRecordRoutes} from "@drax/dynamic-back";
 import {DashboardRoutes} from "@drax/dashboard-back";
 import {AuditRoutes} from "@drax/audit-back";
 import {SettingRoutes} from "@drax/settings-back";
@@ -62,7 +62,8 @@ function YogaFastifyServerFactory(rootDir:string) {
     server.fastifyRegister(GroupZoneFastifyRoutes)
     server.fastifyRegister(CovenantFastifyRoutes)
 
-    server.fastifyRegister(DynamicFormRoutes)
+    server.fastifyRegister(DynamicEntityRoutes)
+    server.fastifyRegister(DynamicEntityRecordRoutes)
     server.fastifyRegister(DashboardRoutes)
     server.fastifyRegister(AuditRoutes)
 

@@ -8,7 +8,7 @@ import {
     UserLoginFailPermissions
 } from "@drax/identity-back";
 import {MediaPermissions, FilePermissions} from "@drax/media-back";
-import {DynamicFormPermissions} from "@drax/dynamic-back";
+import {DynamicEntityPermissions, DynamicEntityRecordPermissions} from "@drax/dynamic-back";
 import {DashboardPermissions} from "@drax/dashboard-back";
 import {AuditPermissions} from "@drax/audit-back";
 import {SettingPermissions} from "@drax/settings-back";
@@ -42,7 +42,11 @@ function InitializePermissions() {
         ...Object.values(LanguagePermissions),
         ...Object.values(CovenantPermissions),
         ...Object.values(GroupZonePermissions),
-        ...Object.values(DynamicFormPermissions),
+        DynamicEntityPermissions.Manage,
+        DynamicEntityRecordPermissions.View,
+        DynamicEntityRecordPermissions.Create,
+        DynamicEntityRecordPermissions.Update,
+        DynamicEntityRecordPermissions.Delete,
         ...Object.values(DashboardPermissions),
         ...Object.values(AuditPermissions),
         ...Object.values(AILogPermissions),

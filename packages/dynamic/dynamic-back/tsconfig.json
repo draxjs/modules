@@ -5,6 +5,7 @@
     "outDir": "dist",
     "declarationDir": "types"
   },
+  "references": [{"path": "../dynamic-share"}],
   "exclude": ["test", "types","dist","node_modules"],
   "ts-node": {
     "esm": true

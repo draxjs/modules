@@ -1,0 +1,17 @@
+{
+  "name": "@drax/dynamic-share",
+  "version": "3.71.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "types/index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "tsc": "tsc -b",
+    "prepublish": "tsc -b"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  }
+}

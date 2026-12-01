@@ -1,10 +1,13 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": "src",
+    "composite": false,
+    "noEmit": true,
+    "types": ["vite/client", "node"],
     "outDir": "dist",
     "declarationDir": "types"
   },
+  "include": ["src/**/*.ts"],
   "exclude": ["types", "test", "dist","node_modules","tmp"],
   "ts-node": {
     "esm": true

@@ -3,7 +3,7 @@ import peopleRoutes from '../modules/people/routes/index'
 import collectionsRoutes from '../modules/collections/routes/index'
 import {IdentityRoutes} from "@drax/identity-vue";
 import {SettingRoutes} from "@drax/settings-vue";
-import {DynamicFormCrudRoute} from "@drax/dynamic-vue";
+import {DynamicEntityCrudRoute} from "@drax/dynamic-vue/routes";
 import {DashboardCrudRoute} from "@drax/dashboard-vue";
 import {AuditRoutes} from "@drax/audit-vue";
 import {MediaRoutes} from "@drax/media-vue";
@@ -16,7 +16,7 @@ const routes = [
   ...SettingRoutes,
   ...peopleRoutes,
   ...collectionsRoutes,
-  ...DynamicFormCrudRoute,
+  ...DynamicEntityCrudRoute,
   ...DashboardCrudRoute,
   ...AuditRoutes,
   ...MediaRoutes,

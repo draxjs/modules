@@ -1,26 +1,11 @@
-import DynamicFormController from './controllers/DynamicFormController.js'
-import DynamicFormServiceFactory from './factory/services/DynamicFormServiceFactory.js'
-import DynamicFormModel from './models/DynamicFormModel.js'
-import DynamicFormRepository from './repository/DynamicFormRepository.js'
-import DynamicFormService from './services/DynamicFormService.js'
-import DynamicFormRoutes from './routes/DynamicFormRoutes.js'
-import DynamicFormSchema from './schemas/DynamicFormSchema.js'
-import DynamicFormPermissions from './permissions/DynamicFormPermissions.js'
-
-import type {IDynamicForm,IDynamicFormBase} from './interfaces/IDynamicForm'
-import type {IDynamicFormRepository} from './interfaces/IDynamicFormRepository'
-
-export type {
-    IDynamicForm, IDynamicFormBase, IDynamicFormRepository
-}
-
-export {
-    DynamicFormController,
-    DynamicFormServiceFactory,
-    DynamicFormModel,
-    DynamicFormRoutes,
-    DynamicFormSchema,
-    DynamicFormRepository,
-    DynamicFormService,
-    DynamicFormPermissions
-}
+export {DynamicEntityRoutes} from './routes/DynamicEntityRoutes.js';
+export {DynamicEntityRecordRoutes} from './routes/DynamicEntityRecordRoutes.js';
+export {DynamicEntityPermissions, DynamicEntityRecordPermissions} from './permissions/DynamicEntityPermissions.js';
+export {DynamicEntityController} from './controllers/DynamicEntityController.js';
+export {DynamicEntityModel} from './models/DynamicEntityModel.js';
+export {DynamicEntityMongoRepository} from './repository/mongo/DynamicEntityMongoRepository.js';
+export {DynamicEntityService} from './services/DynamicEntityService.js';
+export {DynamicEntityServiceFactory} from './factory/services/DynamicEntityServiceFactory.js';
+export {DynamicEntitySchema} from './schemas/DynamicEntitySchema.js';
+export {migrateDynamicForms} from './migrations/migrateDynamicForms.js';
+export type {DynamicEntity, DynamicEntityInput, DynamicEntityRecord, DynamicEntityMetadata} from '@drax/dynamic-share';

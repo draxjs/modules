@@ -1,0 +1,148 @@
+<script setup lang="ts">
+import {computed, ref, watch} from 'vue'
+import {useI18n} from 'vue-i18n'
+import {Crud, useCrud, useCrudStore, useInputErrorI18n} from '@drax/crud-vue'
+import {TenantCrud, useAuth, useAuthStore} from '@drax/identity-vue'
+import {dynamicCollectionPrefix} from '@drax/dynamic-share'
+import type {DynamicEntity, DynamicEntityTenantOption} from '@drax/dynamic-share'
+import {DynamicEntityCrud} from '../../cruds/DynamicEntityCrud'
+import DynamicFieldEditor from '../../components/DynamicFieldEditor.vue'
+import DynamicEntityApiDialog from '../../components/DynamicEntityApiDialog.vue'
+import DynamicEntityActions from '../../components/DynamicEntityActions.vue'
+import {useDynamicTenant} from '../../composables/useDynamicTenant'
+
+const entity = new DynamicEntityCrud(() => canChooseTenant.value)
+// Add Tenant to existing column preferences once, then let Crud manage visibility.
+try {
+  const columnsKey = 'crud_visible_columns_' + entity.name.toLowerCase()
+  const migrationKey = columnsKey + '_tenant_added'
+  if (!localStorage.getItem(migrationKey)) {
+    const stored = localStorage.getItem(columnsKey)
+    const columns = stored ? JSON.parse(stored) : null
+    if (Array.isArray(columns) && !columns.includes('tenant')) {
+      localStorage.setItem(columnsKey, JSON.stringify([...columns, 'tenant']))
+    }
+    localStorage.setItem(migrationKey, 'true')
+  }
+} catch {
+  // Crud can use its default columns when browser storage is unavailable.
+}
+
+const {operation, dialog, doPaginate, onDelete} = useCrud(entity)
+const pending = ref(false)
+const error = ref('')
+const {t, te} = useI18n()
+const store = useCrudStore(entity.name)
+const {inputErrorsI18n} = useInputErrorI18n(entity)
+const authStore = useAuthStore()
+const {hasPermission} = useAuth()
+const activeTenant = useDynamicTenant()
+const canChooseTenant = computed(() => dialog.value && ['create', 'edit'].includes(operation.value) && !activeTenant.value?.tenantId &&
+  hasPermission(TenantCrud.instance.permissions.manage))
+const tenantOptions = ref<DynamicEntityTenantOption[]>([])
+const tenantLoading = ref(false)
+const tenantLoadError = ref(false)
+
+watch(canChooseTenant, async (choose, _, onCleanup) => {
+  tenantOptions.value = []
+  tenantLoadError.value = false
+  tenantLoading.value = choose
+  if (!choose) return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const options = await entity.provider.tenantOptions()
+    if (current) tenantOptions.value = options
+  } catch {
+    if (current) tenantLoadError.value = true
+  } finally {
+    if (current) tenantLoading.value = false
+  }
+})
+
+const invalidFields = computed(() => Object.keys(store.inputErrors ?? {}))
+
+function fieldLabel(path: string) {
+  return path.split('.').filter(Boolean).map(segment => {
+    if (/^\d+$/.test(segment)) return String(Number(segment) + 1)
+    const key = 'dynamicentity.field.' + segment
+    return te(key) ? t(key) : segment
+  }).join(' › ') || t('dynamicentity.entity')
+}
+
+function collectionSuffix(value: string | null | undefined) {
+  return value?.startsWith(dynamicCollectionPrefix) ? value.slice(dynamicCollectionPrefix.length) : value
+}
+
+async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
+  pending.value = true
+  error.value = ''
+  try {
+    await entity.provider.transition(item._id, action)
+    dialog.value = false
+    await doPaginate()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : t('dynamicentity.requestError')
+  } finally {
+    pending.value = false
+  }
+}
+</script>
+
+<template>
+  <v-alert v-if="error && !dialog" class="ma-3" type="error" closable @click:close="error = ''">{{ error }}</v-alert>
+  <crud :entity="entity">
+    <template #item.tenant="{item}">
+      {{ (item as DynamicEntity).tenantDetails?.name ?? (item as DynamicEntity).tenant ?? t('dynamicentity.sharedTenant') }}
+    </template>
+    <template #item.status="{item}">
+      <v-chip size="small">{{ t('dynamicentity.status.' + (item as DynamicEntity).status) }}</v-chip>
+    </template>
+    <template #item.actions="{item}">
+      <dynamic-entity-api-dialog :identifier="(item as DynamicEntity).identifier" :label="(item as DynamicEntity).label"
+                                 :fields="(item as DynamicEntity).fields" :status="(item as DynamicEntity).status" />
+      <dynamic-entity-actions :item="item as DynamicEntity" :disabled="pending" @transition="transition" />
+      <v-btn v-if="(item as DynamicEntity).status === 'draft'" icon="mdi-delete-outline"
+             size="small" variant="text" :aria-label="t('action.delete')" @click="onDelete(item as DynamicEntity)" />
+    </template>
+    <template #dialog-toolbar-actions="{form, operation: currentOperation}">
+      <dynamic-entity-actions v-if="currentOperation === 'view'" :item="form" :disabled="pending" @transition="transition" />
+    </template>
+    <template #tools>
+      <v-alert v-if="invalidFields.length" type="error" class="ma-3" :title="t('dynamicentity.validationTitle')">
+        <ul class="ps-5">
+          <li v-for="path in invalidFields" :key="path">
+            <strong>{{ fieldLabel(path) }}</strong> · {{ inputErrorsI18n(path).join(' · ') }}
+          </li>
+        </ul>
+      </v-alert>
+      <v-alert v-if="error && operation === 'view'" class="ma-3" type="error" closable @click:close="error = ''">{{ error }}</v-alert>
+    </template>
+    <template #field.status="{modelValue}">
+      <v-text-field :model-value="t('dynamicentity.status.' + modelValue)" :label="t('dynamicentity.field.status')" readonly />
+    </template>
+    <template #field.identifier="{form, modelValue, setValue}">
+      <v-text-field :model-value="modelValue" :readonly="operation === 'view' || operation === 'delete' || (operation === 'edit' && form.status !== 'draft')"
+                    :label="t('dynamicentity.field.identifier')" :error-messages="inputErrorsI18n('identifier')" @update:model-value="setValue" />
+    </template>
+    <template #field.collection="{form, modelValue, setValue}">
+      <v-text-field :model-value="collectionSuffix(modelValue)" :prefix="dynamicCollectionPrefix" persistent-placeholder
+                    :readonly="operation === 'view' || operation === 'delete' || (operation === 'edit' && form.status !== 'draft')"
+                    :label="t('dynamicentity.field.collection')" :error-messages="inputErrorsI18n('collection')"
+                    @update:model-value="setValue" />
+    </template>
+    <template #field.tenant="{modelValue, setValue}">
+      <v-autocomplete v-if="canChooseTenant"
+                      :model-value="modelValue" :items="tenantOptions" item-title="name" item-value="_id"
+                      :label="t('dynamicentity.field.tenant')" :hint="t('dynamicentity.tenantHint')" persistent-hint clearable
+                      :loading="tenantLoading" :error-messages="tenantLoadError ? [t('dynamicentity.tenantLoadError')] : inputErrorsI18n('tenant')"
+                      @update:model-value="setValue($event ?? null)" />
+      <v-text-field v-else
+                    :model-value="operation === 'create' && activeTenant?.tenantId ? (authStore.authUser?.tenant?.name ?? activeTenant.tenantId) : (modelValue ?? t('dynamicentity.sharedTenant'))"
+                    :label="t('dynamicentity.field.tenant')" readonly />
+    </template>
+    <template #field.fields="{form, modelValue, setValue}">
+      <dynamic-field-editor :model-value="modelValue ?? []" :unique-locked="operation === 'edit' && form.status !== 'draft'" :readonly="operation === 'view' || operation === 'delete'" @update:model-value="setValue" />
+    </template>
+  </crud>
+</template>
