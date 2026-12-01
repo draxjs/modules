@@ -10,9 +10,9 @@ import {DynamicEntityRecordService} from '../../services/DynamicEntityRecordServ
 import {DynamicEntityTransferService} from '../../services/DynamicEntityTransferService.js';
 
 export class DynamicEntityRecordServiceFactory {
-    static forRequest(entity: StoredDynamicEntity, tenantId: string) {
+    static forRequest(entity: StoredDynamicEntity, tenantId: string | null) {
         const connection = mongoose.connection;
-        const tenant = new mongoose.Types.ObjectId(tenantId);
+        const tenant = tenantId === null ? null : new mongoose.Types.ObjectId(tenantId);
         const query = new DynamicRecordQuery(entity.fields);
         const records = new DynamicEntityRecordMongoRepository(dynamicEntityRecordModel(connection, entity), tenant, query);
         const files = new DynamicEntityFileMongoRepository(connection, String(entity._id), tenant);

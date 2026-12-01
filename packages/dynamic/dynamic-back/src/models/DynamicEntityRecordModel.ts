@@ -35,7 +35,7 @@ export function dynamicEntityRecordModel(connection: Connection, entity: StoredD
 
     const schema = new mongoose.Schema({
         ...recordShape(entity.fields),
-        tenant: {type: mongoose.Schema.Types.ObjectId, ref: 'Tenant', required: true},
+        tenant: {type: mongoose.Schema.Types.ObjectId, ref: 'Tenant', default: null},
     }, {timestamps: true, versionKey: false, id: false, minimize: false, autoCreate: false, autoIndex: false});
     schema.index({tenant: 1, _id: 1});
 

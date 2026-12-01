@@ -14,7 +14,7 @@ export class DynamicEntityRecordMongoRepository
     implements IDraxCrudRepository<DynamicEntityRecord, DynamicEntityRecordInput, DynamicEntityRecordInput> {
     constructor(
         private model: Model<DynamicEntityRecord>,
-        private tenant: mongoose.Types.ObjectId,
+        private tenant: mongoose.Types.ObjectId | null,
         private query: DynamicRecordQuery,
     ) {}
 

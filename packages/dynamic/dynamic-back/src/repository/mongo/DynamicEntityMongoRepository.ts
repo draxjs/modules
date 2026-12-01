@@ -46,35 +46,62 @@ export class DynamicEntityMongoRepository extends AbstractMongoRepository<Stored
         return true;
     }
 
-    private publishedScope(tenant: string) {
-        return {status: 'published', $or: [{tenant}, {tenant: null}]};
+    private publishedScope(tenant: string | null) {
+        return {status: 'published', ...(tenant === null ? {tenant: null} : {$or: [{tenant}, {tenant: null}]})};
     }
 
-    published(identifier: string, tenant: string) {
+    published(identifier: string, tenant: string | null) {
         return this._model.findOne({identifier, ...this.publishedScope(tenant)}).lean().exec();
     }
 
-    async catalog(tenant: string) {
+    async catalog(tenant: string | null) {
         return await this._model.find(this.publishedScope(tenant), {_id: 0, identifier: 1, label: 1})
             .sort({label: 1, identifier: 1}).lean().exec();
     }
 
-    async initializeCollection(entity: StoredDynamicEntity) {
-        const db = this._model.db.db;
-        const marker = {
+    private collectionValidator(entity: StoredDynamicEntity) {
+        return {$jsonSchema: {
             bsonType: 'object',
             description: `DynamicEntity:${entity._id}`,
             required: ['tenant'],
-            properties: {tenant: {bsonType: 'objectId'}},
-        };
+            properties: {tenant: {bsonType: ['objectId', 'null']}},
+        }};
+    }
+
+    private nullableCollections = new Map<string, Promise<void>>();
+
+    enableNullTenant(entity: StoredDynamicEntity): Promise<void> {
+        const key = String(entity._id);
+        const cached = this.nullableCollections.get(key);
+        if (cached) return cached;
+        const upgrade = this.upgradeCollectionValidator(entity).catch(error => {
+            this.nullableCollections.delete(key);
+            throw error;
+        });
+        this.nullableCollections.set(key, upgrade);
+        return upgrade;
+    }
+
+    private async upgradeCollectionValidator(entity: StoredDynamicEntity) {
+        const db = this._model.db.db;
+        const validator = this.collectionValidator(entity);
+        const [existing] = await db.listCollections({name: entity.collection}, {nameOnly: false}).toArray();
+        const schema = existing?.options?.validator?.$jsonSchema;
+        if (existing?.type !== 'collection' || schema?.description !== validator.$jsonSchema.description) {
+            throw new DynamicEntityConflict('The collection is already in use.');
+        }
+        if (schema.properties?.tenant?.bsonType === 'objectId') {
+            await db.command({collMod: entity.collection, validator});
+        }
+    }
+
+    async initializeCollection(entity: StoredDynamicEntity) {
+        const db = this._model.db.db;
         try {
-            await db.createCollection(entity.collection, {validator: {$jsonSchema: marker}});
+            await db.createCollection(entity.collection, {validator: this.collectionValidator(entity)});
         } catch (error) {
             if (error.code !== 48) throw error;
-            const [existing] = await db.listCollections({name: entity.collection}, {nameOnly: false}).toArray();
-            if (existing?.type !== 'collection' || existing.options?.validator?.$jsonSchema?.description !== marker.description) {
-                throw new DynamicEntityConflict('The collection is already in use.');
-            }
+            await this.upgradeCollectionValidator(entity);
         }
         await db.collection(entity.collection).createIndex({tenant: 1, _id: 1});
     }

@@ -35,7 +35,7 @@ watch([identifier, context], async ([name, scope], _, onCleanup) => {
 </script>
 
 <template>
-  <v-alert v-if="!context" class="ma-3" type="info">{{ t('dynamicentity.chooseTenant') }}</v-alert>
+  <v-alert v-if="!context" class="ma-3" type="info">{{ t('dynamicentity.requestError') }}</v-alert>
   <v-progress-linear v-else-if="pending" indeterminate />
   <v-alert v-else-if="failed" class="ma-3" type="error">{{ t('dynamicentity.requestError') }}</v-alert>
   <dynamic-record-crud-view v-else-if="entity" :key="entity.name" :entity="entity" />

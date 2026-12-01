@@ -67,8 +67,8 @@ function scope(request: FastifyRequest, permission?: string) {
     if (!req.rbac) throw new UnauthorizedError();
     req.rbac.assertAuthenticated();
     if (permission) req.rbac.assertPermission(permission);
-    const tenant = req.rbac.tenantId;
-    if (!tenant || !objectIdPattern.test(tenant)) throw new ForbiddenError();
+    const tenant = req.rbac.tenantId ?? null;
+    if (tenant !== null && !objectIdPattern.test(tenant)) throw new ForbiddenError();
     return {req, tenant};
 }
 
@@ -160,6 +160,9 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
                     const path = parseRequest(params, req.params);
                     if (route.query) Object.assign(req, {query: parseRequest(route.query, req.query)});
                     const entity = await definitions.published(path.identifier, tenant);
+                    if (tenant === null && (route.action === 'create' || route.action === 'import')) {
+                        await definitions.enableNullTenant(entity);
+                    }
                     const controller = DynamicEntityRecordServiceFactory.forRequest(entity, tenant);
                     const action = controller[route.action] as (request: DynamicRecordRequest, reply: FastifyReply) => unknown;
                     return await action.call(controller, req, reply);

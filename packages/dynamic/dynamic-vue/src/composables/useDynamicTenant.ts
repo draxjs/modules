@@ -8,7 +8,7 @@ export function useDynamicTenant() {
         if (!auth.accessToken) return undefined;
         try {
             const {tenantId, id} = jwtDecodeHelper(auth.accessToken) as {tenantId?: string; id?: string};
-            return tenantId && id ? {tenantId, id} : undefined;
+            return id ? {tenantId: tenantId ?? null, id} : undefined;
         } catch {
             return undefined;
         }

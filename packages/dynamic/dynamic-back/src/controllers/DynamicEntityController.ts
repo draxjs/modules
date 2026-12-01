@@ -54,11 +54,44 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
         }
     }
 
+    async update(request: CustomRequest, reply: FastifyReply) {
+        try {
+            this.assertUpdatePermission(request);
+            const {id} = request.params;
+            const before = await this.definitions.findById(id);
+            this.assertTenant(before, request.rbac);
+            const payload = request.body as DynamicEntityInput;
+            if (payload?.tenant !== undefined) {
+                if (request.rbac.hasTenant) throw new ForbiddenError();
+                request.rbac.assertPermission(TenantPermissions.Manage);
+            }
+            const item = await this.definitions.update(id, payload, request.rbac.tenantId);
+            this.onUpdated(request, before, item);
+            return this.postUpdate(request, item);
+        } catch (error) {
+            this.handleError(error, reply);
+        }
+    }
+
+    async delete(request: CustomRequest, reply: FastifyReply) {
+        try {
+            this.assertDeletePermission(request);
+            const {id} = request.params;
+            const item = await this.definitions.findById(id);
+            this.assertTenant(item, request.rbac);
+            await this.definitions.delete(id, request.rbac.tenantId);
+            this.onDeleted(request, item);
+            reply.send({id, deleted: true, deletedAt: new Date(), message: 'Item deleted successfully'});
+        } catch (error) {
+            this.handleError(error, reply);
+        }
+    }
+
     async transition(action: 'publish' | 'archive', request: CustomRequest, reply: FastifyReply) {
         try {
             this.assertUpdatePermission(request);
             this.assertTenant(await this.definitions.findById(request.params.id), request.rbac);
-            return await this.definitions[action](request.params.id);
+            return await this.definitions[action](request.params.id, request.rbac.tenantId);
         } catch (error) {
             this.handleError(error, reply);
         }

@@ -102,7 +102,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
     });
 
     it('enforces the tenant in reads, queries and writes and applies defaults only on create', async () => {
-        await request('GET', records, 'noTenant', undefined, 403);
+        assert.equal((await request('GET', records, 'noTenant')).total, 0);
         await request('POST', records, 'view', {label: 'Rejected'}, 403);
         await request('GET', records, 'create', undefined, 403);
         await request('POST', records, 'a', {label: 'Forged', tenant: tenantB}, 422);
@@ -169,6 +169,26 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('GET', imported.url, 'b', undefined, 404);
     });
 
+    it('isolates null-tenant records and files in a previously published shared collection', async () => {
+        await mongoose.connection.db.command({collMod: 'dynamic_orders', validator: {$jsonSchema: {
+            bsonType: 'object', required: ['tenant'], properties: {tenant: {bsonType: 'objectId'}},
+            description: 'DynamicEntity:' + definitionId,
+        }}});
+        const item = await request('POST', records, 'noTenant', {label: 'Without tenant'});
+        assert.equal(item.tenant, null);
+        assert.equal((await request('GET', records + '/all', 'noTenant')).length, 1);
+        await request('GET', records + '/' + item._id, 'a', undefined, 404);
+        await request('GET', records + '/' + recordA, 'noTenant', undefined, 404);
+        await request('PATCH', records + '/' + recordA, 'noTenant', {label: 'Rejected'}, 404);
+        const exported = await request('GET', records + '/export', 'noTenant');
+        assert.equal(exported.rowCount, 1);
+        await request('GET', exported.url, 'a', undefined, 404);
+        assert.equal((await request('GET', exported.url, 'noTenant'))[0].tenant, null);
+        const report = await request('POST', records + '/import', 'noTenant', [{label: 'Imported without tenant'}]);
+        assert.equal(report.successCount, 1);
+        assert.equal((await request('GET', records, 'noTenant')).total, 2);
+    });
+
     it('scopes definitions and record access to the assigned tenant', async () => {
         const options = await request('GET', path + '/tenants', 'tenantManager');
         assert.deepEqual(options.map(option => option.name).sort(), ['Tenant A', 'Tenant B']);
@@ -196,7 +216,9 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('GET', path + '/' + definitionId, 'adminA', undefined, 404);
         await request('DELETE', path + '/' + assigned._id, 'adminB', undefined, 401);
         await request('POST', path + '/' + assigned._id + '/publish', 'adminB', {}, 401);
-        const updated = await request('PUT', path + '/' + assigned._id, 'adminA', {...owned, tenant: tenantB.toHexString()});
+        await request('PUT', path + '/' + assigned._id, 'adminA', {...owned, tenant: tenantB.toHexString()}, 403);
+        await request('PUT', path + '/' + assigned._id, 'admin', {...owned, tenant: null}, 403);
+        const updated = await request('PUT', path + '/' + assigned._id, 'adminA', owned);
         assert.equal(updated.tenant, tenantA.toHexString());
         await request('POST', path + '/' + assigned._id + '/publish', 'adminA', {});
         assert((await request('GET', path + '/catalog', 'b')).some(item => item.identifier === 'orders'));
@@ -209,6 +231,15 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const exported = await request('GET', ownedRecords + '/export', 'a');
         await request('GET', exported.url, 'b', undefined, 404);
         await request('POST', path + '/' + assigned._id + '/archive', 'adminB', {}, 401);
+        await request('GET', ownedRecords, 'noTenant', undefined, 404);
+        const moved = await request('PUT', path + '/' + assigned._id, 'tenantManager', {...owned, tenant: tenantB.toHexString()});
+        assert.equal(moved.tenant, tenantB.toHexString());
+        await request('GET', ownedRecords, 'a', undefined, 404);
+        assert.equal((await request('GET', ownedRecords, 'b')).total, 0);
+        const shared = await request('PUT', path + '/' + assigned._id, 'tenantManager', {...owned, tenant: null});
+        assert.equal(shared.tenant, null);
+        assert.equal((await request('GET', ownedRecords, 'a')).total, 1);
+        assert.equal((await request('GET', ownedRecords, 'noTenant')).total, 0);
         await request('POST', path + '/' + assigned._id + '/archive', 'tenantManager', {});
     });
 

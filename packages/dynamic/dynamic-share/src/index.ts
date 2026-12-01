@@ -86,7 +86,7 @@ export type DynamicEntityCatalogItem = Pick<DynamicEntity, 'identifier' | 'label
 export type DynamicEntityRecordInput = Record<string, unknown>;
 export type DynamicEntityRecord = DynamicEntityRecordInput & {
     _id: string;
-    tenant: string;
+    tenant: string | null;
     createdAt: string;
     updatedAt: string;
 };

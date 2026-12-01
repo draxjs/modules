@@ -7,7 +7,7 @@ function editable({identifier, label, collection, fields}: DynamicEntityInput): 
 }
 
 export class DynamicEntityProvider extends AbstractCrudRestProvider<DynamicEntity, DynamicEntityInput, DynamicEntityInput> {
-    constructor() {
+    constructor(private canUpdateTenant: () => boolean = () => true) {
         super(dynamicEntityPath);
     }
 
@@ -16,7 +16,7 @@ export class DynamicEntityProvider extends AbstractCrudRestProvider<DynamicEntit
     }
 
     update(id: string, data: DynamicEntityInput) {
-        return super.update(id, editable(data));
+        return super.update(id, {...editable(data), tenant: this.canUpdateTenant() ? data.tenant : undefined});
     }
 
     async transition(id: string, action: 'publish' | 'archive') {

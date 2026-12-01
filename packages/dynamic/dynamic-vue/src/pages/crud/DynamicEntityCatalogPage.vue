@@ -34,7 +34,7 @@ watch(context, async (scope, _, onCleanup) => {
 <template>
   <v-container>
     <h1 class="text-h5 mb-4">{{ t('dynamicentity.catalog') }}</h1>
-    <v-alert v-if="!context" type="info">{{ t('dynamicentity.chooseTenant') }}</v-alert>
+    <v-alert v-if="!context" type="info">{{ t('dynamicentity.requestError') }}</v-alert>
     <v-progress-linear v-else-if="pending" indeterminate />
     <v-alert v-else-if="failed" type="error">{{ t('dynamicentity.requestError') }}</v-alert>
     <v-alert v-else-if="!items.length" type="info">{{ t('dynamicentity.emptyCatalog') }}</v-alert>

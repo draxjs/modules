@@ -10,7 +10,7 @@ import DynamicFieldEditor from '../../components/DynamicFieldEditor.vue'
 import DynamicEntityActions from '../../components/DynamicEntityActions.vue'
 import {useDynamicTenant} from '../../composables/useDynamicTenant'
 
-const entity = new DynamicEntityCrud()
+const entity = new DynamicEntityCrud(() => canChooseTenant.value)
 const {operation, dialog, doPaginate, onDelete} = useCrud(entity)
 const pending = ref(false)
 const error = ref('')
@@ -20,7 +20,7 @@ const {inputErrorsI18n} = useInputErrorI18n(entity)
 const authStore = useAuthStore()
 const {hasPermission} = useAuth()
 const activeTenant = useDynamicTenant()
-const canChooseTenant = computed(() => dialog.value && operation.value === 'create' && !activeTenant.value &&
+const canChooseTenant = computed(() => dialog.value && ['create', 'edit'].includes(operation.value) && !activeTenant.value?.tenantId &&
   hasPermission(TenantCrud.instance.permissions.manage))
 const tenantOptions = ref<DynamicEntityTenantOption[]>([])
 const tenantLoading = ref(false)
@@ -114,9 +114,9 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
                       :model-value="modelValue" :items="tenantOptions" item-title="name" item-value="_id"
                       :label="t('dynamicentity.field.tenant')" :hint="t('dynamicentity.tenantHint')" persistent-hint clearable
                       :loading="tenantLoading" :error-messages="tenantLoadError ? [t('dynamicentity.tenantLoadError')] : inputErrorsI18n('tenant')"
-                      @update:model-value="setValue" />
+                      @update:model-value="setValue($event ?? null)" />
       <v-text-field v-else
-                    :model-value="operation === 'create' && activeTenant ? (authStore.authUser?.tenant?.name ?? activeTenant.tenantId) : (modelValue ?? t('dynamicentity.sharedTenant'))"
+                    :model-value="operation === 'create' && activeTenant?.tenantId ? (authStore.authUser?.tenant?.name ?? activeTenant.tenantId) : (modelValue ?? t('dynamicentity.sharedTenant'))"
                     :label="t('dynamicentity.field.tenant')" readonly />
     </template>
     <template #field.fields="{modelValue, setValue}">

@@ -7,7 +7,7 @@ import type {Connection} from 'mongoose';
 export class DynamicEntityFileMongoRepository {
     private bucket: InstanceType<typeof mongoose.mongo.GridFSBucket>;
 
-    constructor(connection: Connection, private entity: string, private tenant: mongoose.Types.ObjectId) {
+    constructor(connection: Connection, private entity: string, private tenant: mongoose.Types.ObjectId | null) {
         this.bucket = new mongoose.mongo.GridFSBucket(connection.db, {bucketName: 'DynamicEntityFile'});
     }
 

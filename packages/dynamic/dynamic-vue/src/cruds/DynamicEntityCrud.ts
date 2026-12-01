@@ -5,7 +5,12 @@ import {dynamicEntityManage} from '@drax/dynamic-share';
 
 export class DynamicEntityCrud extends EntityCrud {
     name = 'DynamicEntity';
-    private definitions = new DynamicEntityProvider();
+    private definitions: DynamicEntityProvider;
+
+    constructor(canUpdateTenant?: () => boolean) {
+        super();
+        this.definitions = new DynamicEntityProvider(canUpdateTenant);
+    }
 
     get provider() { return this.definitions; }
     get listMode() { return 'table' as const; }
