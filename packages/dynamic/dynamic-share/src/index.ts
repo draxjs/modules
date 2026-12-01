@@ -11,6 +11,22 @@ export const dynamicRecordPermissions = {
 
 export const identifierPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 export const dynamicCollectionPrefix = 'dynamic_';
+export const dynamicGlobalScope = 'global';
+
+export function normalizeDynamicTenantName(name: string) {
+    const slug = name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return (slug && /^[a-z]/.test(slug) ? slug : slug ? 'tenant-' + slug : 'tenant')
+        .slice(0, 40).replace(/-+$/, '');
+}
+
+export function dynamicScopedCollectionPrefix(scope: string) {
+    return dynamicCollectionPrefix + scope.replace(/-/g, '_') + '_';
+}
+
+export function dynamicEntityApiPath(scope: string, identifier: string) {
+    return `${dynamicEntityPath}/${encodeURIComponent(scope)}/${encodeURIComponent(identifier)}`;
+}
 export const collectionPattern = /^dynamic_[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 export const objectIdPattern = /^[0-9a-f]{24}$/i;
 
@@ -67,6 +83,7 @@ export interface DynamicEntityInput {
 }
 
 export interface DynamicEntity extends DynamicEntityInput {
+    tenantSlug: string;
     tenantDetails?: {name: string} | null;
     _id: string;
     status: 'draft' | 'published' | 'archived';
@@ -74,7 +91,7 @@ export interface DynamicEntity extends DynamicEntityInput {
     updatedAt: string;
 }
 
-export type DynamicEntityMetadata = Pick<DynamicEntity, 'identifier' | 'label' | 'fields'> & {
+export type DynamicEntityMetadata = Pick<DynamicEntity, 'identifier' | 'label' | 'fields' | 'tenantSlug'> & {
     permissions: {
         view: boolean;
         create: boolean;
@@ -88,7 +105,7 @@ export interface DynamicEntityTenantOption {
     name: string;
 }
 
-export type DynamicEntityCatalogItem = Pick<DynamicEntity, 'identifier' | 'label'>;
+export type DynamicEntityCatalogItem = Pick<DynamicEntity, 'identifier' | 'label' | 'tenantSlug'>;
 export type DynamicEntityRecordInput = Record<string, unknown>;
 export type DynamicEntityRecord = DynamicEntityRecordInput & {
     _id: string;

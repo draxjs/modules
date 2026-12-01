@@ -1,7 +1,7 @@
 import {mongoose} from '@drax/common-back';
 import {z} from 'zod';
 import {
-    collectionPattern, dynamicCollectionPrefix, dynamicFieldTypes, dynamicValueSchema, identifierPattern, objectIdPattern, supportsDynamicUnique,
+    collectionPattern, dynamicFieldTypes, dynamicValueSchema, identifierPattern, objectIdPattern, supportsDynamicUnique,
 } from '@drax/dynamic-share';
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share';
 
@@ -78,20 +78,19 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
     });
 }
 
-const collectionSchema = z.string().max(100, 'validation.dynamic_collection').regex(collectionPattern, 'validation.dynamic_collection');
+export const DynamicPhysicalCollectionSchema = z.string().max(100, 'validation.dynamic_collection').regex(collectionPattern, 'validation.dynamic_collection');
 
 export const DynamicEntitySchema = z.strictObject({
     identifier: z.string().max(64).regex(identifierPattern),
     label,
-    collection: collectionSchema.optional(),
+    collection: DynamicPhysicalCollectionSchema.optional(),
     fields: fieldsSchema(0),
 });
 
 export const DynamicEntityUpdateSchema = DynamicEntitySchema.extend({
     collection: z.string().max(100, 'validation.dynamic_collection')
-        .describe('Collection suffix or full name with the dynamic_ prefix.')
-        .transform(value => value.startsWith(dynamicCollectionPrefix) ? value : dynamicCollectionPrefix + value)
-        .pipe(collectionSchema).optional(),
+        .regex(/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/, 'validation.dynamic_collection')
+        .describe('Collection suffix. The server adds the tenant prefix.').optional(),
 });
 
 export const DynamicEntityInputSchema = DynamicEntityUpdateSchema.extend({
@@ -99,6 +98,6 @@ export const DynamicEntityInputSchema = DynamicEntityUpdateSchema.extend({
 });
 
 export const PublishDynamicEntitySchema = DynamicEntitySchema.extend({
-    collection: collectionSchema,
+    collection: DynamicPhysicalCollectionSchema,
     fields: DynamicEntitySchema.shape.fields.refine(fields => fields.length > 0, 'validation.required'),
 });

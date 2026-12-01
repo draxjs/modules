@@ -11,7 +11,7 @@ export const DynamicEntityCrudRoute: RouteRecordRaw[] = [
         meta: {auth: true, permission: dynamicRecordPermissions.View},
     },
     {
-        name: 'DynamicEntityRecordCrudPage', path: '/crud/dynamic-entity/:identifier', component: () => import('../pages/crud/DynamicEntityRecordCrudPage.vue'),
+        name: 'DynamicEntityRecordCrudPage', path: '/crud/dynamic-entity/:tenantSlug/:identifier', component: () => import('../pages/crud/DynamicEntityRecordCrudPage.vue'),
         meta: {auth: true, permission: dynamicRecordPermissions.View},
     },
 ];

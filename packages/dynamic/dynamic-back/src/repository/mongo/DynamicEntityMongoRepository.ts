@@ -19,13 +19,50 @@ export class DynamicEntityMongoRepository extends AbstractMongoRepository<Stored
     protected _model = DynamicEntityModel;
     protected _populateFields = [{path: 'tenantDetails', select: 'name'}];
     protected _searchFields = ['identifier', 'label'];
-    private indexes?: Promise<unknown>;
+    private tenantScopeIndex?: Promise<string>;
+    private indexes?: Promise<void>;
 
     ensureIndexes() {
-        return this.indexes ??= this._model.createIndexes().catch(error => {
+        return this.indexes ??= this.ensureDefinitionIndexes().catch(error => {
             this.indexes = undefined;
             throw error;
         });
+    }
+
+    private async ensureDefinitionIndexes() {
+        await this._model.createIndexes();
+        const collection = this._model.collection;
+        const legacy = (await collection.indexes()).find(index =>
+            index.name === 'identifier_1' && index.unique && Object.keys(index.key).length === 1 && index.key.identifier === 1);
+        if (legacy) {
+            await collection.dropIndex(legacy.name).catch(error => {
+                if (error.code !== 27) throw error;
+            });
+        }
+    }
+
+    async reserveTenantSlug(tenantId: string, base: string) {
+        const scopes = this._model.db.db.collection<{_id: mongoose.Types.ObjectId; slug: string}>('DynamicTenantScope');
+        await (this.tenantScopeIndex ??= scopes.createIndex({slug: 1}, {unique: true}).catch(error => {
+            this.tenantScopeIndex = undefined;
+            throw error;
+        }));
+        const id = new mongoose.Types.ObjectId(tenantId);
+        const suffix = createHash('sha256').update(tenantId).digest('hex').slice(0, 40);
+        const fallback = `${base.slice(0, 20).replace(/-+$/, '')}-${suffix}`;
+        for (const slug of base === 'global' ? [fallback] : [base, fallback]) {
+            try {
+                const scope = await scopes.findOneAndUpdate({_id: id}, {$setOnInsert: {slug}}, {
+                    upsert: true, returnDocument: 'after',
+                });
+                return scope.slug;
+            } catch (error) {
+                if (error.code !== 11000) throw error;
+                const winner = await scopes.findOne({_id: id});
+                if (winner) return winner.slug;
+            }
+        }
+        throw new DynamicEntityConflict('The tenant scope could not be reserved.');
     }
 
     async create(data: DynamicEntityInput) {
@@ -53,13 +90,13 @@ export class DynamicEntityMongoRepository extends AbstractMongoRepository<Stored
         return {status: 'published', ...(tenant === null ? {tenant: null} : {$or: [{tenant}, {tenant: null}]})};
     }
 
-    published(identifier: string, tenant: string | null) {
-        return this._model.findOne({identifier, ...this.publishedScope(tenant)}).lean().exec();
+    published(tenantSlug: string, identifier: string, tenant: string | null) {
+        return this._model.findOne({tenantSlug, identifier, ...this.publishedScope(tenant)}).lean().exec();
     }
 
     async catalog(tenant: string | null) {
-        return await this._model.find(this.publishedScope(tenant), {_id: 0, identifier: 1, label: 1})
-            .sort({label: 1, identifier: 1}).lean().exec();
+        return await this._model.find(this.publishedScope(tenant), {_id: 0, identifier: 1, label: 1, tenantSlug: 1})
+            .sort({label: 1, identifier: 1, tenantSlug: 1}).lean().exec();
     }
 
     private collectionValidator(entity: StoredDynamicEntity) {
@@ -129,6 +166,6 @@ export class DynamicEntityMongoRepository extends AbstractMongoRepository<Stored
 
     async insertLegacy(id: string, data: DynamicEntityInput) {
         await this.ensureIndexes();
-        return await this._model.create({_id: new mongoose.Types.ObjectId(id), legacySource: true, ...data});
+        return await this._model.create({_id: new mongoose.Types.ObjectId(id), legacySource: true, tenantSlug: 'global', ...data});
     }
 }

@@ -3,7 +3,7 @@ import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {Crud, useCrud, useCrudStore, useInputErrorI18n} from '@drax/crud-vue'
 import {TenantCrud, useAuth, useAuthStore} from '@drax/identity-vue'
-import {dynamicCollectionPrefix} from '@drax/dynamic-share'
+import {dynamicGlobalScope, dynamicScopedCollectionPrefix, normalizeDynamicTenantName} from '@drax/dynamic-share'
 import type {DynamicEntity, DynamicEntityTenantOption} from '@drax/dynamic-share'
 import {DynamicEntityCrud} from '../../cruds/DynamicEntityCrud'
 import DynamicFieldEditor from '../../components/DynamicFieldEditor.vue'
@@ -70,8 +70,23 @@ function fieldLabel(path: string) {
   }).join(' › ') || t('dynamicentity.entity')
 }
 
-function collectionSuffix(value: string | null | undefined) {
-  return value?.startsWith(dynamicCollectionPrefix) ? value.slice(dynamicCollectionPrefix.length) : value
+function collectionPrefix(form: Partial<DynamicEntity>) {
+  const id = activeTenant.value?.tenantId ?? form.tenant
+  if (!id) return dynamicScopedCollectionPrefix(dynamicGlobalScope)
+  if (form.tenantSlug && (!canChooseTenant.value || !tenantOptions.value.some(option => option._id === id))) {
+    return dynamicScopedCollectionPrefix(form.tenantSlug)
+  }
+  const name = tenantOptions.value.find(option => option._id === id)?.name
+    ?? authStore.authUser?.tenant?.name
+    ?? form.tenantDetails?.name
+    ?? ''
+  return dynamicScopedCollectionPrefix(normalizeDynamicTenantName(name))
+}
+
+function collectionSuffix(value: string | null | undefined, scope?: string) {
+  if (!scope || !value) return value
+  const prefix = dynamicScopedCollectionPrefix(scope)
+  return value.startsWith(prefix) ? value.slice(prefix.length) : value
 }
 
 async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
@@ -99,7 +114,7 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
       <v-chip size="small">{{ t('dynamicentity.status.' + (item as DynamicEntity).status) }}</v-chip>
     </template>
     <template #item.actions="{item}">
-      <dynamic-entity-api-dialog :identifier="(item as DynamicEntity).identifier" :label="(item as DynamicEntity).label"
+      <dynamic-entity-api-dialog :tenant-slug="(item as DynamicEntity).tenantSlug" :identifier="(item as DynamicEntity).identifier" :label="(item as DynamicEntity).label"
                                  :fields="(item as DynamicEntity).fields" :status="(item as DynamicEntity).status" />
       <dynamic-entity-actions :item="item as DynamicEntity" :disabled="pending" @transition="transition" />
       <v-btn v-if="(item as DynamicEntity).status === 'draft'" icon="mdi-delete-outline"
@@ -126,7 +141,8 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
                     :label="t('dynamicentity.field.identifier')" :error-messages="inputErrorsI18n('identifier')" @update:model-value="setValue" />
     </template>
     <template #field.collection="{form, modelValue, setValue}">
-      <v-text-field :model-value="collectionSuffix(modelValue)" :prefix="dynamicCollectionPrefix" persistent-placeholder
+      <v-text-field :model-value="form.status && form.status !== 'draft' ? modelValue : collectionSuffix(modelValue, form.tenantSlug)"
+                    :prefix="form.status && form.status !== 'draft' ? undefined : collectionPrefix(form)" persistent-placeholder
                     :readonly="operation === 'view' || operation === 'delete' || (operation === 'edit' && form.status !== 'draft')"
                     :label="t('dynamicentity.field.collection')" :error-messages="inputErrorsI18n('collection')"
                     @update:model-value="setValue" />

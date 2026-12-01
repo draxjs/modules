@@ -3,11 +3,12 @@ import {computed, ref, useId} from 'vue'
 import {HttpRestClientFactory} from '@drax/common-front'
 import {useCrudButtonConfig} from '@drax/crud-vue'
 import {useI18n} from 'vue-i18n'
-import {dynamicEntityPath, dynamicFieldPaths, dynamicFieldTypes, dynamicRecordPermissions} from '@drax/dynamic-share'
+import {dynamicEntityApiPath, dynamicFieldPaths, dynamicFieldTypes, dynamicRecordPermissions} from '@drax/dynamic-share'
 
 import type {DynamicField} from '@drax/dynamic-share'
 
 const props = defineProps<{
+  tenantSlug: string
   identifier: string
   label: string
   fields: DynamicField[]
@@ -81,7 +82,7 @@ const section = ref<'operations' | 'query' | 'body'>('operations')
 const filterRules = ['filterAnd', 'filterOr', 'groupAnd', 'filterList', 'filterEmpty', 'filterEncode'] as const
 const sortRules = ['sortPath', 'sortDirection', 'sortDefault', 'sortRoutes', 'filterRoutes'] as const
 const bodyRules = ['bodyJson', 'bodyObject', 'bodyArray', 'bodyNull'] as const
-const entityPath = computed(() => `${dynamicEntityPath}/${encodeURIComponent(props.identifier)}`)
+const entityPath = computed(() => dynamicEntityApiPath(props.tenantSlug, props.identifier))
 function bodyFields(fields: DynamicField[], prefix = ''): {path: string; field: DynamicField; nested: boolean}[] {
   return fields.flatMap(field => {
     const path = prefix + field.name

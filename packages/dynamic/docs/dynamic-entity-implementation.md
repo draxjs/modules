@@ -27,7 +27,7 @@ npm run front --workspace @drax/zuite-front
 - Configurador en [localhost:3000/crud/dynamic-entity](http://localhost:3000/crud/dynamic-entity).
 - Catálogo en [localhost:3000/dynamic-entities](http://localhost:3000/dynamic-entities).
 - Swagger en [localhost:8082/api/docs](http://localhost:8082/api/docs).
-- Registros de ejemplo en [localhost:3000/crud/dynamic-entity/ordenes-internas](http://localhost:3000/crud/dynamic-entity/ordenes-internas).
+- Registros de ejemplo en [localhost:3000/crud/dynamic-entity/global/ordenes-internas](http://localhost:3000/crud/dynamic-entity/global/ordenes-internas).
 
 ## Escenario de aceptación
 
@@ -77,3 +77,10 @@ La migración conserva la colección de origen. Copia definiciones compatibles c
 Activá **Único** en un campo escalar del borrador. La publicación crea un índice único por campo y tenant. Los registros con `tenant: null` forman su propio grupo. Los campos opcionales admiten varios registros que omitan el valor o envíen `null`. En un alta, omitir un campo aplica su valor por defecto si está configurado. Enviar `null` guarda ese valor. Los valores enviados se comparan según su tipo y las reglas de comparación de MongoDB de la colección.
 
 Un valor duplicado en POST, PUT o PATCH devuelve `422` con el campo en `inputErrors`. La web muestra el campo y las importaciones CSV y JSON registran el duplicado por fila. Los campos escalares de objetos simples también admiten la regla. Cambiar la unicidad después de publicar requiere una migración.
+
+
+## Identificadores por tenant
+
+Dos tenants pueden usar el mismo identificador y sufijo de colección. La API de definiciones recibe el sufijo en `collection`. Por ejemplo, para `libros` y el tenant **Compañía Norte**, el backend genera `dynamic_compania_norte_libros` y la API de registros queda en `/api/dynamic-entities/compania-norte/libros/records`. Para una definición compartida se usa `global` como ámbito.
+
+El ámbito se reserva por tenant para que un cambio de nombre en Identity conserve las URLs. Si la normalización produce una colisión o coincide con `global`, el servidor agrega un sufijo estable. Al reasignar una entidad publicada, su URL cambia al nuevo ámbito y la colección física conserva el nombre reservado al publicar. Los registros conservan su tenant original.

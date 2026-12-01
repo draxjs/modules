@@ -12,7 +12,7 @@ import type {DynamicEntityTransferService} from '../services/DynamicEntityTransf
 import {DynamicEntityRecordPermissions} from '../permissions/DynamicEntityPermissions.js';
 
 export type DynamicRecordRequest = CustomRequest & {
-    params: {identifier: string; fileId?: string};
+    params: {tenantSlug: string; identifier: string; fileId?: string};
     query: {encoding?: 'json'};
 };
 

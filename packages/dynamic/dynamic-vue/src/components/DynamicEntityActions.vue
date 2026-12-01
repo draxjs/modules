@@ -28,7 +28,7 @@ const transitionLabel = computed(() =>
       <v-btn v-bind="tooltipProps" class="mr-1" icon="mdi-table"
              :aria-label="t('dynamicentity.openRecords')" :variant="recordsConfig.variant"
              :rounded="recordsConfig.rounded" :color="recordsConfig.color"
-             :to="{name: 'DynamicEntityRecordCrudPage', params: {identifier: item.identifier}}" />
+             :to="{name: 'DynamicEntityRecordCrudPage', params: {tenantSlug: item.tenantSlug, identifier: item.identifier}}" />
     </template>
   </v-tooltip>
   <v-tooltip v-if="item.status" location="top" :text="transitionLabel">

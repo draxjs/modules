@@ -2,11 +2,11 @@ import {AbstractService} from '@drax/crud-back';
 import {TenantServiceFactory} from '@drax/identity-back';
 import type {IDraxFieldFilter} from '@drax/crud-share';
 import {NotFoundError, UnauthorizedError, ValidationError} from '@drax/common-back';
-import {dynamicFieldPaths} from '@drax/dynamic-share';
+import {dynamicFieldPaths, dynamicGlobalScope, dynamicScopedCollectionPrefix, normalizeDynamicTenantName} from '@drax/dynamic-share';
 import type {DynamicEntityInput, DynamicField} from '@drax/dynamic-share';
 import type {StoredDynamicEntity} from '../interfaces/DynamicEntityRepository.js';
 import type {DynamicEntityMongoRepository} from '../repository/mongo/DynamicEntityMongoRepository.js';
-import {DynamicEntityInputSchema, PublishDynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
+import {DynamicEntityInputSchema, DynamicPhysicalCollectionSchema, PublishDynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
 import {parseDynamicSchema} from '../schemas/parseDynamicSchema.js';
 import {DynamicEntityConflict} from './DynamicEntityConflict.js';
 
@@ -37,11 +37,32 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
     }
 
     async validateInputCreate(data: DynamicEntityInput) {
+        return this.prepareDefinition(data);
+    }
+
+    private async prepareDefinition(data: DynamicEntityInput, current?: StoredDynamicEntity) {
         const input = parseDynamicSchema(DynamicEntityInputSchema, data);
-        if (input.tenant && !await TenantServiceFactory().findById(input.tenant)) {
-            throw new ValidationError([{field: 'tenant', reason: 'validation.dynamic_tenant'}]);
+        const tenant = input.tenant === undefined ? current?.tenant?.toString() ?? null : input.tenant;
+        let tenantSlug: string = dynamicGlobalScope;
+        if (tenant) {
+            if (current?.tenant?.toString() === tenant) {
+                tenantSlug = current.tenantSlug;
+            } else {
+                const owner = await TenantServiceFactory().findById(tenant);
+                if (!owner) throw new ValidationError([{field: 'tenant', reason: 'validation.dynamic_tenant'}]);
+                tenantSlug = await this.repository.reserveTenantSlug(tenant, normalizeDynamicTenantName(owner.name));
+            }
         }
-        return input;
+
+        const collectionSuffix = input.collection === current?.collection ? current?.collectionSuffix : input.collection;
+        const collection = collectionSuffix === undefined ? undefined
+            : current && current.status !== 'draft' && collectionSuffix === current.collectionSuffix
+                ? current.collection
+                : dynamicScopedCollectionPrefix(tenantSlug) + collectionSuffix;
+        if (collection !== undefined && !DynamicPhysicalCollectionSchema.safeParse(collection).success) {
+            throw new ValidationError([{field: 'collection', reason: 'validation.dynamic_collection'}]);
+        }
+        return {...input, tenant, tenantSlug, collection, collectionSuffix};
     }
 
     async tenantOptions() {
@@ -76,7 +97,7 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
     }
 
     private async updateDefinition(current: StoredDynamicEntity, input: DynamicEntityInput) {
-        const data = await this.validateInputCreate(input);
+        const data = await this.prepareDefinition(input, current);
         if (current.provisioning) throw new DynamicEntityConflict('Retry publication before editing.');
         if (current.status !== 'draft') {
             if (data.identifier !== current.identifier || data.collection !== current.collection) {
@@ -91,7 +112,7 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
         }
         return this.repository.change(current, {
             $set: data,
-            ...(data.collection === undefined && {$unset: {collection: 1}}),
+            ...(data.collection === undefined && {$unset: {collection: 1, collectionSuffix: 1}}),
         });
     }
 
@@ -140,8 +161,8 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
         return this.repository.enableNullTenant(entity);
     }
 
-    async published(identifier: string, tenant: string | null) {
-        const entity = await this.repository.published(identifier, tenant);
+    async published(tenantSlug: string, identifier: string, tenant: string | null) {
+        const entity = await this.repository.published(tenantSlug, identifier, tenant);
         if (!entity) throw new NotFoundError();
         return entity;
     }

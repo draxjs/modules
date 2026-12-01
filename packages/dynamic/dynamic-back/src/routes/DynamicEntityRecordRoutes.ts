@@ -11,12 +11,13 @@ import {dateIntervalSchema} from '../schemas/DynamicRecordQuery.js';
 const object = z.looseObject({});
 const list = z.array(object);
 const identifier = z.string().max(64).regex(identifierPattern);
+const tenantSlug = z.string().max(64).regex(identifierPattern);
 const pagination = z.object({page: z.number().int(), limit: z.number().int(), total: z.number().int(), items: list});
 const importResponse = z.object({
     rowCount: z.number(), successCount: z.number(), errorCount: z.number(),
     time: z.number(), message: z.string(), url: z.string(), fileName: z.string(),
 });
-const catalogItem = z.object({identifier: z.string(), label: z.string()});
+const catalogItem = z.object({identifier: z.string(), label: z.string(), tenantSlug: z.string()});
 const metadata = catalogItem.extend({fields: list, permissions: z.object({
     view: z.boolean(), create: z.boolean(), update: z.boolean(), delete: z.boolean(),
 })});
@@ -98,14 +99,14 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
                 errors.handleError(error, reply);
             }
         });
-    fastify.get(dynamicEntityPath + '/:identifier/metadata', {
-        schema: {tags, params: json(z.object({identifier})), response: {...errorResponses, 200: json(metadata)}},
+    fastify.get(dynamicEntityPath + '/:tenantSlug/:identifier/metadata', {
+        schema: {tags, params: json(z.object({tenantSlug, identifier})), response: {...errorResponses, 200: json(metadata)}},
     }, async (request, reply) => {
         try {
             const {req, tenant} = scope(request, View);
-            const key = parseRequest(identifier, req.params.identifier);
-            const {label, fields} = await definitions.published(key, tenant);
-            return {identifier: key, label, fields, permissions: {
+            const key = parseRequest(z.object({tenantSlug, identifier}), req.params);
+            const {label, fields} = await definitions.published(key.tenantSlug, key.identifier, tenant);
+            return {...key, label, fields, permissions: {
                 view: true, create: req.rbac.hasPermission(Create),
                 update: req.rbac.hasPermission(Update), delete: req.rbac.hasPermission(Delete),
             }};
@@ -134,9 +135,9 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
         {method: 'GET', suffix: '/files/:fileId', action: 'download', params: z.object({fileId: z.string()}), query: downloadQuery},
     ];
     for (const route of routes) {
-        const params = z.object({identifier, ...route.params?.shape});
+        const params = z.object({tenantSlug, identifier, ...route.params?.shape});
         fastify.route({
-            method: route.method, url: `${dynamicEntityPath}/:identifier/records${route.suffix}`,
+            method: route.method, url: `${dynamicEntityPath}/:tenantSlug/:identifier/records${route.suffix}`,
             schema: {
                 tags, params: json(params),
                 ...(route.query && {querystring: json(route.query)}),
@@ -159,7 +160,7 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
                     const {req, tenant} = scope(request, route.permission);
                     const path = parseRequest(params, req.params);
                     if (route.query) Object.assign(req, {query: parseRequest(route.query, req.query)});
-                    const entity = await definitions.published(path.identifier, tenant);
+                    const entity = await definitions.published(path.tenantSlug, path.identifier, tenant);
                     if (tenant === null && (route.action === 'create' || route.action === 'import')) {
                         await definitions.enableNullTenant(entity);
                     }

@@ -39,8 +39,8 @@ watch(context, async (scope, _, onCleanup) => {
     <v-alert v-else-if="failed" type="error">{{ t('dynamicentity.requestError') }}</v-alert>
     <v-alert v-else-if="!items.length" type="info">{{ t('dynamicentity.emptyCatalog') }}</v-alert>
     <v-list v-else>
-      <v-list-item v-for="item in items" :key="item.identifier" :title="item.label" append-icon="mdi-chevron-right"
-                   :to="{name: 'DynamicEntityRecordCrudPage', params: {identifier: item.identifier}}" />
+      <v-list-item v-for="item in items" :key="item.tenantSlug + '/' + item.identifier" :title="item.label" :subtitle="item.tenantSlug + '/' + item.identifier" append-icon="mdi-chevron-right"
+                   :to="{name: 'DynamicEntityRecordCrudPage', params: {tenantSlug: item.tenantSlug, identifier: item.identifier}}" />
     </v-list>
   </v-container>
 </template>

@@ -11,12 +11,13 @@ const route = useRoute()
 const {t} = useI18n()
 const active = useDynamicTenant()
 const context = computed(() => active.value ? active.value.id + '/' + active.value.tenantId : '')
+const tenantSlug = computed(() => String(route.params.tenantSlug ?? ''))
 const identifier = computed(() => String(route.params.identifier ?? ''))
 const entity = shallowRef<DynamicEntityRecordCrud>()
 const pending = ref(false)
 const failed = ref(false)
 
-watch([identifier, context], async ([name, scope], _, onCleanup) => {
+watch([tenantSlug, identifier, context], async ([owner, name, scope], _, onCleanup) => {
   let current = true
   onCleanup(() => { current = false })
   entity.value = undefined
@@ -24,7 +25,7 @@ watch([identifier, context], async ([name, scope], _, onCleanup) => {
   pending.value = !!scope
   if (!scope) return
   try {
-    const metadata = await new DynamicEntityRecordProvider(name).metadata()
+    const metadata = await new DynamicEntityRecordProvider(owner, name).metadata()
     if (current) entity.value = new DynamicEntityRecordCrud(metadata, scope, t('dynamicentity.invalidValue'))
   } catch {
     if (current) failed.value = true

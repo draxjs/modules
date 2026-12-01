@@ -47,8 +47,8 @@ function applyConfiguredDefaults(fields: DynamicField[], form: DynamicEntityReco
 }
 
 class FormRecordProvider extends DynamicEntityRecordProvider {
-    constructor(identifier: string, private fields: DynamicField[]) {
-        super(identifier);
+    constructor(tenantSlug: string, identifier: string, private fields: DynamicField[]) {
+        super(tenantSlug, identifier);
     }
 
     create(form: DynamicEntityRecordInput) {
@@ -68,8 +68,8 @@ export class DynamicEntityRecordCrud extends EntityCrud {
 
     constructor(readonly metadata: DynamicEntityMetadata, context: string, private invalidValue: string) {
         super();
-        this.name = `DynamicEntityRecord/${metadata.identifier}/${context}/${mount++}`;
-        this.records = new FormRecordProvider(metadata.identifier, metadata.fields);
+        this.name = `DynamicEntityRecord/${metadata.tenantSlug}/${metadata.identifier}/${context}/${mount++}`;
+        this.records = new FormRecordProvider(metadata.tenantSlug, metadata.identifier, metadata.fields);
     }
 
     get provider() { return this.records; }

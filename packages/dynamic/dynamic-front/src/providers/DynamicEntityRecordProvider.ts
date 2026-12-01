@@ -1,5 +1,5 @@
 import {AbstractCrudRestProvider} from '@drax/crud-front';
-import {dynamicEntityPath, objectIdPattern} from '@drax/dynamic-share';
+import {dynamicEntityApiPath, objectIdPattern} from '@drax/dynamic-share';
 import type {DynamicEntityMetadata, DynamicEntityRecord, DynamicEntityRecordInput} from '@drax/dynamic-share';
 
 export class DynamicEntityRecordProvider extends AbstractCrudRestProvider<
@@ -7,8 +7,8 @@ export class DynamicEntityRecordProvider extends AbstractCrudRestProvider<
 > {
     private entityPath: string;
 
-    constructor(identifier: string) {
-        const entityPath = `${dynamicEntityPath}/${encodeURIComponent(identifier)}`;
+    constructor(tenantSlug: string, identifier: string) {
+        const entityPath = dynamicEntityApiPath(tenantSlug, identifier);
         super(entityPath + '/records');
         this.entityPath = entityPath;
     }

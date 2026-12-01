@@ -8,12 +8,12 @@ import {dynamicEntityManage, dynamicRecordPermissions} from '@drax/dynamic-share
 import {DynamicEntityRoutes, DynamicEntityRecordRoutes, migrateDynamicForms} from '../src/index.js';
 
 const path = '/api/dynamic-entities';
-const records = path + '/orders/records';
+const records = path + '/global/orders/records';
 const tenantA = new mongoose.Types.ObjectId();
 const tenantB = new mongoose.Types.ObjectId();
 const config = [{name: 'label', label: 'Label', type: 'string', required: true, searchable: true, filterable: true},
     {name: 'amount', label: 'Amount', type: 'number', default: 0, sortable: true, filterable: true, groupable: true}];
-const definition = {identifier: 'orders', label: 'Orders', collection: 'dynamic_orders', fields: config};
+const definition = {identifier: 'orders', label: 'Orders', collection: 'orders', fields: config};
 const permissions = Object.values(dynamicRecordPermissions);
 
 describe('DynamicEntity with Fastify and MongoDB', () => {
@@ -37,6 +37,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const uri = process.env.DYNAMIC_TEST_MONGO_URI;
         assert(uri, 'Set DYNAMIC_TEST_MONGO_URI to a local MongoDB server for integration tests');
         await mongoose.connect(uri, {dbName: `dynamic_test_${new mongoose.Types.ObjectId()}`});
+        await mongoose.connection.db.collection('DynamicEntity').createIndex({identifier: 1}, {unique: true});
         DraxConfig.set(CommonConfig.DbEngine, COMMON.DB_ENGINES.MONGODB);
         await mongoose.connection.db.collection('tenants').insertMany([
             {_id: tenantA, name: 'Tenant A'}, {_id: tenantB, name: 'Tenant B'},
@@ -75,28 +76,28 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const invalid = await request('POST', path, 'admin', {...definition, collection: 'Orders-2026'}, 422);
         assert.deepEqual(invalid.inputErrors, [{field: 'collection', reason: 'validation.dynamic_collection'}]);
         const dto = await request('POST', path, 'admin', {...definition, collection: 'orders'});
-        assert.equal(dto.collection, 'dynamic_orders');
+        assert.equal(dto.collection, 'dynamic_global_orders');
         definitionId = dto._id;
         const duplicate = await request('POST', path, 'admin', {...definition, identifier: 'other-orders'}, 409);
         assert.deepEqual(duplicate.inputErrors, [{field: 'collection', reason: 'validation.unique'}]);
-        await request('POST', path, 'admin', definition, 422);
+        await request('POST', path, 'admin', {...definition, collection: 'other_collection'}, 422);
         await request('GET', records, 'a', undefined, 404);
-        await mongoose.connection.db.createCollection('dynamic_orders');
+        await mongoose.connection.db.createCollection('dynamic_global_orders');
         await request('POST', path + '/' + definitionId + '/publish', 'admin', {}, 409);
 
         // Simulate a process stopping after creating and marking the collection.
-        await mongoose.connection.db.collection('dynamic_orders').drop();
+        await mongoose.connection.db.collection('dynamic_global_orders').drop();
         await mongoose.connection.db.collection('DynamicEntity').updateOne(
             {_id: new mongoose.Types.ObjectId(definitionId)}, {$set: {provisioning: true}},
         );
-        await mongoose.connection.db.createCollection('dynamic_orders', {validator: {$jsonSchema: {
+        await mongoose.connection.db.createCollection('dynamic_global_orders', {validator: {$jsonSchema: {
             bsonType: 'object', required: ['tenant'], properties: {tenant: {bsonType: 'objectId'}},
             description: 'DynamicEntity:' + definitionId,
         }}});
         await request('POST', path + '/' + definitionId + '/publish', 'admin', {});
-        const indexes = await mongoose.connection.db.collection('dynamic_orders').indexes();
+        const indexes = await mongoose.connection.db.collection('dynamic_global_orders').indexes();
         assert(indexes.some(index => index.key.tenant === 1));
-        const meta = await request('GET', path + '/orders/metadata');
+        const meta = await request('GET', path + '/global/orders/metadata');
         assert.equal(meta.collection, undefined);
         assert.equal(meta.permissions.create, true);
     });
@@ -132,7 +133,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const edited = await request('PUT', path + '/' + definitionId, 'admin', {
             ...definition, collection: 'orders', fields: [...config, extra],
         });
-        assert.equal(edited.collection, 'dynamic_orders');
+        assert.equal(edited.collection, 'dynamic_global_orders');
         const patched = await request('PATCH', records + '/' + recordA, 'a', {label: 'Located again'});
         assert.equal(patched.verified, undefined);
         await request('POST', path + '/' + definitionId + '/archive', 'admin', {});
@@ -170,7 +171,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
     });
 
     it('isolates null-tenant records and files in a previously published shared collection', async () => {
-        await mongoose.connection.db.command({collMod: 'dynamic_orders', validator: {$jsonSchema: {
+        await mongoose.connection.db.command({collMod: 'dynamic_global_orders', validator: {$jsonSchema: {
             bsonType: 'object', required: ['tenant'], properties: {tenant: {bsonType: 'objectId'}},
             description: 'DynamicEntity:' + definitionId,
         }}});
@@ -195,7 +196,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('GET', path + '/tenants', 'admin', undefined, 403);
         await request('GET', path + '/tenants', 'adminA', undefined, 403);
         const owned = {...definition, identifier: 'tenant-orders', collection: 'tenant_orders'};
-        const ownedRecords = path + '/tenant-orders/records';
+        const ownedRecords = path + '/tenant-a/tenant-orders/records';
         await request('POST', path, 'admin', {...owned, tenant: tenantA.toHexString()}, 403);
         const invalid = await request('POST', path, 'tenantManager', {...owned, tenant: String(new mongoose.Types.ObjectId())}, 422);
         assert.deepEqual(invalid.inputErrors, [{field: 'tenant', reason: 'validation.dynamic_tenant'}]);
@@ -225,8 +226,8 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert((await request('GET', path + '/catalog', 'b')).some(item => item.identifier === 'orders'));
         assert(!(await request('GET', path + '/catalog', 'b')).some(item => item.identifier === owned.identifier));
         assert((await request('GET', path + '/catalog', 'a')).some(item => item.identifier === owned.identifier));
-        await request('GET', path + '/tenant-orders/metadata', 'b', undefined, 404);
-        await request('GET', path + '/tenant-orders/metadata', 'a');
+        await request('GET', path + '/tenant-a/tenant-orders/metadata', 'b', undefined, 404);
+        await request('GET', path + '/tenant-a/tenant-orders/metadata', 'a');
         await request('POST', ownedRecords, 'b', {label: 'Rejected'}, 404);
         await request('POST', ownedRecords, 'a', {label: 'Allowed'});
         const exported = await request('GET', ownedRecords + '/export', 'a');
@@ -236,12 +237,47 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const moved = await request('PUT', path + '/' + assigned._id, 'tenantManager', {...owned, tenant: tenantB.toHexString()});
         assert.equal(moved.tenant, tenantB.toHexString());
         await request('GET', ownedRecords, 'a', undefined, 404);
-        assert.equal((await request('GET', ownedRecords, 'b')).total, 0);
+        assert.equal((await request('GET', path + '/tenant-b/tenant-orders/records', 'b')).total, 0);
         const shared = await request('PUT', path + '/' + assigned._id, 'tenantManager', {...owned, tenant: null});
         assert.equal(shared.tenant, null);
-        assert.equal((await request('GET', ownedRecords, 'a')).total, 1);
-        assert.equal((await request('GET', ownedRecords, 'noTenant')).total, 0);
+        const sharedRecords = path + '/global/tenant-orders/records';
+        assert.equal((await request('GET', sharedRecords, 'a')).total, 1);
+        assert.equal((await request('GET', sharedRecords, 'noTenant')).total, 0);
+        assert.equal(shared.collection, 'dynamic_tenant_a_tenant_orders');
         await request('POST', path + '/' + assigned._id + '/archive', 'tenantManager', {});
+    });
+
+    it('allows the same identifier and collection suffix in separate tenant scopes', async () => {
+        const inputs = {...definition, identifier: 'libros', label: 'Libros', collection: 'libros'};
+        const [a, b, global] = await Promise.all([
+            request('POST', path, 'adminA', inputs),
+            request('POST', path, 'adminB', inputs),
+            request('POST', path, 'admin', inputs),
+        ]);
+        assert.deepEqual([a.tenantSlug, b.tenantSlug, global.tenantSlug], ['tenant-a', 'tenant-b', 'global']);
+        assert.deepEqual([a.collection, b.collection, global.collection], [
+            'dynamic_tenant_a_libros', 'dynamic_tenant_b_libros', 'dynamic_global_libros',
+        ]);
+        const conflict = await request('POST', path, 'adminA', {...inputs, collection: 'otros_libros'}, 422);
+        assert.equal(conflict.inputErrors[0].field, 'identifier');
+        await Promise.all([a, b, global].map(item => request('POST', path + '/' + item._id + '/publish', 'admin', {})));
+        const aRecords = path + '/tenant-a/libros/records';
+        const bRecords = path + '/tenant-b/libros/records';
+        await request('POST', aRecords, 'a', {label: 'A book'});
+        await request('POST', bRecords, 'b', {label: 'B book'});
+        await request('GET', aRecords, 'b', undefined, 404);
+        await request('GET', bRecords, 'a', undefined, 404);
+        assert.equal((await request('GET', aRecords, 'a')).items[0].label, 'A book');
+        assert.equal((await request('GET', bRecords, 'b')).items[0].label, 'B book');
+        const exported = await request('GET', aRecords + '/export', 'a');
+        assert(exported.url.startsWith(aRecords + '/files/'));
+        assert.deepEqual((await request('GET', path + '/catalog', 'a')).filter(item => item.identifier === 'libros')
+            .map(item => item.tenantSlug).sort(), ['global', 'tenant-a']);
+        const otherId = new mongoose.Types.ObjectId();
+        await mongoose.connection.db.collection('tenants').insertOne({_id: otherId, name: 'Ténant-A'});
+        const other = await request('POST', path, 'tenantManager', {...inputs, tenant: String(otherId)});
+        assert(other.tenantSlug.startsWith('tenant-a-'));
+        assert(other.collection !== a.collection);
     });
 
     it('enforces unique values across concurrent writes, updates and imports in each tenant', async () => {
@@ -254,7 +290,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
                 ]},
             ],
         };
-        const uniqueRecords = path + '/unique-orders/records';
+        const uniqueRecords = path + '/global/unique-orders/records';
         await request('POST', path, 'admin', {...uniqueInput, fields: [
             {name: 'codes', label: 'Codes', type: 'array.string', unique: true},
         ]}, 422);
@@ -308,7 +344,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
             identifier: 'books', label: 'Books', collection: 'books', fields,
         });
         await request('POST', path + '/' + draft._id + '/publish', 'admin', {});
-        const books = path + '/books/records';
+        const books = path + '/global/books/records';
         const payload = {title: 'Toko', author: null, publicationDate: null, price: null, tags: null, details: null};
         const book = await request('POST', books, 'a', payload);
         for (const key of ['author', 'publicationDate', 'price', 'tags', 'details']) assert.equal(book[key], null);
