@@ -18,6 +18,7 @@
     "format": "prettier --write src/"
   },
   "dependencies": {
+    "@drax/common-front": "^3.68.0",
     "@drax/crud-share": "^3.71.0",
     "@drax/crud-vue": "^3.71.0",
     "@drax/dynamic-front": "^3.54.0",
