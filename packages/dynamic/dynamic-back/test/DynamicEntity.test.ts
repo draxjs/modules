@@ -65,8 +65,13 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
     it('reserves its collection and recovers interrupted publication', async () => {
         await request('POST', path, 'a', definition, 403);
         await request('POST', path, 'admin', {...definition, fields: [...config, config[0]]}, 422);
-        const dto = await request('POST', path, 'admin', definition);
+        const invalid = await request('POST', path, 'admin', {...definition, collection: 'Orders-2026'}, 422);
+        assert.deepEqual(invalid.inputErrors, [{field: 'collection', reason: 'validation.dynamic_collection'}]);
+        const dto = await request('POST', path, 'admin', {...definition, collection: 'orders'});
+        assert.equal(dto.collection, 'dynamic_orders');
         definitionId = dto._id;
+        const duplicate = await request('POST', path, 'admin', {...definition, identifier: 'other-orders'}, 409);
+        assert.deepEqual(duplicate.inputErrors, [{field: 'collection', reason: 'validation.unique'}]);
         await request('POST', path, 'admin', definition, 422);
         await request('GET', records, 'a', undefined, 404);
         await mongoose.connection.db.createCollection('dynamic_orders');
@@ -117,7 +122,10 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
 
         const extra = {name: 'verified', label: 'Verified', type: 'boolean', default: false};
         await request('PUT', path + '/' + definitionId, 'admin', {...definition, fields: [config[0]]}, 409);
-        await request('PUT', path + '/' + definitionId, 'admin', {...definition, fields: [...config, extra]});
+        const edited = await request('PUT', path + '/' + definitionId, 'admin', {
+            ...definition, collection: 'orders', fields: [...config, extra],
+        });
+        assert.equal(edited.collection, 'dynamic_orders');
         const patched = await request('PATCH', records + '/' + recordA, 'a', {label: 'Located again'});
         assert.equal(patched.verified, undefined);
         await request('POST', path + '/' + definitionId + '/archive', 'admin', {});

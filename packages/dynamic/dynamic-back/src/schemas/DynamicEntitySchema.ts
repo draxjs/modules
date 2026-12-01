@@ -1,7 +1,7 @@
 import {mongoose} from '@drax/common-back';
 import {z} from 'zod';
 import {
-    collectionPattern, dynamicFieldTypes, dynamicValueSchema, identifierPattern,
+    collectionPattern, dynamicCollectionPrefix, dynamicFieldTypes, dynamicValueSchema, identifierPattern,
 } from '@drax/dynamic-share';
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share';
 
@@ -71,14 +71,23 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
     });
 }
 
+const collectionSchema = z.string().max(100, 'validation.dynamic_collection').regex(collectionPattern, 'validation.dynamic_collection');
+
 export const DynamicEntitySchema = z.strictObject({
     identifier: z.string().max(64).regex(identifierPattern),
     label,
-    collection: z.string().max(100).regex(collectionPattern).optional(),
+    collection: collectionSchema.optional(),
     fields: fieldsSchema(0),
 });
 
+export const DynamicEntityInputSchema = DynamicEntitySchema.extend({
+    collection: z.string().max(100, 'validation.dynamic_collection')
+        .describe('Collection suffix or full name with the dynamic_ prefix.')
+        .transform(value => value.startsWith(dynamicCollectionPrefix) ? value : dynamicCollectionPrefix + value)
+        .pipe(collectionSchema).optional(),
+});
+
 export const PublishDynamicEntitySchema = DynamicEntitySchema.extend({
-    collection: DynamicEntitySchema.shape.collection.unwrap(),
+    collection: collectionSchema,
     fields: DynamicEntitySchema.shape.fields.refine(fields => fields.length > 0, 'validation.required'),
 });

@@ -30,7 +30,7 @@ Ruta web propuesta `/crud/dynamic-entity`. API administrativa propuesta `/api/dy
 | --- | --- |
 | `identifier` | Clave única global para API y web, en minúsculas con guiones, por ejemplo `ordenes-internas`. Se fija al publicar. |
 | `label` | Nombre visible. Los campos tienen sus propias etiquetas y respetan el orden definido. |
-| `collection` | Nombre físico elegido en la web dentro del prefijo reservado `dynamic_`, por ejemplo `dynamic_ordenes_internas`. La pertenencia se valida al publicar y el nombre queda fijo desde entonces. |
+| `collection` | Nombre físico con el prefijo reservado `dynamic_`. La web muestra el prefijo fijo y permite ingresar el sufijo, por ejemplo `ordenes_internas`. La API acepta el sufijo o el nombre completo y guarda `dynamic_ordenes_internas`. La pertenencia se valida al publicar y el nombre queda fijo desde entonces. |
 | `fields` | Lista ordenada de atributos. Cada uno declara nombre, etiqueta, tipo, obligatoriedad y, cuando aplica, valor por defecto, opciones y restricciones. Los valores por defecto conservan su tipo. |
 | Presentación y consultas | Cada campo declara si aparece como columna y si admite búsqueda, filtro, orden o agrupación. El catálogo de tipos determina qué combinaciones son válidas. |
 | `status` | `draft`, `published` o `archived`. El API de registros sólo resuelve definiciones publicadas. Archivar conserva datos y reserva la colección. |

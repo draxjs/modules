@@ -7,7 +7,9 @@ import {DynamicEntityConflict} from '../../services/DynamicEntityConflict.js';
 
 function definitionWriteError(error: {code?: number; keyPattern?: Record<string, unknown>}): never {
     if (error.code !== 11000) throw error;
-    if (error.keyPattern?.collection) throw new DynamicEntityConflict('The collection is already assigned.');
+    if (error.keyPattern?.collection) {
+        throw new DynamicEntityConflict('The collection is already assigned.', {field: 'collection', reason: 'validation.unique'});
+    }
     throw new ValidationError([{field: 'identifier', reason: 'validation.unique'}]);
 }
 

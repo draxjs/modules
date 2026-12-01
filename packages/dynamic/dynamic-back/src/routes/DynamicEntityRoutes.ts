@@ -4,7 +4,7 @@ import type {FastifyInstance} from 'fastify';
 import {z} from 'zod';
 import {dynamicEntityPath} from '@drax/dynamic-share';
 import {DynamicEntityController} from '../controllers/DynamicEntityController.js';
-import {DynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
+import {DynamicEntityInputSchema, DynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
 
 export async function DynamicEntityRoutes(fastify: FastifyInstance) {
     const controller = new DynamicEntityController();
@@ -16,6 +16,7 @@ export async function DynamicEntityRoutes(fastify: FastifyInstance) {
     });
     const builder = new CrudSchemaBuilder(output, DynamicEntitySchema, DynamicEntitySchema,
         'DynamicEntity', 'openapi-3.0', ['DynamicEntity']);
+    const body = z.toJSONSchema(DynamicEntityInputSchema, {target: 'openapi-3.0', io: 'input'});
     const path = dynamicEntityPath;
     fastify.get(path, {schema: builder.paginateSchema}, (request, reply) => controller.paginate(request as CustomRequest, reply));
     fastify.get(path + '/find', {schema: builder.findSchema}, (request, reply) => controller.find(request as CustomRequest, reply));
@@ -24,8 +25,8 @@ export async function DynamicEntityRoutes(fastify: FastifyInstance) {
     fastify.get(path + '/search', {schema: builder.searchSchema}, (request, reply) => controller.search(request as CustomRequest, reply));
     fastify.get(path + '/ids/:ids', {schema: builder.findByIdsSchema}, (request, reply) => controller.findByIds(request as CustomRequest, reply));
     fastify.get(path + '/:id', {schema: builder.findByIdSchema}, (request, reply) => controller.findById(request as CustomRequest, reply));
-    fastify.post(path, {schema: builder.createSchema}, (request, reply) => controller.create(request as CustomRequest, reply));
-    fastify.put(path + '/:id', {schema: builder.updateSchema}, (request, reply) => controller.update(request as CustomRequest, reply));
+    fastify.post(path, {schema: {...builder.createSchema, body}}, (request, reply) => controller.create(request as CustomRequest, reply));
+    fastify.put(path + '/:id', {schema: {...builder.updateSchema, body}}, (request, reply) => controller.update(request as CustomRequest, reply));
     fastify.delete(path + '/:id', {schema: builder.deleteSchema}, (request, reply) => controller.delete(request as CustomRequest, reply));
     for (const action of ['publish', 'archive'] as const) {
         fastify.post(`${path}/:id/${action}`, {schema: builder.findByIdSchema},

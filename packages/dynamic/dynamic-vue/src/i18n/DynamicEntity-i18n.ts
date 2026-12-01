@@ -16,6 +16,7 @@ export const DynamicEntityI18n = {
             chooseTenant: 'Select an active tenant to access records.',
             requestError: 'The request could not be completed.',
             downloadError: 'The file could not be downloaded.',
+            validationTitle: 'Check the fields listed below',
             invalidJson: 'Enter a valid JSON value.',
             invalidValue: 'Enter a value that meets the field requirements.',
             conflict: 'The operation conflicts with the current definition or collection.',
@@ -42,6 +43,7 @@ export const DynamicEntityI18n = {
         validation: {
             dynamic_field_name: 'Invalid or reserved field name',
             dynamic_field_option: 'The setting is incompatible with the field type',
+            dynamic_collection: 'Start with a lowercase letter and use lowercase letters, numbers and single underscores. The full name may contain up to 100 characters.',
             dynamic_default: 'The default value does not match the field definition',
         },
     },
@@ -62,6 +64,7 @@ export const DynamicEntityI18n = {
             chooseTenant: 'Seleccioná un tenant activo para acceder a los registros.',
             requestError: 'No se pudo completar la solicitud.',
             downloadError: 'No se pudo descargar el archivo.',
+            validationTitle: 'Revisá los campos indicados',
             invalidJson: 'Ingresá un valor JSON válido.',
             invalidValue: 'Ingresá un valor que cumpla los requisitos del campo.',
             conflict: 'La operación es incompatible con la definición o colección actual.',
@@ -88,6 +91,7 @@ export const DynamicEntityI18n = {
         validation: {
             dynamic_field_name: 'Nombre de campo inválido o reservado',
             dynamic_field_option: 'La opción es incompatible con el tipo del campo',
+            dynamic_collection: 'Empezá con una letra minúscula y usá minúsculas, números y guiones bajos simples. El nombre completo admite hasta 100 caracteres.',
             dynamic_default: 'El valor por defecto no coincide con la definición del campo',
         },
     },

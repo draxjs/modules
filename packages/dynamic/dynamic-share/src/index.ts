@@ -10,6 +10,7 @@ export const dynamicRecordPermissions = {
 } as const;
 
 export const identifierPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+export const dynamicCollectionPrefix = 'dynamic_';
 export const collectionPattern = /^dynamic_[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 export const objectIdPattern = /^[0-9a-f]{24}$/i;
 
