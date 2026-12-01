@@ -4,7 +4,7 @@
     "access": "public"
   },
   "type": "module",
-  "version": "3.54.0",
+  "version": "3.72.0",
   "main": "./src/index.ts",
   "module": "./src/index.ts",
   "types": "./src/index.ts",
@@ -19,7 +19,7 @@
   "dependencies": {
     "@drax/common-front": "^3.68.0",
     "@drax/crud-front": "^3.58.0",
-    "@drax/dynamic-share": "^3.71.0"
+    "@drax/dynamic-share": "^3.72.0"
   },
   "devDependencies": {
     "@types/node": "^25.2.3",

@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "3.71.0",
+  "version": "3.72.0",
   "description": "Runtime configurable entities",
   "main": "dist/index.js",
   "types": "types/index.d.ts",
@@ -20,14 +20,14 @@
   "license": "ISC",
   "dependencies": {
     "@drax/common-back": "^3.58.0",
-    "@drax/identity-back": "^3.71.0",
-    "mongoose": "^8.23.0",
-    "mongoose-paginate-v2": "^1.8.3",
     "@drax/crud-back": "^3.71.0",
     "@drax/crud-share": "^3.71.0",
-    "@drax/dynamic-share": "^3.71.0",
-    "fastify": "^5.0.0",
+    "@drax/dynamic-share": "^3.72.0",
+    "@drax/identity-back": "^3.71.0",
     "fast-csv": "^4.3.6",
+    "fastify": "^5.0.0",
+    "mongoose": "^8.23.0",
+    "mongoose-paginate-v2": "^1.8.3",
     "zod": "^4.3.6"
   },
   "peerDependencies": {
@@ -35,15 +35,15 @@
     "mongoose-paginate-v2": "^1.8.3"
   },
   "devDependencies": {
+    "@fastify/multipart": "^9.0.3",
     "@types/node": "^25.2.3",
     "copyfiles": "^2.4.1",
     "mongoose-paginate-v2": "^1.8.3",
     "nodemon": "^3.1.0",
     "ts-node": "^10.9.2",
     "tsc-alias": "^1.8.10",
-    "typescript": "^5.6.2",
-    "@fastify/multipart": "^9.0.3",
-    "tsx": "^4.21.0"
+    "tsx": "^4.21.0",
+    "typescript": "^5.6.2"
   },
   "gitHead": "55eccb1f82bf0e09736f3fa701088a1a8162129a"
 }
