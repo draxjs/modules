@@ -3,6 +3,7 @@ import {getActivePinia} from 'pinia'
 import {onUnmounted} from 'vue'
 import {Crud, useCrudStore} from '@drax/crud-vue'
 import type {DynamicEntityRecordCrud} from '../cruds/DynamicEntityRecordCrud'
+import DynamicEntityApiDialog from './DynamicEntityApiDialog.vue'
 import DynamicRecordFiles from './DynamicRecordFiles.vue'
 import DynamicRecordGrouping from './DynamicRecordGrouping.vue'
 
@@ -24,6 +25,7 @@ onUnmounted(() => {
   <h1 class="text-h5 ma-3">{{ entity.metadata.label }}</h1>
   <crud class="dynamic-record-crud" :entity="entity">
     <template #toolbar-right>
+      <dynamic-entity-api-dialog :identifier="entity.metadata.identifier" :label="entity.metadata.label" />
       <dynamic-record-grouping v-if="entity.groupingFields.length" :entity="entity" />
     </template>
     <template #export-table="{exportFiles}">

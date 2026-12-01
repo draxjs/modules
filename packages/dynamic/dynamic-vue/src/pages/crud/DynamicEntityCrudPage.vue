@@ -7,6 +7,7 @@ import {dynamicCollectionPrefix} from '@drax/dynamic-share'
 import type {DynamicEntity, DynamicEntityTenantOption} from '@drax/dynamic-share'
 import {DynamicEntityCrud} from '../../cruds/DynamicEntityCrud'
 import DynamicFieldEditor from '../../components/DynamicFieldEditor.vue'
+import DynamicEntityApiDialog from '../../components/DynamicEntityApiDialog.vue'
 import DynamicEntityActions from '../../components/DynamicEntityActions.vue'
 import {useDynamicTenant} from '../../composables/useDynamicTenant'
 
@@ -98,6 +99,8 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
       <v-chip size="small">{{ t('dynamicentity.status.' + (item as DynamicEntity).status) }}</v-chip>
     </template>
     <template #item.actions="{item}">
+      <dynamic-entity-api-dialog :identifier="(item as DynamicEntity).identifier" :label="(item as DynamicEntity).label"
+                                 :status="(item as DynamicEntity).status" />
       <dynamic-entity-actions :item="item as DynamicEntity" :disabled="pending" @transition="transition" />
       <v-btn v-if="(item as DynamicEntity).status === 'draft'" icon="mdi-delete-outline"
              size="small" variant="text" :aria-label="t('action.delete')" @click="onDelete(item as DynamicEntity)" />
