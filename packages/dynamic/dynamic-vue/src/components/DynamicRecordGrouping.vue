@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {useCrudStore} from '@drax/crud-vue'
+import {useCrudButtonConfig, useCrudStore} from '@drax/crud-vue'
 import type {IDraxGroupByDateFormat} from '@drax/crud-share'
 import type {DynamicEntityRecordCrud} from '../cruds/DynamicEntityRecordCrud'
 
 const props = defineProps<{entity: DynamicEntityRecordCrud}>()
 const {t} = useI18n()
+const buttonConfig = useCrudButtonConfig('groupBy')
 const store = useCrudStore(props.entity.name)
 const dialog = ref(false)
 const selected = ref<string[]>([])
@@ -46,7 +47,13 @@ function label(path: string) {
 </script>
 
 <template>
-  <v-btn icon="mdi-group" :aria-label="t('action.groupBy')" :title="t('action.groupBy')" @click="dialog = true" />
+  <v-tooltip location="top" :text="t('action.groupBy')">
+    <template #activator="{props: tooltipProps}">
+      <v-btn v-bind="tooltipProps" class="mr-1" :icon="buttonConfig.icon"
+             :aria-label="t('action.groupBy')" :variant="buttonConfig.variant"
+             :rounded="buttonConfig.rounded" :color="buttonConfig.color" @click="dialog = true" />
+    </template>
+  </v-tooltip>
   <v-dialog v-model="dialog" max-width="720" :persistent="pending">
     <v-card :title="t('action.groupBy')">
       <v-card-text>

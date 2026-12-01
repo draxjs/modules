@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
+import {useCrudButtonConfig} from '@drax/crud-vue'
 import {useI18n} from 'vue-i18n'
 import {dynamicEntityPath, dynamicFieldPaths, dynamicFieldTypes, dynamicRecordPermissions} from '@drax/dynamic-share'
 
@@ -9,10 +10,12 @@ const props = defineProps<{
   identifier: string
   label: string
   fields: DynamicField[]
+  toolbar?: boolean
   status?: 'draft' | 'published' | 'archived'
 }>()
 const {t} = useI18n()
 const open = ref(false)
+const buttonConfig = useCrudButtonConfig('viewJson')
 const section = ref<'operations' | 'query' | 'body'>('operations')
 const filterRules = ['filterAnd', 'filterOr', 'groupAnd', 'filterList', 'filterEmpty', 'filterEncode'] as const
 const sortRules = ['sortPath', 'sortDirection', 'sortDefault', 'sortRoutes', 'filterRoutes'] as const
@@ -70,7 +73,14 @@ const endpoints = [
 <template>
   <v-dialog v-model="open" max-width="1120" scrollable @after-leave="section = 'operations'">
     <template #activator="{props: activatorProps}">
-      <v-btn v-bind="activatorProps" prepend-icon="mdi-api" variant="text" size="small">
+      <v-tooltip v-if="toolbar" location="top" :text="t('dynamicentity.api.button')">
+        <template #activator="{props: tooltipProps}">
+          <v-btn v-bind="{...tooltipProps, ...activatorProps}" class="mr-1" icon="mdi-api"
+                 :aria-label="t('dynamicentity.api.button')" :variant="buttonConfig.variant"
+                 :rounded="buttonConfig.rounded" :color="buttonConfig.color" />
+        </template>
+      </v-tooltip>
+      <v-btn v-else v-bind="activatorProps" prepend-icon="mdi-api" variant="text" size="small">
         {{ t('dynamicentity.api.button') }}
       </v-btn>
     </template>

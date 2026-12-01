@@ -24,9 +24,9 @@ onUnmounted(() => {
 <template>
   <h1 class="text-h5 ma-3">{{ entity.metadata.label }}</h1>
   <crud class="dynamic-record-crud" :entity="entity">
-    <template #toolbar-right>
+    <template #toolbar>
       <dynamic-entity-api-dialog :identifier="entity.metadata.identifier" :label="entity.metadata.label"
-                                 :fields="entity.metadata.fields" />
+                                 :fields="entity.metadata.fields" toolbar />
       <dynamic-record-grouping v-if="entity.groupingFields.length" :entity="entity" />
     </template>
     <template #export-table="{exportFiles}">
