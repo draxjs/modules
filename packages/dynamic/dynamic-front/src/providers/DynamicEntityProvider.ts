@@ -1,6 +1,6 @@
 import {AbstractCrudRestProvider} from '@drax/crud-front';
 import {dynamicEntityPath} from '@drax/dynamic-share';
-import type {DynamicEntity, DynamicEntityInput, DynamicEntityCatalogItem} from '@drax/dynamic-share';
+import type {DynamicEntity, DynamicEntityInput, DynamicEntityCatalogItem, DynamicEntityTenantOption} from '@drax/dynamic-share';
 
 function editable({identifier, label, collection, fields}: DynamicEntityInput): DynamicEntityInput {
     return {identifier, label, collection: collection || undefined, fields};
@@ -12,7 +12,7 @@ export class DynamicEntityProvider extends AbstractCrudRestProvider<DynamicEntit
     }
 
     create(data: DynamicEntityInput) {
-        return super.create(editable(data));
+        return super.create({...editable(data), tenant: data.tenant});
     }
 
     update(id: string, data: DynamicEntityInput) {
@@ -21,6 +21,10 @@ export class DynamicEntityProvider extends AbstractCrudRestProvider<DynamicEntit
 
     async transition(id: string, action: 'publish' | 'archive') {
         return await this.httpClient.post(`${this.basePath}/${encodeURIComponent(id)}/${action}`, {}) as DynamicEntity;
+    }
+
+    async tenantOptions() {
+        return await this.httpClient.get(this.basePath + '/tenants') as DynamicEntityTenantOption[];
     }
 
     async catalog() {

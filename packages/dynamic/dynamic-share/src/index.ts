@@ -57,6 +57,7 @@ export interface DynamicEntityInput {
     identifier: string;
     label: string;
     collection?: string;
+    tenant?: string | null;
     fields: DynamicField[];
 }
 
@@ -75,6 +76,11 @@ export type DynamicEntityMetadata = Pick<DynamicEntity, 'identifier' | 'label' |
         delete: boolean;
     };
 };
+
+export interface DynamicEntityTenantOption {
+    _id: string;
+    name: string;
+}
 
 export type DynamicEntityCatalogItem = Pick<DynamicEntity, 'identifier' | 'label'>;
 export type DynamicEntityRecordInput = Record<string, unknown>;

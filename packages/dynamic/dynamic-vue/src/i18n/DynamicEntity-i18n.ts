@@ -16,6 +16,9 @@ export const DynamicEntityI18n = {
             chooseTenant: 'Select an active tenant to access records.',
             requestError: 'The request could not be completed.',
             downloadError: 'The file could not be downloaded.',
+            tenantHint: 'Leave blank to share the definition across tenants.',
+            tenantLoadError: 'The list of tenants could not be loaded.',
+            sharedTenant: 'Shared across tenants',
             validationTitle: 'Check the fields listed below',
             invalidJson: 'Enter a valid JSON value.',
             invalidValue: 'Enter a value that meets the field requirements.',
@@ -25,7 +28,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Draft', published: 'Published', archived: 'Archived'},
             field: {
                 identifier: 'Identifier', label: 'Label', collection: 'MongoDB collection', fields: 'Fields',
-                status: 'Status', name: 'Field name', type: 'Type', default: 'Default value (JSON)',
+                tenant: 'Tenant', status: 'Status', name: 'Field name', type: 'Type', default: 'Default value (JSON)',
                 options: 'Allowed values', minLength: 'Minimum length', maxLength: 'Maximum length',
                 min: 'Minimum', max: 'Maximum', required: 'Required', column: 'Show as column',
                 searchable: 'Search', filterable: 'Filter', sortable: 'Sort', groupable: 'Group',
@@ -43,6 +46,7 @@ export const DynamicEntityI18n = {
         validation: {
             dynamic_field_name: 'Invalid or reserved field name',
             dynamic_field_option: 'The setting is incompatible with the field type',
+            dynamic_tenant: 'Select an existing tenant.',
             dynamic_collection: 'Start with a lowercase letter and use lowercase letters, numbers and single underscores. The full name may contain up to 100 characters.',
             dynamic_default: 'The default value does not match the field definition',
         },
@@ -64,6 +68,9 @@ export const DynamicEntityI18n = {
             chooseTenant: 'Seleccioná un tenant activo para acceder a los registros.',
             requestError: 'No se pudo completar la solicitud.',
             downloadError: 'No se pudo descargar el archivo.',
+            tenantHint: 'Dejá este campo vacío para compartir la definición entre tenants.',
+            tenantLoadError: 'No se pudo cargar la lista de tenants.',
+            sharedTenant: 'Compartida entre tenants',
             validationTitle: 'Revisá los campos indicados',
             invalidJson: 'Ingresá un valor JSON válido.',
             invalidValue: 'Ingresá un valor que cumpla los requisitos del campo.',
@@ -73,7 +80,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Borrador', published: 'Publicada', archived: 'Archivada'},
             field: {
                 identifier: 'Identificador', label: 'Etiqueta', collection: 'Colección MongoDB', fields: 'Campos',
-                status: 'Estado', name: 'Nombre del campo', type: 'Tipo', default: 'Valor por defecto (JSON)',
+                tenant: 'Tenant', status: 'Estado', name: 'Nombre del campo', type: 'Tipo', default: 'Valor por defecto (JSON)',
                 options: 'Valores permitidos', minLength: 'Longitud mínima', maxLength: 'Longitud máxima',
                 min: 'Mínimo', max: 'Máximo', required: 'Obligatorio', column: 'Mostrar como columna',
                 searchable: 'Búsqueda', filterable: 'Filtro', sortable: 'Orden', groupable: 'Agrupación',
@@ -91,6 +98,7 @@ export const DynamicEntityI18n = {
         validation: {
             dynamic_field_name: 'Nombre de campo inválido o reservado',
             dynamic_field_option: 'La opción es incompatible con el tipo del campo',
+            dynamic_tenant: 'Seleccioná un tenant que exista.',
             dynamic_collection: 'Empezá con una letra minúscula y usá minúsculas, números y guiones bajos simples. El nombre completo admite hasta 100 caracteres.',
             dynamic_default: 'El valor por defecto no coincide con la definición del campo',
         },

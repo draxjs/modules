@@ -34,9 +34,10 @@ Ruta web propuesta `/crud/dynamic-entity`. API administrativa propuesta `/api/dy
 | `fields` | Lista ordenada de atributos. Cada uno declara nombre, etiqueta, tipo, obligatoriedad y, cuando aplica, valor por defecto, opciones y restricciones. Los valores por defecto conservan su tipo. |
 | Presentación y consultas | Cada campo declara si aparece como columna y si admite búsqueda, filtro, orden o agrupación. El catálogo de tipos determina qué combinaciones son válidas. |
 | `status` | `draft`, `published` o `archived`. El API de registros sólo resuelve definiciones publicadas. Archivar conserva datos y reserva la colección. |
+| `tenant` | ObjectId opcional con referencia a `Tenant`. Se fija al crear la definición. |
 | Sistema | `_id`, `createdAt` y `updatedAt` se generan en el servidor. Cada registro además incorpora `tenant` como campo reservado. |
 
-La definición es global en la propuesta. Dos tenants pueden usar el mismo esquema y colección, con registros separados por `tenant`. El permiso de configuración es global y se asigna al rol superadministrador.
+Una definición asignada sólo está disponible en el catálogo y CRUD de registros de su tenant. Una definición sin tenant queda compartida. En ambos casos, los registros están aislados por el tenant activo.
 
 El servidor valida nombres de colección, identificadores, claves, duplicados y opciones. La asignación es exclusiva por definición, respaldada por un índice único. Una colección existente ajena al registro de Dynamic, incluso vacía, produce conflicto. La publicación inicializa la colección y sus índices antes de exponerla. La reserva y el estado permiten reintentar una publicación interrumpida sobre la misma definición sin reasignar la colección a otra. Archivar conserva los documentos y no permite reutilizar su nombre. La reactivación usa la misma definición y colección.
 
@@ -53,7 +54,7 @@ En la primera entrega, las reglas configurables son declarativas y tipadas, por 
 
 ## Acceso y MultiTenant
 
-- **Configuración global.** Todas las rutas administrativas requieren `dynamicentity:manage` en backend y frontend. Zuite registra el permiso en Identity y lo asigna al superadministrador. Para este configurador, los cinco permisos que recibe `EntityCrud` se pueden mapear al mismo permiso de administración, porque Crud e Identity comprueban permisos literales.
+- **Configuración.** Todas las rutas administrativas requieren `dynamicentity:manage` en backend y frontend. Zuite registra el permiso en Identity y lo asigna al superadministrador. Para este configurador, los cinco permisos que recibe `EntityCrud` se pueden mapear al mismo permiso de administración, porque Crud e Identity comprueban permisos literales. Una sesión con tenant activo administra las definiciones de ese tenant y lo asigna automáticamente en el alta. Una sesión sin tenant activo puede administrar todas las definiciones y, si tiene `tenant:manage`, puede seleccionar un tenant en el alta o dejar la definición compartida.
 - **Operaciones de registros.** Se proponen permisos estáticos `dynamicentityrecord:view`, `create`, `update` y `delete` con el mismo prefijo, registrados en Identity. Se aplican a todas las entidades publicadas del tenant activo. Lecturas, metadatos, agrupación y exportación requieren `view`. Importar requiere `create`. Configurar una entidad no concede acceso a sus datos.
 - **Tenant activo obligatorio.** El origen es `request.rbac.tenantId`. Incluso un administrador global selecciona el tenant a través de Identity para operar registros. Un usuario autenticado sin tenant activo recibe `403` en las rutas de registros. Las definiciones globales pueden administrarse desde una sesión sin tenant activo.
 - **Persistencia.** `tenant` es un ObjectId obligatorio con referencia al modelo `Tenant`, indexado y controlado por el servidor. En altas e importaciones se toma de la sesión. PUT y PATCH conservan el tenant del registro. El campo puede mostrarse como dato de sólo lectura. Si se muestra un tenant populado, el esquema de salida expone sólo ID y nombre.
@@ -119,7 +120,7 @@ La ruta web de registros es `/crud/dynamic-entity/:identifier`. Al cambiar el id
 
 ## Decisiones para revisar
 
-1. **Alcance de definiciones y tenant activo.** La propuesta usa un catálogo global con registros por tenant. Confirmar si también se necesitan definiciones privadas por tenant o registros de instalaciones que operan sin tenants.
+1. **Alcance de definiciones y tenant activo.** El catálogo admite definiciones compartidas y definiciones privadas por tenant. El CRUD de registros requiere un tenant activo.
 2. **Permisos de datos.** La propuesta usa permisos por operación comunes al catálogo. Confirmar si el superadministrador también debe asignar acceso a cada entidad y rol desde el configurador.
 3. **Colecciones y evolución.** Confirmar el prefijo reservado, la creación de colecciones administradas por Dynamic y las reglas de edición después de publicar. Si hay que incorporar colecciones existentes, acordar un procedimiento explícito de adopción y verificación de datos.
 4. **Tipos y compatibilidad.** Confirmar los tipos de lanzamiento y si existen definiciones, consumidores de las rutas antiguas, permisos o reglas de validación que haya que migrar.

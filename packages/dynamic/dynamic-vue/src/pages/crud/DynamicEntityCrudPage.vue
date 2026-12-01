@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {Crud, useCrud, useCrudStore, useInputErrorI18n} from '@drax/crud-vue'
+import {TenantCrud, useAuth, useAuthStore} from '@drax/identity-vue'
 import {dynamicCollectionPrefix} from '@drax/dynamic-share'
-import type {DynamicEntity} from '@drax/dynamic-share'
+import type {DynamicEntity, DynamicEntityTenantOption} from '@drax/dynamic-share'
 import {DynamicEntityCrud} from '../../cruds/DynamicEntityCrud'
 import DynamicFieldEditor from '../../components/DynamicFieldEditor.vue'
 import DynamicEntityActions from '../../components/DynamicEntityActions.vue'
+import {useDynamicTenant} from '../../composables/useDynamicTenant'
 
 const entity = new DynamicEntityCrud()
 const {operation, dialog, doPaginate, onDelete} = useCrud(entity)
@@ -15,6 +17,32 @@ const error = ref('')
 const {t, te} = useI18n()
 const store = useCrudStore(entity.name)
 const {inputErrorsI18n} = useInputErrorI18n(entity)
+const authStore = useAuthStore()
+const {hasPermission} = useAuth()
+const activeTenant = useDynamicTenant()
+const canChooseTenant = computed(() => dialog.value && operation.value === 'create' && !activeTenant.value &&
+  hasPermission(TenantCrud.instance.permissions.manage))
+const tenantOptions = ref<DynamicEntityTenantOption[]>([])
+const tenantLoading = ref(false)
+const tenantLoadError = ref(false)
+
+watch(canChooseTenant, async (choose, _, onCleanup) => {
+  tenantOptions.value = []
+  tenantLoadError.value = false
+  tenantLoading.value = choose
+  if (!choose) return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const options = await entity.provider.tenantOptions()
+    if (current) tenantOptions.value = options
+  } catch {
+    if (current) tenantLoadError.value = true
+  } finally {
+    if (current) tenantLoading.value = false
+  }
+})
+
 const invalidFields = computed(() => Object.keys(store.inputErrors ?? {}))
 
 function fieldLabel(path: string) {
@@ -80,6 +108,16 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
                     :readonly="operation === 'view' || operation === 'delete' || (operation === 'edit' && form.status !== 'draft')"
                     :label="t('dynamicentity.field.collection')" :error-messages="inputErrorsI18n('collection')"
                     @update:model-value="setValue" />
+    </template>
+    <template #field.tenant="{modelValue, setValue}">
+      <v-autocomplete v-if="canChooseTenant"
+                      :model-value="modelValue" :items="tenantOptions" item-title="name" item-value="_id"
+                      :label="t('dynamicentity.field.tenant')" :hint="t('dynamicentity.tenantHint')" persistent-hint clearable
+                      :loading="tenantLoading" :error-messages="tenantLoadError ? [t('dynamicentity.tenantLoadError')] : inputErrorsI18n('tenant')"
+                      @update:model-value="setValue" />
+      <v-text-field v-else
+                    :model-value="operation === 'create' && activeTenant ? (authStore.authUser?.tenant?.name ?? activeTenant.tenantId) : (modelValue ?? t('dynamicentity.sharedTenant'))"
+                    :label="t('dynamicentity.field.tenant')" readonly />
     </template>
     <template #field.fields="{modelValue, setValue}">
       <dynamic-field-editor :model-value="modelValue ?? []" :readonly="operation === 'view' || operation === 'delete'" @update:model-value="setValue" />

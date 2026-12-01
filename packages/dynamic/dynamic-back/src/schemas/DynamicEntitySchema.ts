@@ -1,7 +1,7 @@
 import {mongoose} from '@drax/common-back';
 import {z} from 'zod';
 import {
-    collectionPattern, dynamicCollectionPrefix, dynamicFieldTypes, dynamicValueSchema, identifierPattern,
+    collectionPattern, dynamicCollectionPrefix, dynamicFieldTypes, dynamicValueSchema, identifierPattern, objectIdPattern,
 } from '@drax/dynamic-share';
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share';
 
@@ -80,11 +80,15 @@ export const DynamicEntitySchema = z.strictObject({
     fields: fieldsSchema(0),
 });
 
-export const DynamicEntityInputSchema = DynamicEntitySchema.extend({
+export const DynamicEntityUpdateSchema = DynamicEntitySchema.extend({
     collection: z.string().max(100, 'validation.dynamic_collection')
         .describe('Collection suffix or full name with the dynamic_ prefix.')
         .transform(value => value.startsWith(dynamicCollectionPrefix) ? value : dynamicCollectionPrefix + value)
         .pipe(collectionSchema).optional(),
+});
+
+export const DynamicEntityInputSchema = DynamicEntityUpdateSchema.extend({
+    tenant: z.string().regex(objectIdPattern, 'validation.dynamic_tenant').nullish(),
 });
 
 export const PublishDynamicEntitySchema = DynamicEntitySchema.extend({

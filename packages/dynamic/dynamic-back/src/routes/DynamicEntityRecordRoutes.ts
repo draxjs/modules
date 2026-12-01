@@ -92,8 +92,8 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
     fastify.get(dynamicEntityPath + '/catalog', {schema: {tags, response: {...errorResponses, 200: json(z.array(catalogItem))}}},
         async (request, reply) => {
             try {
-                scope(request, View);
-                return await definitions.catalog();
+                const {tenant} = scope(request, View);
+                return await definitions.catalog(tenant);
             } catch (error) {
                 errors.handleError(error, reply);
             }
@@ -102,9 +102,9 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
         schema: {tags, params: json(z.object({identifier})), response: {...errorResponses, 200: json(metadata)}},
     }, async (request, reply) => {
         try {
-            const {req} = scope(request, View);
+            const {req, tenant} = scope(request, View);
             const key = parseRequest(identifier, req.params.identifier);
-            const {label, fields} = await definitions.published(key);
+            const {label, fields} = await definitions.published(key, tenant);
             return {identifier: key, label, fields, permissions: {
                 view: true, create: req.rbac.hasPermission(Create),
                 update: req.rbac.hasPermission(Update), delete: req.rbac.hasPermission(Delete),
@@ -159,7 +159,7 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
                     const {req, tenant} = scope(request, route.permission);
                     const path = parseRequest(params, req.params);
                     if (route.query) Object.assign(req, {query: parseRequest(route.query, req.query)});
-                    const entity = await definitions.published(path.identifier);
+                    const entity = await definitions.published(path.identifier, tenant);
                     const controller = DynamicEntityRecordServiceFactory.forRequest(entity, tenant);
                     const action = controller[route.action] as (request: DynamicRecordRequest, reply: FastifyReply) => unknown;
                     return await action.call(controller, req, reply);

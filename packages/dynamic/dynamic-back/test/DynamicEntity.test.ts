@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {after, before, describe, it} from 'node:test';
 import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
-import {mongoose} from '@drax/common-back';
-import {Rbac} from '@drax/identity-back';
+import {COMMON, CommonConfig, DraxConfig, mongoose} from '@drax/common-back';
+import {Rbac, TenantPermissions} from '@drax/identity-back';
 import {dynamicEntityManage, dynamicRecordPermissions} from '@drax/dynamic-share';
 import {DynamicEntityRoutes, DynamicEntityRecordRoutes, migrateDynamicForms} from '../src/index.js';
 
@@ -20,6 +20,9 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
     const server = Fastify();
     const sessions: Record<string, {permissions: string[]; tenantId?: string}> = {
         admin: {permissions: [dynamicEntityManage]},
+        adminA: {permissions: [dynamicEntityManage, TenantPermissions.Manage, ...permissions], tenantId: tenantA.toHexString()},
+        adminB: {permissions: [dynamicEntityManage, ...permissions], tenantId: tenantB.toHexString()},
+        tenantManager: {permissions: [dynamicEntityManage, TenantPermissions.Manage]},
         a: {permissions, tenantId: tenantA.toHexString()},
         b: {permissions, tenantId: tenantB.toHexString()},
         view: {permissions: [dynamicRecordPermissions.View], tenantId: tenantA.toHexString()},
@@ -34,6 +37,10 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const uri = process.env.DYNAMIC_TEST_MONGO_URI;
         assert(uri, 'Set DYNAMIC_TEST_MONGO_URI to a local MongoDB server for integration tests');
         await mongoose.connect(uri, {dbName: `dynamic_test_${new mongoose.Types.ObjectId()}`});
+        DraxConfig.set(CommonConfig.DbEngine, COMMON.DB_ENGINES.MONGODB);
+        await mongoose.connection.db.collection('tenants').insertMany([
+            {_id: tenantA, name: 'Tenant A'}, {_id: tenantB, name: 'Tenant B'},
+        ]);
         // Zuite documents its routes with Fastify schemas and validates at runtime with Zod.
         server.setValidatorCompiler(() => () => true);
         server.addHook('onRequest', async request => {
@@ -160,6 +167,49 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal((await request('GET', imported.url, 'create'))[1].status, 'error');
         await request('GET', imported.url, 'view', undefined, 404);
         await request('GET', imported.url, 'b', undefined, 404);
+    });
+
+    it('scopes definitions and record access to the assigned tenant', async () => {
+        const options = await request('GET', path + '/tenants', 'tenantManager');
+        assert.deepEqual(options.map(option => option.name).sort(), ['Tenant A', 'Tenant B']);
+        await request('GET', path + '/tenants', 'admin', undefined, 403);
+        await request('GET', path + '/tenants', 'adminA', undefined, 403);
+        const owned = {...definition, identifier: 'tenant-orders', collection: 'tenant_orders'};
+        const ownedRecords = path + '/tenant-orders/records';
+        await request('POST', path, 'admin', {...owned, tenant: tenantA.toHexString()}, 403);
+        const invalid = await request('POST', path, 'tenantManager', {...owned, tenant: String(new mongoose.Types.ObjectId())}, 422);
+        assert.deepEqual(invalid.inputErrors, [{field: 'tenant', reason: 'validation.dynamic_tenant'}]);
+        const assigned = await request('POST', path, 'tenantManager', {...owned, tenant: tenantA.toHexString()});
+        const automatic = await request('POST', path, 'adminA', {
+            ...owned, identifier: 'automatic-orders', collection: 'automatic_orders', tenant: tenantB.toHexString(),
+        });
+        assert.equal(assigned.tenant, tenantA.toHexString());
+        assert.equal(automatic.tenant, tenantA.toHexString());
+        assert.deepEqual((await request('GET', path, 'adminA')).items.map(item => item._id).sort(),
+            [assigned._id, automatic._id].sort());
+        assert.equal((await request('GET', path, 'adminB')).total, 0);
+        assert((await request('GET', path, 'tenantManager')).items.some(item => item._id === definitionId));
+        assert.deepEqual((await request('GET', path + '/ids/' + [assigned._id, definitionId].join(','), 'adminA'))
+            .map(item => item._id), [assigned._id]);
+        await request('GET', path + '/ids/' + assigned._id, 'adminB', undefined, 404);
+        await request('GET', path + '/' + assigned._id, 'adminB', undefined, 401);
+        await request('GET', path + '/' + definitionId, 'adminA', undefined, 404);
+        await request('DELETE', path + '/' + assigned._id, 'adminB', undefined, 401);
+        await request('POST', path + '/' + assigned._id + '/publish', 'adminB', {}, 401);
+        const updated = await request('PUT', path + '/' + assigned._id, 'adminA', {...owned, tenant: tenantB.toHexString()});
+        assert.equal(updated.tenant, tenantA.toHexString());
+        await request('POST', path + '/' + assigned._id + '/publish', 'adminA', {});
+        assert((await request('GET', path + '/catalog', 'b')).some(item => item.identifier === 'orders'));
+        assert(!(await request('GET', path + '/catalog', 'b')).some(item => item.identifier === owned.identifier));
+        assert((await request('GET', path + '/catalog', 'a')).some(item => item.identifier === owned.identifier));
+        await request('GET', path + '/tenant-orders/metadata', 'b', undefined, 404);
+        await request('GET', path + '/tenant-orders/metadata', 'a');
+        await request('POST', ownedRecords, 'b', {label: 'Rejected'}, 404);
+        await request('POST', ownedRecords, 'a', {label: 'Allowed'});
+        const exported = await request('GET', ownedRecords + '/export', 'a');
+        await request('GET', exported.url, 'b', undefined, 404);
+        await request('POST', path + '/' + assigned._id + '/archive', 'adminB', {}, 401);
+        await request('POST', path + '/' + assigned._id + '/archive', 'tenantManager', {});
     });
 
     it('copies compatible legacy definitions once, preserving IDs and typed defaults', async () => {

@@ -1,9 +1,11 @@
 import {AbstractService} from '@drax/crud-back';
-import {NotFoundError} from '@drax/common-back';
+import {TenantServiceFactory} from '@drax/identity-back';
+import type {IDraxFieldFilter} from '@drax/crud-share';
+import {NotFoundError, ValidationError} from '@drax/common-back';
 import type {DynamicEntityInput, DynamicField} from '@drax/dynamic-share';
 import type {StoredDynamicEntity} from '../interfaces/DynamicEntityRepository.js';
 import type {DynamicEntityMongoRepository} from '../repository/mongo/DynamicEntityMongoRepository.js';
-import {DynamicEntityInputSchema, PublishDynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
+import {DynamicEntityInputSchema, DynamicEntityUpdateSchema, PublishDynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
 import {parseDynamicSchema} from '../schemas/parseDynamicSchema.js';
 import {DynamicEntityConflict} from './DynamicEntityConflict.js';
 
@@ -34,7 +36,20 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
     }
 
     async validateInputCreate(data: DynamicEntityInput) {
-        return parseDynamicSchema(DynamicEntityInputSchema, data);
+        const input = parseDynamicSchema(DynamicEntityInputSchema, data);
+        if (input.tenant && !await TenantServiceFactory().findById(input.tenant)) {
+            throw new ValidationError([{field: 'tenant', reason: 'validation.dynamic_tenant'}]);
+        }
+        return input;
+    }
+
+    async tenantOptions() {
+        const tenants = await TenantServiceFactory().fetchAll();
+        return tenants.map(({_id, name}) => ({_id: String(_id), name}));
+    }
+
+    findByIds(ids: string[], filters: IDraxFieldFilter[] = []) {
+        return this.repository.findByIds(ids, filters);
     }
 
     private async current(id: string) {
@@ -54,12 +69,12 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
     async updatePartial(id: string, input: Partial<DynamicEntityInput>) {
         const current = await this.current(id);
         const {identifier, label, collection, fields} = current;
-        const changes = parseDynamicSchema(DynamicEntityInputSchema.partial(), input);
+        const changes = parseDynamicSchema(DynamicEntityUpdateSchema.partial(), input);
         return this.updateDefinition(current, {identifier, label, collection, fields, ...changes});
     }
 
     private async updateDefinition(current: StoredDynamicEntity, input: DynamicEntityInput) {
-        const data = parseDynamicSchema(DynamicEntityInputSchema, input);
+        const data = parseDynamicSchema(DynamicEntityUpdateSchema, input);
         if (current.provisioning) throw new DynamicEntityConflict('Retry publication before editing.');
         if (current.status !== 'draft') {
             if (data.identifier !== current.identifier || data.collection !== current.collection) {
@@ -114,13 +129,13 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
         return this.repository.change(current, {$set: {status: 'archived'}});
     }
 
-    async published(identifier: string) {
-        const entity = await this.repository.published(identifier);
+    async published(identifier: string, tenant: string) {
+        const entity = await this.repository.published(identifier, tenant);
         if (!entity) throw new NotFoundError();
         return entity;
     }
 
-    catalog() {
-        return this.repository.catalog();
+    catalog(tenant: string) {
+        return this.repository.catalog(tenant);
     }
 }

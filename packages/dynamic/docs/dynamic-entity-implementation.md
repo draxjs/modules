@@ -33,7 +33,7 @@ npm run front --workspace @drax/zuite-front
 
 1. Iniciar sesión con el usuario de prueba del rol `Admin`. Desde **Tenant** y **Users**, crear dos tenants y un usuario con rol `Operator` en cada uno. El setup de Zuite asigna al rol `Admin` los permisos registrados y al rol `Operator` los cuatro permisos de registros.
 2. Desde **Configurador de entidades**, crear `ordenes-internas` e ingresar el sufijo `ordenes_internas` en el campo de colección. Agregar nombre obligatorio, monto numérico con valor por defecto `0`, estado enum con las opciones `pendiente` y `cerrada`, fecha y etiquetas de tipo `array.string`. Activar las capacidades que se quieran probar para cada campo. Guardar el borrador y pulsar **Publicar**.
-3. Seleccionar el primer tenant en Identity y abrir los registros desde la fila o el catálogo. Crear un registro, filtrar, agrupar y exportar. Cambiar de tenant y verificar que la pantalla cargue el otro conjunto de registros. Repetir con una segunda entidad que use otro esquema y colección.
+3. Seleccionar el primer tenant en Identity y abrir los registros desde la fila o el catálogo. Crear un registro, filtrar, agrupar y exportar. Cambiar de tenant y verificar que la pantalla cargue el otro conjunto de registros. Repetir con una segunda entidad que use otro esquema y colección. Asignarla al primer tenant al crearla y comprobar que desaparece del catálogo y que su API devuelve `404` al cambiar al segundo.
 4. Iniciar sesión como cada operador. Comprobar que el catálogo está disponible, que el configurador requiere `dynamicentity:manage` y que el enlace de un archivo generado para un tenant devuelve `404` al otro. Desde una sesión sin tenant activo, verificar el `403` de las rutas de registros.
 5. Archivar la definición y verificar que el catálogo deja de incluirla. Reactivarla para comprobar que vuelven a estar disponibles sus registros.
 
@@ -67,7 +67,7 @@ La migración conserva la colección de origen. Copia definiciones compatibles c
 
 ## Decisiones de la primera entrega
 
-- El catálogo es global y los permisos de registros se aplican por operación en el tenant activo. Zuite usa las rutas y permisos nuevos. La transición de datos se hace mediante la migración explícita.
+- El catálogo muestra las definiciones publicadas del tenant activo y las compartidas. Al crear una definición desde un tenant, Identity lo asigna automáticamente. Desde una sesión sin tenant, quien tenga `tenant:manage` puede elegir uno en el formulario o dejarlo vacío. Los permisos de registros se aplican por operación en el tenant activo. Zuite usa las rutas y permisos nuevos. La transición de datos se hace mediante la migración explícita.
 - Las colecciones `dynamic_*` quedan reservadas a su definición. La marca de propiedad se escribe al crear la colección. Si la publicación se interrumpe, se puede pulsar **Publicar** otra vez para completar los índices y habilitar los registros.
 - Los archivos generados se guardan en GridFS. Cada descarga valida entidad, tenant y permiso de exportación o importación según el archivo solicitado.
 - La agrupación sigue el contrato de Crud para campos numéricos, que se suman por grupo. Los subcampos de objetos simples admiten rutas con punto. Los subcampos de arreglos de objetos se validan como parte de cada elemento, y el arreglo se presenta como una unidad.

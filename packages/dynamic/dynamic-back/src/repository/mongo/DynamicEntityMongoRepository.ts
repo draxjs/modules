@@ -46,12 +46,16 @@ export class DynamicEntityMongoRepository extends AbstractMongoRepository<Stored
         return true;
     }
 
-    published(identifier: string) {
-        return this._model.findOne({identifier, status: 'published'}).lean().exec();
+    private publishedScope(tenant: string) {
+        return {status: 'published', $or: [{tenant}, {tenant: null}]};
     }
 
-    async catalog() {
-        return await this._model.find({status: 'published'}, {_id: 0, identifier: 1, label: 1})
+    published(identifier: string, tenant: string) {
+        return this._model.findOne({identifier, ...this.publishedScope(tenant)}).lean().exec();
+    }
+
+    async catalog(tenant: string) {
+        return await this._model.find(this.publishedScope(tenant), {_id: 0, identifier: 1, label: 1})
             .sort({label: 1, identifier: 1}).lean().exec();
     }
 
