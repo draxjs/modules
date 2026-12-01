@@ -89,6 +89,23 @@ function collectionSuffix(value: string | null | undefined, scope?: string) {
   return value.startsWith(prefix) ? value.slice(prefix.length) : value
 }
 
+const collectionEdited = ref(false)
+watch(dialog, open => {
+  if (!open) collectionEdited.value = false
+})
+
+watch([() => store.form.label, () => collectionPrefix(store.form)], ([label, prefix]) => {
+  if (operation.value !== 'create' || !dialog.value || collectionEdited.value) return
+  const suffix = String(label ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
+  const name = /^\d/.test(suffix) ? 'entity_' + suffix : suffix
+  store.form.collection = name.slice(0, 100 - prefix.length).replace(/_+$/, '')
+})
+
+function requiredCollection(value: string | null | undefined) {
+  return Boolean(value?.trim()) || t('validation.required')
+}
+
 async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
   pending.value = true
   error.value = ''
@@ -144,8 +161,9 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
       <v-text-field :model-value="form.status && form.status !== 'draft' ? modelValue : collectionSuffix(modelValue, form.tenantSlug)"
                     :prefix="form.status && form.status !== 'draft' ? undefined : collectionPrefix(form)" persistent-placeholder
                     :readonly="operation === 'view' || operation === 'delete' || (operation === 'edit' && form.status !== 'draft')"
-                    :label="t('dynamicentity.field.collection')" :error-messages="inputErrorsI18n('collection')"
-                    @update:model-value="setValue" />
+                    :label="t('dynamicentity.field.collection')" :rules="[requiredCollection]"
+                    :error-messages="inputErrorsI18n('collection')"
+                    @update:model-value="value => { collectionEdited = true; setValue(value) }" />
     </template>
     <template #field.tenant="{modelValue, setValue}">
       <v-autocomplete v-if="canChooseTenant"

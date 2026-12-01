@@ -78,7 +78,11 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
     });
 }
 
-export const DynamicPhysicalCollectionSchema = z.string().max(100, 'validation.dynamic_collection').regex(collectionPattern, 'validation.dynamic_collection');
+const collectionName = z.string({error: issue => issue.input == null ? 'validation.required' : undefined})
+    .trim().min(1, {error: 'validation.required', abort: true})
+    .max(100, 'validation.dynamic_collection');
+
+export const DynamicPhysicalCollectionSchema = collectionName.regex(collectionPattern, 'validation.dynamic_collection');
 
 export const DynamicEntitySchema = z.strictObject({
     identifier: z.string().max(64).regex(identifierPattern),
@@ -88,9 +92,9 @@ export const DynamicEntitySchema = z.strictObject({
 });
 
 export const DynamicEntityUpdateSchema = DynamicEntitySchema.extend({
-    collection: z.string().max(100, 'validation.dynamic_collection')
+    collection: collectionName
         .regex(/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/, 'validation.dynamic_collection')
-        .describe('Collection suffix. The server adds the tenant prefix.').optional(),
+        .describe('Collection suffix. The server adds the tenant prefix.'),
 });
 
 export const DynamicEntityInputSchema = DynamicEntityUpdateSchema.extend({

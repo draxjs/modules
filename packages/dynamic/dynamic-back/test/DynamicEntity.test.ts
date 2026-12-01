@@ -73,11 +73,17 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
     it('reserves its collection and recovers interrupted publication', async () => {
         await request('POST', path, 'a', definition, 403);
         await request('POST', path, 'admin', {...definition, fields: [...config, config[0]]}, 422);
+        for (const collection of [undefined, null, '', '   ']) {
+            const missing = await request('POST', path, 'admin', {...definition, collection}, 422);
+            assert.deepEqual(missing.inputErrors, [{field: 'collection', reason: 'validation.required'}]);
+        }
         const invalid = await request('POST', path, 'admin', {...definition, collection: 'Orders-2026'}, 422);
         assert.deepEqual(invalid.inputErrors, [{field: 'collection', reason: 'validation.dynamic_collection'}]);
         const dto = await request('POST', path, 'admin', {...definition, collection: 'orders'});
         assert.equal(dto.collection, 'dynamic_global_orders');
         definitionId = dto._id;
+        const missingUpdate = await request('PUT', path + '/' + definitionId, 'admin', {...definition, collection: ''}, 422);
+        assert.deepEqual(missingUpdate.inputErrors, [{field: 'collection', reason: 'validation.required'}]);
         const duplicate = await request('POST', path, 'admin', {...definition, identifier: 'other-orders'}, 409);
         assert.deepEqual(duplicate.inputErrors, [{field: 'collection', reason: 'validation.unique'}]);
         await request('POST', path, 'admin', {...definition, collection: 'other_collection'}, 422);
