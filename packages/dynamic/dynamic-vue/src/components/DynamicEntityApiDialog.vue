@@ -75,7 +75,7 @@ const endpoints = [
       </v-btn>
     </template>
     <v-card :title="t('dynamicentity.api.title', {entity: label})">
-      <v-tabs v-model="section" color="primary" class="px-2" :aria-label="t('dynamicentity.api.sections')">
+      <v-tabs v-model="section" color="primary" class="px-2 flex-shrink-0" :aria-label="t('dynamicentity.api.sections')">
         <v-tab value="operations">{{ t('dynamicentity.api.operationMenu') }}</v-tab>
         <v-tab value="query">{{ t('dynamicentity.api.queryMenu') }}</v-tab>
         <v-tab value="body">{{ t('dynamicentity.api.bodyMenu') }}</v-tab>
