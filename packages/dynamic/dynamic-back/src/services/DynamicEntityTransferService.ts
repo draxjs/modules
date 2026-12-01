@@ -173,7 +173,11 @@ export class DynamicEntityTransferService {
                 results.push({row: index + 1, status: 'success'});
             } catch (error) {
                 if (!(error instanceof ValidationError || error instanceof BadRequestError || error instanceof SyntaxError)) throw error;
-                results.push({row: index + 1, status: 'error', error: error.message});
+                const message = error instanceof ValidationError
+                    ? error.errors.map(({field, reason}) =>
+                        `${field}: ${reason === 'validation.dynamic_record_unique' ? 'Duplicate value' : reason}`).join(', ')
+                    : error.message;
+                results.push({row: index + 1, status: 'error', error: message});
             }
         }
         const errorCount = rows.length - successCount;

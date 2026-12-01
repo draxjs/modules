@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {dynamicFieldTypes} from '@drax/dynamic-share'
+import {dynamicFieldTypes, supportsDynamicUnique} from '@drax/dynamic-share'
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share'
 
-const props = withDefaults(defineProps<{readonly?: boolean; depth?: number; underArray?: boolean}>(), {depth: 0})
+const props = withDefaults(defineProps<{readonly?: boolean; depth?: number; underArray?: boolean; uniqueLocked?: boolean}>(), {depth: 0})
 const fields = defineModel<DynamicField[]>({required: true})
 const {t} = useI18n()
 const types = computed(() => Object.keys(dynamicFieldTypes).filter(type =>
@@ -13,7 +13,7 @@ const options = (field: DynamicField) => field.type.endsWith('enum')
 const nested = (field: DynamicField) => dynamicFieldTypes[field.type].storage === 'Object'
 const length = (field: DynamicField) => ['string', 'longString', 'array.string'].includes(field.type)
 const isNumber = (field: DynamicField) => dynamicFieldTypes[field.type].storage === 'Number'
-const toggles = ['required', 'column', 'searchable', 'filterable', 'sortable', 'groupable'] as const
+const toggles = ['required', 'unique', 'column', 'searchable', 'filterable', 'sortable', 'groupable'] as const
 const defaultInputs = ref(new WeakMap<DynamicField, string>())
 const keys = new WeakMap<DynamicField, number>()
 let nextKey = 0
@@ -34,6 +34,7 @@ function move(index: number, direction: number) {
 }
 function changeType(field: DynamicField, type: DynamicFieldType) {
   field.type = type
+  if (!supportsDynamicUnique(type)) field.unique = false
   field.default = undefined
   defaultInputs.value.delete(field)
   field.options = options(field) ? [] : undefined
@@ -48,6 +49,7 @@ function changeType(field: DynamicField, type: DynamicFieldType) {
 function enabled(field: DynamicField, flag: typeof toggles[number]) {
   if (props.underArray && flag !== 'required') return false
   const type = dynamicFieldTypes[field.type]
+  if (flag === 'unique') return !props.uniqueLocked && supportsDynamicUnique(field.type)
   if (flag === 'searchable') return type.search
   if (flag === 'filterable') return Boolean(type.operators.length)
   if (flag === 'sortable') return type.sort
@@ -123,7 +125,7 @@ function jsonRule(value: string) {
           </v-col>
         </v-row>
         <dynamic-field-editor v-if="nested(field) && field.fields" v-model="field.fields"
-                              class="mt-3" :depth="depth + 1" :readonly="readonly" :under-array="underArray || field.type === 'array.object'" />
+                              class="mt-3" :depth="depth + 1" :readonly="readonly" :unique-locked="uniqueLocked" :under-array="underArray || field.type === 'array.object'" />
       </v-card-text>
       <v-card-actions v-if="!readonly">
         <v-btn icon="mdi-arrow-up" :aria-label="t('dynamicentity.moveUp')" :disabled="index === 0" @click="move(index, -1)" />

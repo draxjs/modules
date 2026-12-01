@@ -2,6 +2,7 @@ import {AbstractService} from '@drax/crud-back';
 import {TenantServiceFactory} from '@drax/identity-back';
 import type {IDraxFieldFilter} from '@drax/crud-share';
 import {NotFoundError, UnauthorizedError, ValidationError} from '@drax/common-back';
+import {dynamicFieldPaths} from '@drax/dynamic-share';
 import type {DynamicEntityInput, DynamicField} from '@drax/dynamic-share';
 import type {StoredDynamicEntity} from '../interfaces/DynamicEntityRepository.js';
 import type {DynamicEntityMongoRepository} from '../repository/mongo/DynamicEntityMongoRepository.js';
@@ -82,6 +83,11 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
                 throw new DynamicEntityConflict('The identifier and collection are fixed after publication.');
             }
             assertCompatible(current.fields, data.fields);
+            const uniquePaths = (fields: DynamicField[]) => dynamicFieldPaths(fields)
+                .filter(([, field]) => field.unique).map(([path]) => path).sort();
+            if (JSON.stringify(uniquePaths(current.fields)) !== JSON.stringify(uniquePaths(data.fields))) {
+                throw new DynamicEntityConflict('Changing unique fields requires a data migration.');
+            }
         }
         return this.repository.change(current, {
             $set: data,

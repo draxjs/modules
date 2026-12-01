@@ -199,6 +199,7 @@ const endpoints = [
                   <td><code>{{ path }}</code><div class="text-medium-emphasis">{{ field.label }}</div></td>
                   <td>
                     <code>{{ field.type === 'longString' ? 'string' : field.type }}</code>
+                    <v-chip v-if="field.unique" size="x-small" class="ms-2">{{ t('dynamicentity.field.unique') }}</v-chip>
                     <span v-if="field.type === 'date'"> · {{ t('dynamicentity.api.isoDate') }}</span>
                     <div v-if="field.options?.length"><code>{{ field.options.map(option => JSON.stringify(option)).join(', ') }}</code></div>
                   </td>

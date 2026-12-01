@@ -1,7 +1,7 @@
 import {mongoose} from '@drax/common-back';
 import {z} from 'zod';
 import {
-    collectionPattern, dynamicCollectionPrefix, dynamicFieldTypes, dynamicValueSchema, identifierPattern, objectIdPattern,
+    collectionPattern, dynamicCollectionPrefix, dynamicFieldTypes, dynamicValueSchema, identifierPattern, objectIdPattern, supportsDynamicUnique,
 } from '@drax/dynamic-share';
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share';
 
@@ -21,12 +21,17 @@ function hasPresentation(field: DynamicField): boolean {
         Boolean(field.fields?.some(hasPresentation));
 }
 
+function hasUnique(field: DynamicField): boolean {
+    return Boolean(field.unique || field.fields?.some(hasUnique));
+}
+
 function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
     return z.array(z.strictObject({
         name: fieldName,
         label,
         type: z.enum(fieldTypes),
         required: z.boolean().default(false),
+        unique: z.boolean().default(false),
         default: z.json().optional(),
         options: z.array(z.string().min(1).max(200)).min(1).max(100).optional(),
         fields: depth < 4 ? fieldsSchema(depth + 1).optional() : z.never().optional(),
@@ -59,6 +64,8 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
             }
             if (field.minLength > field.maxLength) issue('maxLength');
             if (field.min > field.max) issue('max');
+            if (field.unique && !supportsDynamicUnique(field.type)) issue('unique', 'validation.dynamic_unique_type');
+            if (field.type === 'array.object' && field.fields?.some(hasUnique)) issue('fields', 'validation.dynamic_unique_type');
             if (field.searchable && !type.search) issue('searchable');
             if (field.filterable && !type.operators.length) issue('filterable');
             if (field.sortable && !type.sort) issue('sortable');

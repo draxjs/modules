@@ -34,11 +34,16 @@ export const dynamicFieldTypes = {
 } as const;
 
 export type DynamicFieldType = keyof typeof dynamicFieldTypes;
+export function supportsDynamicUnique(type: DynamicFieldType) {
+    return type !== 'object' && !type.startsWith('array.');
+}
+
 export interface DynamicField {
     name: string;
     label: string;
     type: DynamicFieldType;
     required: boolean;
+    unique?: boolean;
     default?: unknown;
     options?: string[];
     fields?: DynamicField[];

@@ -244,6 +244,57 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('POST', path + '/' + assigned._id + '/archive', 'tenantManager', {});
     });
 
+    it('enforces unique values across concurrent writes, updates and imports in each tenant', async () => {
+        const uniqueInput = {
+            identifier: 'unique-orders', label: 'Unique orders', collection: 'unique_orders',
+            fields: [
+                {name: 'code', label: 'Code', type: 'string', unique: true},
+                {name: 'details', label: 'Details', type: 'object', fields: [
+                    {name: 'number', label: 'Number', type: 'number', unique: true},
+                ]},
+            ],
+        };
+        const uniqueRecords = path + '/unique-orders/records';
+        await request('POST', path, 'admin', {...uniqueInput, fields: [
+            {name: 'codes', label: 'Codes', type: 'array.string', unique: true},
+        ]}, 422);
+        const draft = await request('POST', path, 'admin', uniqueInput);
+        await request('POST', path + '/' + draft._id + '/publish', 'admin', {});
+        await request('PUT', path + '/' + draft._id, 'admin', {...uniqueInput, fields: [
+            {...uniqueInput.fields[0], unique: false}, uniqueInput.fields[1],
+        ]}, 409);
+        const concurrent = await Promise.all([1, 2].map(() => server.inject({
+            method: 'POST', url: uniqueRecords, headers: {authorization: 'a'}, payload: {code: 'A'},
+        })));
+        assert.deepEqual(concurrent.map(response => response.statusCode).sort(), [200, 422]);
+        assert.deepEqual(concurrent.find(response => response.statusCode === 422).json().inputErrors,
+            [{field: 'code', reason: 'validation.dynamic_record_unique'}]);
+        await request('POST', uniqueRecords, 'b', {code: 'A'});
+        await request('POST', uniqueRecords, 'noTenant', {code: 'A'});
+        await request('POST', uniqueRecords, 'noTenant', {code: 'A'}, 422);
+        const first = await request('POST', uniqueRecords, 'a', {details: {number: 7}});
+        await request('POST', uniqueRecords, 'a', {});
+        await request('POST', uniqueRecords, 'a', {});
+        const duplicate = await request('POST', uniqueRecords, 'a', {details: {number: 7}}, 422);
+        assert.equal(duplicate.inputErrors[0].field, 'details.number');
+        await request('PATCH', uniqueRecords + '/' + first._id, 'a', {code: 'A'}, 422);
+        await request('PUT', uniqueRecords + '/' + first._id, 'a', {code: 'A'}, 422);
+        const report = await request('POST', uniqueRecords + '/import', 'a', [{code: 'A'}, {code: 'NEW'}]);
+        assert.equal(report.successCount, 1);
+        assert.match((await request('GET', report.url, 'a'))[0].error, /code: Duplicate value/);
+        const boundary = 'dynamic-unique-csv';
+        const upload = await server.inject({
+            method: 'POST', url: uniqueRecords + '/import?format=CSV',
+            headers: {authorization: 'a', 'content-type': `multipart/form-data; boundary=${boundary}`},
+            payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="orders.csv"\r\n` +
+                `Content-Type: text/csv\r\n\r\ncode\nA\nCSV\r\n--${boundary}--\r\n`,
+        });
+        assert.equal(upload.statusCode, 200, upload.body);
+        assert.equal(upload.json().successCount, 1);
+        const csv = await request('GET', upload.json().url + '?encoding=json', 'a');
+        assert.match(csv.content, /code: Duplicate value/);
+    });
+
     it('copies compatible legacy definitions once, preserving IDs and typed defaults', async () => {
         const legacy = await mongoose.connection.db.collection('DynamicForm').insertOne({
             identifier: 'legacy', fields: [{name: 'amount', type: 'number', default: '0'}],

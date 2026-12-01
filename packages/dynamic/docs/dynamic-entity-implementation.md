@@ -71,3 +71,9 @@ La migración conserva la colección de origen. Copia definiciones compatibles c
 - Las colecciones `dynamic_*` quedan reservadas a su definición. La marca de propiedad se escribe al crear la colección. Si la publicación se interrumpe, se puede pulsar **Publicar** otra vez para completar los índices y habilitar los registros.
 - Los archivos generados se guardan en GridFS. Cada descarga valida entidad, tenant y permiso de exportación o importación según el archivo solicitado.
 - La agrupación sigue el contrato de Crud para campos numéricos, que se suman por grupo. Los subcampos de objetos simples admiten rutas con punto. Los subcampos de arreglos de objetos se validan como parte de cada elemento, y el arreglo se presenta como una unidad.
+
+## Campos únicos
+
+Activá **Único** en un campo escalar del borrador. La publicación crea un índice único por campo y tenant. Los registros con `tenant: null` forman su propio grupo. Los campos opcionales admiten varios registros que omitan el valor. Los valores enviados se comparan según su tipo y las reglas de comparación de MongoDB de la colección.
+
+Un valor duplicado en POST, PUT o PATCH devuelve `422` con el campo en `inputErrors`. La web muestra el campo y las importaciones CSV y JSON registran el duplicado por fila. Los campos escalares de objetos simples también admiten la regla. Cambiar la unicidad después de publicar requiere una migración.

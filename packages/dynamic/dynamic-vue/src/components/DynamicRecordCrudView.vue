@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {getActivePinia} from 'pinia'
-import {onUnmounted} from 'vue'
+import {computed, onUnmounted} from 'vue'
+import {useI18n} from 'vue-i18n'
 import {Crud, useCrudStore} from '@drax/crud-vue'
 import type {DynamicEntityRecordCrud} from '../cruds/DynamicEntityRecordCrud'
 import DynamicEntityApiDialog from './DynamicEntityApiDialog.vue'
@@ -9,6 +10,10 @@ import DynamicRecordGrouping from './DynamicRecordGrouping.vue'
 
 const props = defineProps<{entity: DynamicEntityRecordCrud}>()
 const store = useCrudStore(props.entity.name)
+const {t} = useI18n()
+const duplicateFields = computed(() => Object.entries(store.inputErrors ?? {})
+  .filter(([, reasons]) => Array.isArray(reasons) && reasons.includes('validation.dynamic_record_unique'))
+  .map(([field]) => field))
 const pinia = getActivePinia()
 onUnmounted(() => {
   store.$dispose()
@@ -28,6 +33,15 @@ onUnmounted(() => {
       <dynamic-entity-api-dialog :identifier="entity.metadata.identifier" :label="entity.metadata.label"
                                  :fields="entity.metadata.fields" toolbar />
       <dynamic-record-grouping v-if="entity.groupingFields.length" :entity="entity" />
+    </template>
+    <template #tools>
+      <v-alert v-if="duplicateFields.length" type="error" density="compact" class="ma-3">
+        <ul class="ps-5">
+          <li v-for="field in duplicateFields" :key="field">
+            <strong>{{ field }}</strong> · {{ t('validation.dynamic_record_unique') }}
+          </li>
+        </ul>
+      </v-alert>
     </template>
     <template #export-table="{exportFiles}">
       <dynamic-record-files :files="exportFiles" :provider="entity.provider" />

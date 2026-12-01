@@ -1,4 +1,4 @@
-import {InvalidIdError, mongoose, NotFoundError} from '@drax/common-back';
+import {InvalidIdError, mongoose, NotFoundError, ValidationError} from '@drax/common-back';
 import type {
     IDraxCrudRepository, IDraxFieldFilter, IDraxFindOptions, IDraxFindOneOptions,
     IDraxGroupByOptions, IDraxPaginateOptions,
@@ -9,6 +9,12 @@ import type {FilterQuery, Model} from 'mongoose';
 import {DynamicRecordQuery} from '../../schemas/DynamicRecordQuery.js';
 
 type RecordFilter = FilterQuery<DynamicEntityRecord>;
+
+function recordWriteError(error: {code?: number; keyPattern?: Record<string, unknown>}): never {
+    const field = error.code === 11000 && Object.keys(error.keyPattern ?? {}).find(key => key !== 'tenant' && key !== '_id');
+    if (!field) throw error;
+    throw new ValidationError([{field, reason: 'validation.dynamic_record_unique'}]);
+}
 
 export class DynamicEntityRecordMongoRepository
     implements IDraxCrudRepository<DynamicEntityRecord, DynamicEntityRecordInput, DynamicEntityRecordInput> {
@@ -28,14 +34,14 @@ export class DynamicEntityRecordMongoRepository
     }
 
     async create(data: DynamicEntityRecordInput) {
-        const item = await this.model.create({...data, tenant: this.tenant});
+        const item = await this.model.create({...data, tenant: this.tenant}).catch(recordWriteError);
         return item.toObject();
     }
 
     async update(id: string, data: DynamicEntityRecordInput) {
         const item = await this.model.findOneAndUpdate(
             this.scope({_id: this.id(id)}), {$set: data}, {new: true},
-        ).lean().exec();
+        ).lean().exec().catch(recordWriteError);
         if (!item) throw new NotFoundError();
         return item;
     }

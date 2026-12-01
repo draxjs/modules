@@ -141,8 +141,8 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
                     :model-value="operation === 'create' && activeTenant?.tenantId ? (authStore.authUser?.tenant?.name ?? activeTenant.tenantId) : (modelValue ?? t('dynamicentity.sharedTenant'))"
                     :label="t('dynamicentity.field.tenant')" readonly />
     </template>
-    <template #field.fields="{modelValue, setValue}">
-      <dynamic-field-editor :model-value="modelValue ?? []" :readonly="operation === 'view' || operation === 'delete'" @update:model-value="setValue" />
+    <template #field.fields="{form, modelValue, setValue}">
+      <dynamic-field-editor :model-value="modelValue ?? []" :unique-locked="operation === 'edit' && form.status !== 'draft'" :readonly="operation === 'view' || operation === 'delete'" @update:model-value="setValue" />
     </template>
   </crud>
 </template>
