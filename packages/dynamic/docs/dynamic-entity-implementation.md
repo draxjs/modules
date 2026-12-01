@@ -74,6 +74,6 @@ La migración conserva la colección de origen. Copia definiciones compatibles c
 
 ## Campos únicos
 
-Activá **Único** en un campo escalar del borrador. La publicación crea un índice único por campo y tenant. Los registros con `tenant: null` forman su propio grupo. Los campos opcionales admiten varios registros que omitan el valor. Los valores enviados se comparan según su tipo y las reglas de comparación de MongoDB de la colección.
+Activá **Único** en un campo escalar del borrador. La publicación crea un índice único por campo y tenant. Los registros con `tenant: null` forman su propio grupo. Los campos opcionales admiten varios registros que omitan el valor o envíen `null`. En un alta, omitir un campo aplica su valor por defecto si está configurado. Enviar `null` guarda ese valor. Los valores enviados se comparan según su tipo y las reglas de comparación de MongoDB de la colección.
 
 Un valor duplicado en POST, PUT o PATCH devuelve `422` con el campo en `inputErrors`. La web muestra el campo y las importaciones CSV y JSON registran el duplicado por fila. Los campos escalares de objetos simples también admiten la regla. Cambiar la unicidad después de publicar requiere una migración.

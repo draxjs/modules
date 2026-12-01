@@ -123,7 +123,8 @@ export function dynamicValueSchema(field: DynamicField, defaults = false): z.Zod
         default:
             value = z.string().min(Math.max(field.minLength ?? 0, field.required && !field.type.startsWith('array.') ? 1 : 0)).max(field.maxLength ?? Infinity);
     }
-    return field.type.startsWith('array.') ? z.array(value) : value;
+    if (field.type.startsWith('array.')) value = z.array(value);
+    return field.required ? value : value.nullable();
 }
 
 export function dynamicRecordSchema(fields: DynamicField[], defaults = false, partial = false): z.ZodType<DynamicEntityRecordInput> {

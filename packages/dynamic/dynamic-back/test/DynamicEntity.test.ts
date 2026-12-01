@@ -295,6 +295,39 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.match(csv.content, /code: Duplicate value/);
     });
 
+    it('persists explicit null on optional fields and only applies defaults when omitted', async () => {
+        const fields = [
+            {name: 'title', label: 'Title', type: 'string', required: true},
+            {name: 'author', label: 'Author', type: 'string', minLength: 1},
+            {name: 'publicationDate', label: 'Date', type: 'date'},
+            {name: 'price', label: 'Price', type: 'number', default: 10, unique: true},
+            {name: 'tags', label: 'Tags', type: 'array.string'},
+            {name: 'details', label: 'Details', type: 'object', fields: [{name: 'flag', label: 'Flag', type: 'boolean'}]},
+        ];
+        const draft = await request('POST', path, 'admin', {
+            identifier: 'books', label: 'Books', collection: 'books', fields,
+        });
+        await request('POST', path + '/' + draft._id + '/publish', 'admin', {});
+        const books = path + '/books/records';
+        const payload = {title: 'Toko', author: null, publicationDate: null, price: null, tags: null, details: null};
+        const book = await request('POST', books, 'a', payload);
+        for (const key of ['author', 'publicationDate', 'price', 'tags', 'details']) assert.equal(book[key], null);
+        await request('POST', books, 'a', payload);
+        const defaulted = await request('POST', books, 'a', {title: 'Default price'});
+        assert.equal(defaulted.price, 10);
+        const withoutPrice = await request('PATCH', books + '/' + defaulted._id, 'a', {price: null, details: {flag: null}});
+        assert.equal(withoutPrice.price, null);
+        assert.equal(withoutPrice.details.flag, null);
+        assert.equal((await request('PUT', books + '/' + book._id, 'a', {title: 'Updated', price: null})).price, null);
+        await request('POST', books, 'a', {title: null}, 422);
+        await request('PATCH', books + '/' + book._id, 'a', {title: null}, 422);
+        const invalid = await request('POST', books, 'a', {title: 'Toko', author: ''}, 422);
+        assert.equal(invalid.inputErrors[0].field, 'author');
+        const report = await request('POST', books + '/import', 'a', [payload, {title: null}]);
+        assert.equal(report.successCount, 1);
+        assert.equal(report.errorCount, 1);
+    });
+
     it('copies compatible legacy definitions once, preserving IDs and typed defaults', async () => {
         const legacy = await mongoose.connection.db.collection('DynamicForm').insertOne({
             identifier: 'legacy', fields: [{name: 'amount', type: 'number', default: '0'}],

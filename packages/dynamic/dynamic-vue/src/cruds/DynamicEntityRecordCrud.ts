@@ -16,11 +16,15 @@ function componentField(field: DynamicField): IEntityCrudField {
     };
 }
 
+function formValue(field: DynamicField, value: unknown) {
+    return value === '' && !field.required && !['string', 'longString'].includes(field.type) ? null : value;
+}
+
 function formInput(fields: DynamicField[], form: DynamicEntityRecordInput): DynamicEntityRecordInput {
     return Object.fromEntries(fields.flatMap(field => {
-        const value = form[field.name];
-        if (value == null) return [];
-        if (field.type === 'object' && typeof value === 'object') {
+        const value = formValue(field, form[field.name]);
+        if (value === undefined) return [];
+        if (field.type === 'object' && value !== null && typeof value === 'object') {
             const nested = formInput(field.fields ?? [], value as DynamicEntityRecordInput);
             if (!field.required && Object.keys(nested).length === 0) return [];
             return [[field.name, nested]];
@@ -102,7 +106,7 @@ export class DynamicEntityRecordCrud extends EntityCrud {
             field.name, [(value: unknown) => {
                 if (value == null) return !field.required || this.invalidValue;
                 if (field.type === 'object' || field.type === 'array.object') return true;
-                return dynamicValueSchema(field).safeParse(value).success || this.invalidValue;
+                return dynamicValueSchema(field).safeParse(formValue(field, value)).success || this.invalidValue;
             }],
         ]));
     }

@@ -53,6 +53,7 @@ async function copyText(value: string, event: MouseEvent) {
 function exampleObject(fields: DynamicField[], values: Record<string, unknown> = {}): Record<string, unknown> {
   return Object.fromEntries(fields.map(field => {
     const value = Object.prototype.hasOwnProperty.call(values, field.name) ? values[field.name] : field.default
+    if (value === null) return [field.name, null]
     if (field.type === 'object') {
       return [field.name, exampleObject(field.fields ?? [], value as Record<string, unknown> | undefined)]
     }
@@ -80,7 +81,7 @@ const buttonConfig = useCrudButtonConfig('viewJson')
 const section = ref<'operations' | 'query' | 'body'>('operations')
 const filterRules = ['filterAnd', 'filterOr', 'groupAnd', 'filterList', 'filterEmpty', 'filterEncode'] as const
 const sortRules = ['sortPath', 'sortDirection', 'sortDefault', 'sortRoutes', 'filterRoutes'] as const
-const bodyRules = ['bodyJson', 'bodyObject', 'bodyArray'] as const
+const bodyRules = ['bodyJson', 'bodyObject', 'bodyArray', 'bodyNull'] as const
 const entityPath = computed(() => `${dynamicEntityPath}/${encodeURIComponent(props.identifier)}`)
 function bodyFields(fields: DynamicField[], prefix = ''): {path: string; field: DynamicField; nested: boolean}[] {
   return fields.flatMap(field => {
