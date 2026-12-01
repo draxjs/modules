@@ -11,6 +11,7 @@ export async function DynamicEntityRoutes(fastify: FastifyInstance) {
     const output = DynamicEntitySchema.extend({
         _id: z.string(),
         tenant: DynamicEntityInputSchema.shape.tenant,
+        tenantDetails: z.object({name: z.string()}).nullish(),
         status: z.enum(['draft', 'published', 'archived']),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),

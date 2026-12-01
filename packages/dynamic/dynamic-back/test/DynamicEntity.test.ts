@@ -205,8 +205,9 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         });
         assert.equal(assigned.tenant, tenantA.toHexString());
         assert.equal(automatic.tenant, tenantA.toHexString());
-        assert.deepEqual((await request('GET', path, 'adminA')).items.map(item => item._id).sort(),
-            [assigned._id, automatic._id].sort());
+        const adminList = (await request('GET', path, 'adminA')).items;
+        assert.deepEqual(adminList.map(item => item._id).sort(), [assigned._id, automatic._id].sort());
+        assert.deepEqual(adminList[0].tenantDetails, {name: 'Tenant A'});
         assert.equal((await request('GET', path, 'adminB')).total, 0);
         assert((await request('GET', path, 'tenantManager')).items.some(item => item._id === definitionId));
         assert.deepEqual((await request('GET', path + '/ids/' + [assigned._id, definitionId].join(','), 'adminA'))

@@ -14,6 +14,12 @@ const schema = new mongoose.Schema<StoredDynamicEntity>({
     legacySource: Boolean,
     provisioning: Boolean,
 }, {timestamps: true, versionKey: false, autoCreate: false, autoIndex: false, suppressReservedKeysWarning: true});
+schema.virtual('tenantDetails', {
+    ref: 'Tenant',
+    localField: 'tenant',
+    foreignField: '_id',
+    justOne: true,
+});
 schema.plugin(paginate);
 
 export const DynamicEntityModel = mongoose.model<StoredDynamicEntity, PaginateModel<StoredDynamicEntity>>(

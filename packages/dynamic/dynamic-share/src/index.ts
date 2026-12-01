@@ -62,6 +62,7 @@ export interface DynamicEntityInput {
 }
 
 export interface DynamicEntity extends DynamicEntityInput {
+    tenantDetails?: {name: string} | null;
     _id: string;
     status: 'draft' | 'published' | 'archived';
     createdAt: string;

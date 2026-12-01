@@ -15,6 +15,7 @@ function definitionWriteError(error: {code?: number; keyPattern?: Record<string,
 
 export class DynamicEntityMongoRepository extends AbstractMongoRepository<StoredDynamicEntity, DynamicEntityInput, DynamicEntityInput> {
     protected _model = DynamicEntityModel;
+    protected _populateFields = [{path: 'tenantDetails', select: 'name'}];
     protected _searchFields = ['identifier', 'label'];
     private indexes?: Promise<unknown>;
 

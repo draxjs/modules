@@ -11,6 +11,22 @@ import DynamicEntityActions from '../../components/DynamicEntityActions.vue'
 import {useDynamicTenant} from '../../composables/useDynamicTenant'
 
 const entity = new DynamicEntityCrud(() => canChooseTenant.value)
+// Add Tenant to existing column preferences once, then let Crud manage visibility.
+try {
+  const columnsKey = 'crud_visible_columns_' + entity.name.toLowerCase()
+  const migrationKey = columnsKey + '_tenant_added'
+  if (!localStorage.getItem(migrationKey)) {
+    const stored = localStorage.getItem(columnsKey)
+    const columns = stored ? JSON.parse(stored) : null
+    if (Array.isArray(columns) && !columns.includes('tenant')) {
+      localStorage.setItem(columnsKey, JSON.stringify([...columns, 'tenant']))
+    }
+    localStorage.setItem(migrationKey, 'true')
+  }
+} catch {
+  // Crud can use its default columns when browser storage is unavailable.
+}
+
 const {operation, dialog, doPaginate, onDelete} = useCrud(entity)
 const pending = ref(false)
 const error = ref('')
@@ -75,6 +91,9 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
 <template>
   <v-alert v-if="error && !dialog" class="ma-3" type="error" closable @click:close="error = ''">{{ error }}</v-alert>
   <crud :entity="entity">
+    <template #item.tenant="{item}">
+      {{ (item as DynamicEntity).tenantDetails?.name ?? (item as DynamicEntity).tenant ?? t('dynamicentity.sharedTenant') }}
+    </template>
     <template #item.status="{item}">
       <v-chip size="small">{{ t('dynamicentity.status.' + (item as DynamicEntity).status) }}</v-chip>
     </template>
