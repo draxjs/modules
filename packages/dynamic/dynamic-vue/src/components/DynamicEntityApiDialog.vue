@@ -11,7 +11,6 @@ const props = defineProps<{
   identifier: string
   label: string
   fields: DynamicField[]
-  toolbar?: boolean
   status?: 'draft' | 'published' | 'archived'
 }>()
 const {t} = useI18n()
@@ -135,16 +134,13 @@ const endpoints = [
 <template>
   <v-dialog v-model="open" max-width="1120" scrollable @after-leave="resetDialog">
     <template #activator="{props: activatorProps}">
-      <v-tooltip v-if="toolbar" location="top" :text="t('dynamicentity.api.button')">
+      <v-tooltip location="top" :text="t('dynamicentity.api.button')">
         <template #activator="{props: tooltipProps}">
           <v-btn v-bind="{...tooltipProps, ...activatorProps}" class="mr-1" icon="mdi-api"
                  :aria-label="t('dynamicentity.api.button')" :variant="buttonConfig.variant"
                  :rounded="buttonConfig.rounded" :color="buttonConfig.color" />
         </template>
       </v-tooltip>
-      <v-btn v-else v-bind="activatorProps" prepend-icon="mdi-api" variant="text" size="small">
-        {{ t('dynamicentity.api.button') }}
-      </v-btn>
     </template>
     <v-card :title="t('dynamicentity.api.title', {entity: label})">
       <v-tabs v-model="section" color="primary" class="px-2 flex-shrink-0" :aria-label="t('dynamicentity.api.sections')">
