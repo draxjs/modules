@@ -13,6 +13,10 @@ const props = defineProps<{
 }>()
 const {t} = useI18n()
 const open = ref(false)
+const section = ref<'operations' | 'query' | 'body'>('operations')
+const filterRules = ['filterAnd', 'filterOr', 'groupAnd', 'filterList', 'filterEmpty', 'filterEncode'] as const
+const sortRules = ['sortPath', 'sortDirection', 'sortDefault', 'sortRoutes', 'filterRoutes'] as const
+const bodyRules = ['bodyJson', 'bodyObject', 'bodyArray'] as const
 const entityPath = computed(() => `${dynamicEntityPath}/${encodeURIComponent(props.identifier)}`)
 function bodyFields(fields: DynamicField[], prefix = ''): {path: string; field: DynamicField; nested: boolean}[] {
   return fields.flatMap(field => {
@@ -64,97 +68,144 @@ const endpoints = [
 </script>
 
 <template>
-  <v-dialog v-model="open" max-width="1120" scrollable>
+  <v-dialog v-model="open" max-width="1120" scrollable @after-leave="section = 'operations'">
     <template #activator="{props: activatorProps}">
       <v-btn v-bind="activatorProps" prepend-icon="mdi-api" variant="text" size="small">
         {{ t('dynamicentity.api.button') }}
       </v-btn>
     </template>
     <v-card :title="t('dynamicentity.api.title', {entity: label})">
-      <v-card-text>
+      <v-tabs v-model="section" color="primary" class="px-2" :aria-label="t('dynamicentity.api.sections')">
+        <v-tab value="operations">{{ t('dynamicentity.api.operationMenu') }}</v-tab>
+        <v-tab value="query">{{ t('dynamicentity.api.queryMenu') }}</v-tab>
+        <v-tab value="body">{{ t('dynamicentity.api.bodyMenu') }}</v-tab>
+      </v-tabs>
+      <v-divider />
+      <v-card-text :key="section" class="pa-4 pa-md-6">
         <v-alert v-if="status && status !== 'published'" type="info" density="compact" class="mb-4">
           {{ t('dynamicentity.api.unpublished') }}
         </v-alert>
-        <p class="mb-2">{{ t('dynamicentity.api.auth') }}</p>
-        <section class="my-4">
-          <h3 class="text-subtitle-1 font-weight-bold">{{ t('dynamicentity.api.queryTitle') }}</h3>
-          <p class="mb-2">{{ t('dynamicentity.api.filters') }} <code>field;operator;value[;orGroup]</code></p>
-          <p class="mb-2">{{ t('dynamicentity.api.filterGroups') }}</p>
-          <p class="mb-2">{{ t('dynamicentity.api.filterValues') }}</p>
-          <p class="mb-2">{{ t('dynamicentity.api.sortHelp') }}</p>
-          <p class="mb-2">{{ t('dynamicentity.api.queryRoutes') }}</p>
-          <p class="mt-3"><code>{{ filtersExample }}</code></p>
-          <p class="mb-3">{{ t('dynamicentity.api.queryExample') }}
-            <code class="d-block text-break">GET {{ entityPath }}/records?{{ queryExample }}</code>
-          </p>
-          <v-table density="compact">
-            <thead><tr>
-              <th>{{ t('dynamicentity.api.attribute') }}</th>
-              <th>{{ t('dynamicentity.api.filterOperators') }}</th>
-              <th>orderBy</th>
-            </tr></thead>
-            <tbody>
-              <tr v-for="field in queryFields" :key="field.path">
-                <td><code>{{ field.path }}</code></td>
-                <td><code v-if="field.operators.length">{{ field.operators.join(', ') }}</code><span v-else>—</span></td>
-                <td>{{ t(field.sortable ? 'dynamicentity.api.sortable' : 'dynamicentity.api.unsortable') }}</td>
-              </tr>
-            </tbody>
-          </v-table>
-        </section>
-        <section class="my-4">
-          <h3 class="text-subtitle-1 font-weight-bold">{{ t('dynamicentity.api.bodyTitle') }}</h3>
-          <p class="mb-2">{{ t('dynamicentity.api.bodyJson') }} <code>application/json</code></p>
-          <p class="mb-2">{{ t('dynamicentity.api.nestedBody') }}</p>
-          <v-table v-if="bodyRows.length" density="compact">
-            <thead><tr>
-              <th>{{ t('dynamicentity.api.attribute') }}</th>
-              <th>{{ t('dynamicentity.field.type') }}</th>
-              <th>POST</th>
-              <th>PUT</th>
-              <th>PATCH</th>
-            </tr></thead>
-            <tbody>
-              <tr v-for="{path, field, nested} in bodyRows" :key="path">
-                <td><code>{{ path }}</code><div>{{ field.label }}</div></td>
-                <td>
-                  <code>{{ field.type === 'longString' ? 'string' : field.type }}</code>
-                  <span v-if="field.type === 'date'"> · {{ t('dynamicentity.api.isoDate') }}</span>
-                  <div v-if="field.options?.length"><code>{{ field.options.map(option => JSON.stringify(option)).join(', ') }}</code></div>
-                </td>
-                <td>
-                  {{ t('dynamicentity.api.' + (field.default !== undefined ? 'optional' : field.required ? 'required' : 'optional')) }}
-                  <div v-if="field.default !== undefined">
-                    {{ t('dynamicentity.field.default') }} <code>{{ JSON.stringify(field.default) }}</code>
+
+        <section v-if="section === 'operations'">
+          <v-card variant="tonal" :title="t('dynamicentity.api.authTitle')" class="mb-4">
+            <v-card-text>
+              <ul class="ps-5 d-flex flex-column ga-2">
+                <li>{{ t('dynamicentity.api.authHeader') }} <code>Authorization: Bearer &lt;token&gt;</code></li>
+                <li>{{ t('dynamicentity.api.authScope') }}</li>
+                <li>{{ t('dynamicentity.api.authPermission') }}</li>
+              </ul>
+            </v-card-text>
+          </v-card>
+          <v-row dense>
+            <v-col v-for="endpoint in endpoints" :key="endpoint.action" cols="12" md="6">
+              <v-card variant="outlined" height="100%">
+                <v-card-title class="d-flex align-center ga-3">
+                  <v-chip size="small" label :color="endpoint.method === 'GET' ? 'primary' : endpoint.method === 'DELETE' ? 'error' : 'secondary'">
+                    {{ endpoint.method }}
+                  </v-chip>
+                  <span class="text-subtitle-1 font-weight-bold">{{ t('dynamicentity.api.names.' + endpoint.action) }}</span>
+                </v-card-title>
+                <v-card-text class="pt-1">
+                  <code class="d-block text-break">{{ entityPath + endpoint.suffix }}</code>
+                  <code v-if="'query' in endpoint" class="d-block text-medium-emphasis text-break">{{ endpoint.query }}</code>
+                  <p class="my-3">{{ t('dynamicentity.api.actions.' + endpoint.action) }}</p>
+                  <div class="text-caption text-medium-emphasis">
+                    {{ t('dynamicentity.api.permission') }}
+                    <code v-if="'permission' in endpoint" class="d-block">{{ endpoint.permission }}</code>
+                    <div v-else>{{ t('dynamicentity.api.filePermission') }}</div>
                   </div>
-                </td>
-                <td>{{ t('dynamicentity.api.' + (field.required ? 'required' : 'optional')) }}</td>
-                <td>{{ t('dynamicentity.api.' + (nested && field.required ? 'required' : 'optional')) }}</td>
-              </tr>
-            </tbody>
-          </v-table>
-          <p v-else><code>{}</code></p>
+                </v-card-text>
+              </v-card>
+            </v-col>
+          </v-row>
         </section>
-        <v-table density="compact">
-          <thead><tr>
-            <th>{{ t('dynamicentity.api.method') }}</th>
-            <th>{{ t('dynamicentity.api.endpoint') }}</th>
-            <th>{{ t('dynamicentity.api.usage') }}</th>
-            <th>{{ t('dynamicentity.api.permission') }}</th>
-          </tr></thead>
-          <tbody>
-            <tr v-for="endpoint in endpoints" :key="endpoint.action">
-              <td><v-chip size="small" label>{{ endpoint.method }}</v-chip></td>
-              <td>
-                <code>{{ entityPath + endpoint.suffix }}</code>
-                <div v-if="'query' in endpoint" class="text-medium-emphasis"><code>{{ endpoint.query }}</code></div>
-              </td>
-              <td>{{ t('dynamicentity.api.actions.' + endpoint.action) }}</td>
-              <td><code v-if="'permission' in endpoint">{{ endpoint.permission }}</code>
-                <span v-else>{{ t('dynamicentity.api.filePermission') }}</span></td>
-            </tr>
-          </tbody>
-        </v-table>
+
+        <section v-else-if="section === 'query'" :aria-label="t('dynamicentity.api.queryTitle')">
+          <v-row dense>
+            <v-col cols="12" md="6">
+              <v-card variant="outlined" height="100%" title="filters">
+                <v-card-text>
+                  <code class="d-block mb-3">field;operator;value[;orGroup]</code>
+                  <ul class="ps-5 d-flex flex-column ga-2">
+                    <li>{{ t('dynamicentity.api.filters') }} <code>|</code></li>
+                    <li v-for="rule in filterRules" :key="rule">{{ t('dynamicentity.api.' + rule) }}</li>
+                  </ul>
+                </v-card-text>
+              </v-card>
+            </v-col>
+            <v-col cols="12" md="6">
+              <v-card variant="outlined" height="100%" title="orderBy · order">
+                <v-card-text>
+                  <ul class="ps-5 d-flex flex-column ga-2">
+                    <li v-for="rule in sortRules" :key="rule">{{ t('dynamicentity.api.' + rule) }}</li>
+                  </ul>
+                </v-card-text>
+              </v-card>
+            </v-col>
+          </v-row>
+          <v-card variant="tonal" class="my-4" :title="t('dynamicentity.api.queryExample')">
+            <v-card-text class="pt-1">
+              <code class="d-block mb-3 text-break">{{ filtersExample }}</code>
+              <code class="d-block text-break">GET {{ entityPath }}/records?{{ queryExample }}</code>
+            </v-card-text>
+          </v-card>
+          <v-card variant="outlined" :title="t('dynamicentity.api.queryFields')">
+            <v-table density="compact">
+              <thead><tr>
+                <th>{{ t('dynamicentity.api.attribute') }}</th>
+                <th>{{ t('dynamicentity.api.filterOperators') }}</th>
+                <th>orderBy</th>
+              </tr></thead>
+              <tbody>
+                <tr v-for="field in queryFields" :key="field.path">
+                  <td><code>{{ field.path }}</code></td>
+                  <td><code v-if="field.operators.length">{{ field.operators.join(', ') }}</code><span v-else>—</span></td>
+                  <td>{{ t(field.sortable ? 'dynamicentity.api.sortable' : 'dynamicentity.api.unsortable') }}</td>
+                </tr>
+              </tbody>
+            </v-table>
+          </v-card>
+        </section>
+
+        <section v-else :aria-label="t('dynamicentity.api.bodyTitle')">
+          <v-card variant="outlined" :title="t('dynamicentity.api.bodyTitle')">
+            <v-card-text>
+              <ul class="ps-5 d-flex flex-column ga-2">
+                <li v-for="rule in bodyRules" :key="rule">
+                  {{ t('dynamicentity.api.' + rule) }} <code v-if="rule === 'bodyJson'">application/json</code>
+                </li>
+              </ul>
+            </v-card-text>
+            <v-table v-if="bodyRows.length" density="compact">
+              <thead><tr>
+                <th>{{ t('dynamicentity.api.attribute') }}</th>
+                <th>{{ t('dynamicentity.field.type') }}</th>
+                <th>POST</th>
+                <th>PUT</th>
+                <th>PATCH</th>
+              </tr></thead>
+              <tbody>
+                <tr v-for="{path, field, nested} in bodyRows" :key="path">
+                  <td><code>{{ path }}</code><div class="text-medium-emphasis">{{ field.label }}</div></td>
+                  <td>
+                    <code>{{ field.type === 'longString' ? 'string' : field.type }}</code>
+                    <span v-if="field.type === 'date'"> · {{ t('dynamicentity.api.isoDate') }}</span>
+                    <div v-if="field.options?.length"><code>{{ field.options.map(option => JSON.stringify(option)).join(', ') }}</code></div>
+                  </td>
+                  <td>
+                    {{ t('dynamicentity.api.' + (field.default !== undefined ? 'optional' : field.required ? 'required' : 'optional')) }}
+                    <div v-if="field.default !== undefined">
+                      {{ t('dynamicentity.field.default') }} <code>{{ JSON.stringify(field.default) }}</code>
+                    </div>
+                  </td>
+                  <td>{{ t('dynamicentity.api.' + (field.required ? 'required' : 'optional')) }}</td>
+                  <td>{{ t('dynamicentity.api.' + (nested && field.required ? 'required' : 'optional')) }}</td>
+                </tr>
+              </tbody>
+            </v-table>
+            <v-card-text v-else><code>{}</code></v-card-text>
+          </v-card>
+        </section>
       </v-card-text>
       <v-card-actions>
         <v-spacer />
