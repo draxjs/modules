@@ -125,7 +125,7 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
   <v-alert v-if="error && !dialog" class="ma-3" type="error" closable @click:close="error = ''">{{ error }}</v-alert>
   <crud :entity="entity">
     <template #item.tenant="{item}">
-      {{ (item as DynamicEntity).tenantDetails?.name ?? (item as DynamicEntity).tenant ?? t('dynamicentity.sharedTenant') }}
+      {{ (item as DynamicEntity).tenantDetails?.name ?? (item as DynamicEntity).tenant ?? dynamicGlobalScope }}
     </template>
     <template #item.status="{item}">
       <v-chip size="small">{{ t('dynamicentity.status.' + (item as DynamicEntity).status) }}</v-chip>
