@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {dynamicEntityPath, dynamicRecordPermissions} from '@drax/dynamic-share'
+import {dynamicEntityPath, dynamicFieldPaths, dynamicFieldTypes, dynamicRecordPermissions} from '@drax/dynamic-share'
 
 import type {DynamicField} from '@drax/dynamic-share'
 
@@ -23,6 +23,23 @@ function bodyFields(fields: DynamicField[], prefix = ''): {path: string; field: 
 }
 
 const bodyRows = computed(() => bodyFields(props.fields))
+const idOperators = ['eq', 'ne', 'in', 'nin']
+const queryFields = computed(() => [
+  {path: '_id', operators: idOperators, sortable: true},
+  ...dynamicFieldPaths(props.fields).filter(([, field]) => field.filterable || field.sortable)
+    .map(([path, field]) => ({
+      path,
+      operators: field.filterable ? dynamicFieldTypes[field.type].operators : [],
+      sortable: field.sortable,
+    })),
+])
+const sortField = computed(() => queryFields.value.find(field => field.path !== '_id' && field.sortable)?.path ?? '_id')
+const firstId = '507f1f77bcf86cd799439011'
+const secondId = '507f1f77bcf86cd799439012'
+const filtersExample = `_id;eq;${firstId};ids|_id;eq;${secondId};ids`
+const queryExample = computed(() => new URLSearchParams({
+  filters: filtersExample, orderBy: sortField.value, order: 'desc',
+}).toString())
 const {View, Create, Update, Delete} = dynamicRecordPermissions
 const endpoints = [
   {method: 'GET', suffix: '/metadata', action: 'metadata', permission: View},
@@ -59,7 +76,32 @@ const endpoints = [
           {{ t('dynamicentity.api.unpublished') }}
         </v-alert>
         <p class="mb-2">{{ t('dynamicentity.api.auth') }}</p>
-        <p class="mb-2">{{ t('dynamicentity.api.filters') }} <code>field;operator;value[;orGroup]</code></p>
+        <section class="my-4">
+          <h3 class="text-subtitle-1 font-weight-bold">{{ t('dynamicentity.api.queryTitle') }}</h3>
+          <p class="mb-2">{{ t('dynamicentity.api.filters') }} <code>field;operator;value[;orGroup]</code></p>
+          <p class="mb-2">{{ t('dynamicentity.api.filterGroups') }}</p>
+          <p class="mb-2">{{ t('dynamicentity.api.filterValues') }}</p>
+          <p class="mb-2">{{ t('dynamicentity.api.sortHelp') }}</p>
+          <p class="mb-2">{{ t('dynamicentity.api.queryRoutes') }}</p>
+          <p class="mt-3"><code>{{ filtersExample }}</code></p>
+          <p class="mb-3">{{ t('dynamicentity.api.queryExample') }}
+            <code class="d-block text-break">GET {{ entityPath }}/records?{{ queryExample }}</code>
+          </p>
+          <v-table density="compact">
+            <thead><tr>
+              <th>{{ t('dynamicentity.api.attribute') }}</th>
+              <th>{{ t('dynamicentity.api.filterOperators') }}</th>
+              <th>orderBy</th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="field in queryFields" :key="field.path">
+                <td><code>{{ field.path }}</code></td>
+                <td><code v-if="field.operators.length">{{ field.operators.join(', ') }}</code><span v-else>—</span></td>
+                <td>{{ t(field.sortable ? 'dynamicentity.api.sortable' : 'dynamicentity.api.unsortable') }}</td>
+              </tr>
+            </tbody>
+          </v-table>
+        </section>
         <section class="my-4">
           <h3 class="text-subtitle-1 font-weight-bold">{{ t('dynamicentity.api.bodyTitle') }}</h3>
           <p class="mb-2">{{ t('dynamicentity.api.bodyJson') }} <code>application/json</code></p>
