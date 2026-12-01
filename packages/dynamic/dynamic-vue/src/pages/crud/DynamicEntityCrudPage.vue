@@ -94,9 +94,9 @@ watch(dialog, open => {
   if (!open) collectionEdited.value = false
 })
 
-watch([() => store.form.label, () => collectionPrefix(store.form)], ([label, prefix]) => {
+watch([() => store.form.identifier, () => collectionPrefix(store.form)], ([identifier, prefix]) => {
   if (operation.value !== 'create' || !dialog.value || collectionEdited.value) return
-  const suffix = String(label ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+  const suffix = String(identifier ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
   const name = /^\d/.test(suffix) ? 'entity_' + suffix : suffix
   store.form.collection = name.slice(0, 100 - prefix.length).replace(/_+$/, '')
