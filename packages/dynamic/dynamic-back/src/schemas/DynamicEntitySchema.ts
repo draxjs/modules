@@ -1,0 +1,84 @@
+import {mongoose} from '@drax/common-back';
+import {z} from 'zod';
+import {
+    collectionPattern, dynamicFieldTypes, dynamicValueSchema, identifierPattern,
+} from '@drax/dynamic-share';
+import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share';
+
+const reserved = new Set([
+    ...Object.getOwnPropertyNames(Object.prototype),
+    ...Object.keys((mongoose.Schema as typeof mongoose.Schema & {reserved: Record<string, unknown>}).reserved),
+    'tenant', 'createdAt', 'updatedAt', 'id', 'schema', 'collection', 'db', 'errors',
+    'isNew', 'save', 'model', 'init', 'validate', 'invalidate', 'get', 'set', 'toObject',
+]);
+const fieldName = z.string().max(64).regex(/^[a-zA-Z][a-zA-Z0-9_]*$/)
+    .refine(value => !reserved.has(value), 'validation.dynamic_field_name');
+const label = z.string().trim().min(1).max(160);
+const fieldTypes = Object.keys(dynamicFieldTypes) as DynamicFieldType[];
+
+function hasPresentation(field: DynamicField): boolean {
+    return field.column || field.searchable || field.filterable || field.sortable || field.groupable ||
+        Boolean(field.fields?.some(hasPresentation));
+}
+
+function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
+    return z.array(z.strictObject({
+        name: fieldName,
+        label,
+        type: z.enum(fieldTypes),
+        required: z.boolean().default(false),
+        default: z.json().optional(),
+        options: z.array(z.string().min(1).max(200)).min(1).max(100).optional(),
+        fields: depth < 4 ? fieldsSchema(depth + 1).optional() : z.never().optional(),
+        minLength: z.number().int().nonnegative().optional(),
+        maxLength: z.number().int().nonnegative().optional(),
+        min: z.number().optional(),
+        max: z.number().optional(),
+        column: z.boolean().default(false),
+        searchable: z.boolean().default(false),
+        filterable: z.boolean().default(false),
+        sortable: z.boolean().default(false),
+        groupable: z.boolean().default(false),
+    })).max(100).superRefine((fields, context) => {
+        const names = new Set<string>();
+        fields.forEach((field, index) => {
+            const issue = (key: string, message = 'validation.dynamic_field_option') =>
+                context.addIssue({code: 'custom', path: [index, key], message});
+            if (names.has(field.name)) issue('name', 'validation.unique');
+            names.add(field.name);
+            const type = dynamicFieldTypes[field.type];
+            const isEnum = field.type.endsWith('enum');
+            const isObject = type.storage === 'Object';
+            if (isEnum !== Boolean(field.options?.length) || (field.options && new Set(field.options).size !== field.options.length)) issue('options');
+            if (isObject !== Boolean(field.fields?.length)) issue('fields');
+            for (const key of ['minLength', 'maxLength'] as const) {
+                if (field[key] !== undefined && !['string', 'longString', 'array.string'].includes(field.type)) issue(key);
+            }
+            for (const key of ['min', 'max'] as const) {
+                if (field[key] !== undefined && type.storage !== 'Number') issue(key);
+            }
+            if (field.minLength > field.maxLength) issue('maxLength');
+            if (field.min > field.max) issue('max');
+            if (field.searchable && !type.search) issue('searchable');
+            if (field.filterable && !type.operators.length) issue('filterable');
+            if (field.sortable && !type.sort) issue('sortable');
+            if (field.groupable && (!type.group || (depth === 0 && field.name === 'count'))) issue('groupable');
+            if (field.type === 'array.object' && field.fields?.some(hasPresentation)) issue('fields');
+            if (field.default !== undefined && !dynamicValueSchema(field).safeParse(field.default).success) {
+                issue('default', 'validation.dynamic_default');
+            }
+        });
+    });
+}
+
+export const DynamicEntitySchema = z.strictObject({
+    identifier: z.string().max(64).regex(identifierPattern),
+    label,
+    collection: z.string().max(100).regex(collectionPattern).optional(),
+    fields: fieldsSchema(0),
+});
+
+export const PublishDynamicEntitySchema = DynamicEntitySchema.extend({
+    collection: DynamicEntitySchema.shape.collection.unwrap(),
+    fields: DynamicEntitySchema.shape.fields.refine(fields => fields.length > 0, 'validation.required'),
+});

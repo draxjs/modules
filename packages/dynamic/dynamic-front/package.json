@@ -17,8 +17,9 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@drax/common-share": "^3.54.0",
-    "deepmerge": "^4.3.1"
+    "@drax/common-front": "^3.68.0",
+    "@drax/crud-front": "^3.58.0",
+    "@drax/dynamic-share": "^3.71.0"
   },
   "devDependencies": {
     "@types/node": "^25.2.3",

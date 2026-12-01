@@ -1,0 +1,73 @@
+# DynamicEntity en Zuite
+
+## Plan de implementación
+
+1. Compartir los tipos de configuración y valores. Validar las definiciones y sus cambios compatibles con Zod, y registrar la colección y su propietario durante la publicación.
+2. Resolver la definición publicada por solicitud. Construir su esquema Mongoose y limitar cada operación, incluidas las descargas, al tenant de Identity.
+3. Montar el configurador, el catálogo y el CRUD de registros en Vue. Registrar rutas, permisos, menú e i18n en Zuite.
+4. Verificar el ciclo de vida, la migración explícita y el aislamiento con MongoDB, la API de Zuite y el navegador.
+
+## Arranque local
+
+Con las dependencias del workspace instaladas y compiladas con el setup de Drax, verificar que exista `packages/zuite/zuite-back/.env` con la configuración local de Identity. Usar una base MongoDB de prueba dedicada. La agrupación por fecha usa `$dateTrunc` de MongoDB 5.0 o posterior.
+
+```sh
+npm run tsc --workspace @drax/dynamic-share
+npm run tsc --workspace @drax/dynamic-back
+DRAX_DB_ENGINE=mongo DRAX_MONGO_URI=mongodb://127.0.0.1:27017/drax_dynamic_test \
+  npm run back --workspace @drax/zuite-back
+```
+
+En otra terminal:
+
+```sh
+npm run front --workspace @drax/zuite-front
+```
+
+- Configurador en [localhost:3000/crud/dynamic-entity](http://localhost:3000/crud/dynamic-entity).
+- Catálogo en [localhost:3000/dynamic-entities](http://localhost:3000/dynamic-entities).
+- Swagger en [localhost:8082/api/docs](http://localhost:8082/api/docs).
+- Registros de ejemplo en [localhost:3000/crud/dynamic-entity/ordenes-internas](http://localhost:3000/crud/dynamic-entity/ordenes-internas).
+
+## Escenario de aceptación
+
+1. Iniciar sesión con el usuario de prueba del rol `Admin`. Desde **Tenant** y **Users**, crear dos tenants y un usuario con rol `Operator` en cada uno. El setup de Zuite asigna al rol `Admin` los permisos registrados y al rol `Operator` los cuatro permisos de registros.
+2. Desde **Configurador de entidades**, crear `ordenes-internas` en `dynamic_ordenes_internas`. Agregar nombre obligatorio, monto numérico con valor por defecto `0`, estado enum con las opciones `pendiente` y `cerrada`, fecha y etiquetas de tipo `array.string`. Activar las capacidades que se quieran probar para cada campo. Guardar el borrador y pulsar **Publicar**.
+3. Seleccionar el primer tenant en Identity y abrir los registros desde la fila o el catálogo. Crear un registro, filtrar, agrupar y exportar. Cambiar de tenant y verificar que la pantalla cargue el otro conjunto de registros. Repetir con una segunda entidad que use otro esquema y colección.
+4. Iniciar sesión como cada operador. Comprobar que el catálogo está disponible, que el configurador requiere `dynamicentity:manage` y que el enlace de un archivo generado para un tenant devuelve `404` al otro. Desde una sesión sin tenant activo, verificar el `403` de las rutas de registros.
+5. Archivar la definición y verificar que el catálogo deja de incluirla. Reactivarla para comprobar que vuelven a estar disponibles sus registros.
+
+La verificación se realizó en Zuite con una base temporal. La prueba de navegador cubrió publicación, creación de registros, catálogo y cambio de entidad y tenant. La prueba HTTP cubrió también PUT, PATCH, consultas, agrupación, importación y exportación CSV/JSON.
+
+Para ejecutar la suite de endpoints con Fastify y MongoDB, indicar un servidor local que permita crear una base temporal. La suite genera el nombre de la base y la elimina al terminar.
+
+```sh
+DYNAMIC_TEST_MONGO_URI=mongodb://127.0.0.1:27017 npm test --workspace @drax/dynamic-back
+```
+
+## Migración explícita
+
+Ejecutar desde la raíz del workspace con las dependencias de backend compiladas y `DRAX_MONGO_URI` apuntando a la base que contiene `DynamicForm`.
+
+```sh
+node --input-type=module <<'JS'
+import {mongoose} from '@drax/common-back';
+import {migrateDynamicForms} from '@drax/dynamic-back';
+
+await mongoose.connect(process.env.DRAX_MONGO_URI);
+try {
+    console.log(JSON.stringify(await migrateDynamicForms(), null, 2));
+} finally {
+    await mongoose.disconnect();
+}
+JS
+```
+
+La migración conserva la colección de origen. Copia definiciones compatibles con su ID e identificador como borradores y deja sin asignar la colección de registros. Emite `review` para las definiciones con tipos, valores, identificadores o reglas heredadas que requieren revisión, y `already-copied` para las copias registradas previamente.
+
+## Decisiones de la primera entrega
+
+- El catálogo es global y los permisos de registros se aplican por operación en el tenant activo. Zuite usa las rutas y permisos nuevos. La transición de datos se hace mediante la migración explícita.
+- Las colecciones `dynamic_*` quedan reservadas a su definición. La marca de propiedad se escribe al crear la colección. Si la publicación se interrumpe, se puede pulsar **Publicar** otra vez para completar los índices y habilitar los registros.
+- Los archivos generados se guardan en GridFS. Cada descarga valida entidad, tenant y permiso de exportación o importación según el archivo solicitado.
+- La agrupación sigue el contrato de Crud para campos numéricos, que se suman por grupo. Los subcampos de objetos simples admiten rutas con punto. Los subcampos de arreglos de objetos se validan como parte de cada elemento, y el arreglo se presenta como una unidad.

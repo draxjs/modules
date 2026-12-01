@@ -11,6 +11,7 @@ npm run prepublish --workspace @drax/i18n-share
 npm run prepublish --workspace @drax/settings-share
 npm run prepublish --workspace @drax/audit-share
 npm run prepublish --workspace @drax/dashboard-share
+npm run prepublish --workspace @drax/dynamic-share
 echo "Dependencias share inicializadas."
 
 echo "Inicializando dependencias back..."

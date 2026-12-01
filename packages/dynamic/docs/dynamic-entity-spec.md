@@ -1,6 +1,6 @@
 # DynamicEntity
 
-Estado de la especificación · borrador para revisión
+Estado · primera entrega implementada. Ver el [plan, arranque y aceptación](dynamic-entity-implementation.md).
 
 ## Resultado esperado
 
@@ -10,7 +10,7 @@ El configurador edita **definiciones** (`DynamicEntity`). La pantalla de registr
 
 La implementación pertenece a `packages/dynamic`. Zuite se usa para montar y probar el módulo mediante registros de rutas, permisos, menú e i18n. Los cambios de integración en Zuite se limitan a esos puntos. Cualquier cambio a Crud requiere autorización explícita previa. Identity se consume por sus interfaces existentes.
 
-## Estado actual
+## Estado previo a la implementación
 
 | Área | Hallazgo |
 | --- | --- |
@@ -20,7 +20,7 @@ La implementación pertenece a `packages/dynamic`. Zuite se usa para montar y pr
 | MultiTenant | `DynamicFormController` tiene los controles de tenant desactivados. Crud ofrece filtrado, asignación y aserciones para el patrón de Identity. Su acción base `findByIds` no aplica el filtro de tenant y el repositorio base actualiza y borra por `_id`. Dynamic debe asegurar el alcance en sus consultas. |
 | Zuite | Fastify y Yoga registran las rutas actuales. El inicializador registra `DynamicFormPermissions` y el router monta `DynamicFormCrudRoute`. Falta el punto de acceso en el menú y el registro de los mensajes del módulo. |
 
-Referencias del repositorio: [DynamicFormModel](../dynamic-back/src/models/DynamicFormModel.ts), [DynamicFormSchema](../dynamic-back/src/schemas/DynamicFormSchema.ts), [DynamicFormRoutes](../dynamic-back/src/routes/DynamicFormRoutes.ts), [DynamicFormCrud](../dynamic-vue/src/cruds/DynamicFormCrud.ts), [AbstractFastifyController](../../crud/crud-back/src/controllers/AbstractFastifyController.ts), [AbstractMongoRepository](../../crud/crud-back/src/repository/AbstractMongoRepository.ts), [CrudSchemaBuilder](../../crud/crud-back/src/builders/CrudSchemaBuilder.ts), [Rbac](../../identity/identity-back/src/rbac/Rbac.ts).
+Referencias del repositorio: [DynamicEntityModel](../dynamic-back/src/models/DynamicEntityModel.ts), [DynamicEntitySchema](../dynamic-back/src/schemas/DynamicEntitySchema.ts), [DynamicEntityRoutes](../dynamic-back/src/routes/DynamicEntityRoutes.ts), [DynamicEntityCrud](../dynamic-vue/src/cruds/DynamicEntityCrud.ts), [AbstractFastifyController](../../crud/crud-back/src/controllers/AbstractFastifyController.ts), [AbstractMongoRepository](../../crud/crud-back/src/repository/AbstractMongoRepository.ts), [CrudSchemaBuilder](../../crud/crud-back/src/builders/CrudSchemaBuilder.ts), [Rbac](../../identity/identity-back/src/rbac/Rbac.ts).
 
 ## Configurador de entidades
 

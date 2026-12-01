@@ -18,10 +18,13 @@
     "format": "prettier --write src/"
   },
   "dependencies": {
-    "@drax/common-front": "^3.68.0",
-    "@drax/crud-front": "^3.58.0",
     "@drax/crud-share": "^3.71.0",
-    "@drax/media-vue": "^3.71.0"
+    "@drax/crud-vue": "^3.71.0",
+    "@drax/dynamic-front": "^3.54.0",
+    "@drax/dynamic-share": "^3.71.0",
+    "@drax/identity-vue": "^3.71.0",
+    "vue-router": "^4.0.0",
+    "@drax/identity-front": "^3.71.0"
   },
   "peerDependencies": {
     "pinia": "^3.0.4",
@@ -46,5 +49,10 @@
     "vue-tsc": "^3.2.4",
     "vuetify": "^3.11.8"
   },
-  "gitHead": "55eccb1f82bf0e09736f3fa701088a1a8162129a"
+  "gitHead": "55eccb1f82bf0e09736f3fa701088a1a8162129a",
+  "exports": {
+    ".": "./src/index.ts",
+    "./i18n": "./src/i18n/DynamicEntity-i18n.ts",
+    "./routes": "./src/routes/DynamicEntityCrudRoute.ts"
+  }
 }

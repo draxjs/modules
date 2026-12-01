@@ -1,0 +1,88 @@
+import {AbstractMongoRepository} from '@drax/crud-back';
+import {mongoose, ValidationError} from '@drax/common-back';
+import type {DynamicEntityInput} from '@drax/dynamic-share';
+import {DynamicEntityModel} from '../../models/DynamicEntityModel.js';
+import type {StoredDynamicEntity} from '../../interfaces/DynamicEntityRepository.js';
+import {DynamicEntityConflict} from '../../services/DynamicEntityConflict.js';
+
+function definitionWriteError(error: {code?: number; keyPattern?: Record<string, unknown>}): never {
+    if (error.code !== 11000) throw error;
+    if (error.keyPattern?.collection) throw new DynamicEntityConflict('The collection is already assigned.');
+    throw new ValidationError([{field: 'identifier', reason: 'validation.unique'}]);
+}
+
+export class DynamicEntityMongoRepository extends AbstractMongoRepository<StoredDynamicEntity, DynamicEntityInput, DynamicEntityInput> {
+    protected _model = DynamicEntityModel;
+    protected _searchFields = ['identifier', 'label'];
+    private indexes?: Promise<unknown>;
+
+    ensureIndexes() {
+        return this.indexes ??= this._model.createIndexes().catch(error => {
+            this.indexes = undefined;
+            throw error;
+        });
+    }
+
+    async create(data: DynamicEntityInput) {
+        await this.ensureIndexes();
+        return this._model.create(data).catch(definitionWriteError);
+    }
+
+    async change(current: StoredDynamicEntity, update: Record<string, unknown>) {
+        const item = await this._model.findOneAndUpdate(
+            {_id: current._id, revision: current.revision},
+            {...update, $inc: {revision: 1}},
+            {new: true},
+        ).lean().exec().catch(definitionWriteError);
+        if (!item) throw new DynamicEntityConflict('The definition changed. Reload it and retry.');
+        return item as StoredDynamicEntity;
+    }
+
+    async removeDraft(current: StoredDynamicEntity) {
+        const result = await this._model.deleteOne({_id: current._id, revision: current.revision}).exec();
+        if (!result.deletedCount) throw new DynamicEntityConflict('The definition changed. Reload it and retry.');
+        return true;
+    }
+
+    published(identifier: string) {
+        return this._model.findOne({identifier, status: 'published'}).lean().exec();
+    }
+
+    async catalog() {
+        return await this._model.find({status: 'published'}, {_id: 0, identifier: 1, label: 1})
+            .sort({label: 1, identifier: 1}).lean().exec();
+    }
+
+    async initializeCollection(entity: StoredDynamicEntity) {
+        const db = this._model.db.db;
+        const marker = {
+            bsonType: 'object',
+            description: `DynamicEntity:${entity._id}`,
+            required: ['tenant'],
+            properties: {tenant: {bsonType: 'objectId'}},
+        };
+        try {
+            await db.createCollection(entity.collection, {validator: {$jsonSchema: marker}});
+        } catch (error) {
+            if (error.code !== 48) throw error;
+            const [existing] = await db.listCollections({name: entity.collection}, {nameOnly: false}).toArray();
+            if (existing?.type !== 'collection' || existing.options?.validator?.$jsonSchema?.description !== marker.description) {
+                throw new DynamicEntityConflict('The collection is already in use.');
+            }
+        }
+        await db.collection(entity.collection).createIndex({tenant: 1, _id: 1});
+    }
+
+    legacyDefinitions() {
+        return this._model.db.db.collection('DynamicForm').find();
+    }
+
+    async isLegacyCopy(id: string) {
+        return Boolean(await this._model.exists({_id: id, legacySource: true}));
+    }
+
+    async insertLegacy(id: string, data: DynamicEntityInput) {
+        await this.ensureIndexes();
+        return await this._model.create({_id: new mongoose.Types.ObjectId(id), legacySource: true, ...data});
+    }
+}

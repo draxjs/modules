@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import {getActivePinia} from 'pinia'
+import {onUnmounted} from 'vue'
+import {Crud, useCrudStore} from '@drax/crud-vue'
+import type {DynamicEntityRecordCrud} from '../cruds/DynamicEntityRecordCrud'
+import DynamicRecordFiles from './DynamicRecordFiles.vue'
+import DynamicRecordGrouping from './DynamicRecordGrouping.vue'
+
+const props = defineProps<{entity: DynamicEntityRecordCrud}>()
+const store = useCrudStore(props.entity.name)
+const pinia = getActivePinia()
+onUnmounted(() => {
+  store.$dispose()
+  if (pinia) delete pinia.state.value[store.$id]
+  try {
+    localStorage.removeItem(`crud_visible_columns_${props.entity.name.toLowerCase()}`)
+  } catch {
+    // Storage can be unavailable in this browser session.
+  }
+})
+</script>
+
+<template>
+  <h1 class="text-h5 ma-3">{{ entity.metadata.label }}</h1>
+  <crud class="dynamic-record-crud" :entity="entity">
+    <template #toolbar-right>
+      <dynamic-record-grouping v-if="entity.groupingFields.length" :entity="entity" />
+    </template>
+    <template #export-table="{exportFiles}">
+      <dynamic-record-files :files="exportFiles" :provider="entity.provider" />
+    </template>
+    <template #import-table="{importFiles}">
+      <dynamic-record-files :files="importFiles" :provider="entity.provider" report />
+    </template>
+  </crud>
+</template>
+
+<style scoped>
+.dynamic-record-crud :deep(#crud-list-table-title) {
+  display: none;
+}
+</style>

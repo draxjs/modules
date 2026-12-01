@@ -1,0 +1,125 @@
+import {EntityCrud} from '@drax/crud-vue';
+import {DynamicEntityRecordProvider} from '@drax/dynamic-front';
+import {dynamicFieldPaths, dynamicRecordPermissions, dynamicValueSchema} from '@drax/dynamic-share';
+import type {DynamicEntityMetadata, DynamicEntityRecordInput, DynamicField} from '@drax/dynamic-share';
+import type {IEntityCrudField, IEntityCrudFilter, IEntityCrudHeader, IEntityCrudRules} from '@drax/crud-share';
+
+function componentField(field: DynamicField): IEntityCrudField {
+    return {
+        name: field.name,
+        label: field.label,
+        type: field.type,
+        default: field.required ? undefined : null,
+        enum: field.options,
+        objectFields: field.fields?.map(componentField),
+        noFilter: !field.filterable,
+    };
+}
+
+function formInput(fields: DynamicField[], form: DynamicEntityRecordInput): DynamicEntityRecordInput {
+    return Object.fromEntries(fields.flatMap(field => {
+        const value = form[field.name];
+        if (value == null) return [];
+        if (field.type === 'object' && typeof value === 'object') {
+            const nested = formInput(field.fields ?? [], value as DynamicEntityRecordInput);
+            if (!field.required && Object.keys(nested).length === 0) return [];
+            return [[field.name, nested]];
+        }
+        if (field.type === 'array.object' && Array.isArray(value)) {
+            return [[field.name, value.map(item => formInput(field.fields ?? [], item))]];
+        }
+        return [[field.name, value]];
+    }));
+}
+
+function applyConfiguredDefaults(fields: DynamicField[], form: DynamicEntityRecordInput) {
+    for (const field of fields) {
+        if (field.default !== undefined) {
+            form[field.name] = structuredClone(field.default);
+        } else if (field.type === 'object' && form[field.name]) {
+            applyConfiguredDefaults(field.fields ?? [], form[field.name] as DynamicEntityRecordInput);
+        }
+    }
+}
+
+class FormRecordProvider extends DynamicEntityRecordProvider {
+    constructor(identifier: string, private fields: DynamicField[]) {
+        super(identifier);
+    }
+
+    create(form: DynamicEntityRecordInput) {
+        return super.create(formInput(this.fields, form));
+    }
+
+    update(id: string, form: DynamicEntityRecordInput) {
+        return super.update(id, formInput(this.fields, form));
+    }
+}
+
+let mount = 0;
+
+export class DynamicEntityRecordCrud extends EntityCrud {
+    name: string;
+    private records: FormRecordProvider;
+
+    constructor(readonly metadata: DynamicEntityMetadata, context: string, private invalidValue: string) {
+        super();
+        this.name = `DynamicEntityRecord/${metadata.identifier}/${context}/${mount++}`;
+        this.records = new FormRecordProvider(metadata.identifier, metadata.fields);
+    }
+
+    get provider() { return this.records; }
+    get listMode() { return 'table' as const; }
+    get permissions() {
+        const {View, Create, Update, Delete} = dynamicRecordPermissions;
+        return {manage: View, view: View, create: Create, update: Update, delete: Delete};
+    }
+    get fields(): IEntityCrudField[] { return this.metadata.fields.map(componentField); }
+    get form() {
+        const form = super.form;
+        applyConfiguredDefaults(this.metadata.fields, form);
+        return form;
+    }
+
+    get headers(): IEntityCrudHeader[] {
+        const fields = dynamicFieldPaths(this.metadata.fields).filter(([, field]) => field.column)
+            .map(([key, field]) => ({key, title: field.label, sortable: field.sortable}));
+        return fields.length ? fields : [{key: '_id', title: 'ID', sortable: true}];
+    }
+
+    get filters(): IEntityCrudFilter[] {
+        return dynamicFieldPaths(this.metadata.fields).filter(([, field]) => field.filterable).map(([name, field]) => {
+            const config = componentField(field);
+            const type = field.type.replace(/^array\./, '') as IEntityCrudField['type'];
+            const operator = type === 'string' || type === 'longString' ? 'like'
+                : type === 'number' || type === 'date' ? 'range' : 'eq';
+            return {...config, name, type: type === 'longString' ? 'string' : type, default: null, operator};
+        });
+    }
+
+    get rules(): IEntityCrudRules {
+        return Object.fromEntries(this.metadata.fields.map(field => [
+            field.name, [(value: unknown) => {
+                if (value == null) return !field.required || this.invalidValue;
+                if (field.type === 'object' || field.type === 'array.object') return true;
+                return dynamicValueSchema(field).safeParse(value).success || this.invalidValue;
+            }],
+        ]));
+    }
+
+    get groupingFields() { return dynamicFieldPaths(this.metadata.fields).filter(([, field]) => field.groupable); }
+    get searchEnable() { return dynamicFieldPaths(this.metadata.fields).some(([, field]) => field.searchable); }
+    get isFilterable() { return this.filtersEnable; }
+    get filterButtons() { return this.filtersEnable; }
+    get filtersEnable() { return this.filters.length > 0; }
+    get dynamicFiltersEnable() { return false; }
+    get isViewable() { return this.metadata.permissions.view; }
+    get isCreatable() { return this.metadata.permissions.create; }
+    get isEditable() { return this.metadata.permissions.update; }
+    get isDeletable() { return this.metadata.permissions.delete; }
+    get isImportable() { return this.metadata.permissions.create; }
+    get isExportable() { return this.metadata.permissions.view; }
+    get exportHeaders() { return ['_id', ...this.metadata.fields.map(field => field.name)]; }
+    get exportFileName() { return this.metadata.identifier; }
+    get exportPretty() { return false; }
+}

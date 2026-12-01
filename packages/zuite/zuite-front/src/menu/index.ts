@@ -45,6 +45,20 @@ const menu: MenuItem[] = [
   },
 
   {
+    icon: 'mdi-database-edit-outline',
+    text: 'dynamicentity.menu',
+    link: { name: 'DynamicEntityCrudPage' },
+    gallery: true,
+    permission: 'dynamicentity:manage',
+  },
+  {
+    icon: 'mdi-database-outline',
+    text: 'dynamicentity.catalog',
+    link: { name: 'DynamicEntityCatalogPage' },
+    gallery: true,
+    permission: 'dynamicentityrecord:view',
+  },
+  {
     icon: 'mdi-world',
     text: 'People',
     gallery: true,
