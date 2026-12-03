@@ -143,14 +143,13 @@ export class DynamicEntityMongoRepository extends AbstractMongoRepository<Stored
             if (error.code !== 48) throw error;
             await this.upgradeCollectionValidator(entity);
         }
-        const indexes = dynamicFieldPaths(entity.fields).filter(([, field]) => field.unique).map(([path, field]) => {
+        const indexes = dynamicFieldPaths(entity.fields).filter(([, field]) => field.unique || field.indexed).map(([path, field]) => {
             const storage = dynamicFieldTypes[field.type].storage;
             const type = storage === 'Boolean' ? 'bool' : storage.toLowerCase();
             return {
                 key: {tenant: 1, [path]: 1} as const,
-                name: 'dynamic_unique_' + createHash('sha256').update(path).digest('hex'),
-                unique: true,
-                partialFilterExpression: {[path]: {$type: type}},
+                name: (field.unique ? 'dynamic_unique_' : 'dynamic_index_') + createHash('sha256').update(path).digest('hex'),
+                ...(field.unique && {unique: true, partialFilterExpression: {[path]: {$type: type}}}),
             };
         });
         await db.collection(entity.collection).createIndexes([{key: {tenant: 1, _id: 1}}, ...indexes]);

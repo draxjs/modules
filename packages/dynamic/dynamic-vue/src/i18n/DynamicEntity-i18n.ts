@@ -23,6 +23,7 @@ export const DynamicEntityI18n = {
             invalidValue: 'Enter a value that meets the field requirements.',
             conflict: 'The operation conflicts with the current definition or collection.',
             dateInterval: 'Date interval',
+            dateFormats: {iso: 'ISO 8601', dmy: 'Day/month/year (DD/MM/YYYY)', mdy: 'Month/day/year (MM/DD/YYYY)'},
             count: 'Count',
             api: {
                 button: 'API', title: 'API for {entity}', sections: 'API documentation sections',
@@ -33,7 +34,8 @@ export const DynamicEntityI18n = {
                 bodyObject: 'A nested field is required when its parent object is sent and the table marks it as required.',
                 bodyNull: 'Optional fields accept null. On creation, omitting a field applies its configured default, while sending null stores null.',
                 bodyArray: 'In arrays of objects, nested requirements apply to every item.',
-                required: 'Required', optional: 'Optional', isoDate: 'ISO 8601 string',
+                bodyDates: 'Send dates as strings in ISO 8601 or the selected format. Include a time for datetime. Formats without a time zone use UTC.',
+                required: 'Required', optional: 'Optional',
                 unpublished: 'These endpoints become available when the entity is published.',
                 copyUrl: 'Copy URL', showBody: 'View JSON body', copyJson: 'Copy JSON',
                 copied: 'Copied to clipboard.', copyFailed: 'Could not copy. Select and copy the text manually.',
@@ -88,7 +90,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Draft', published: 'Published', archived: 'Archived'},
             field: {
                 identifier: 'Identifier', label: 'Label', collection: 'MongoDB collection', fields: 'Fields',
-                tenant: 'Tenant', status: 'Status', name: 'Field name', type: 'Type', default: 'Default value (JSON)',
+                tenant: 'Tenant', status: 'Status', name: 'Field name', type: 'Type', dateFormat: 'Date format', indexed: 'Index', default: 'Default value (JSON)',
                 options: 'Allowed values', minLength: 'Minimum length', maxLength: 'Maximum length',
                 min: 'Minimum', max: 'Maximum', required: 'Required', unique: 'Unique', column: 'Show as column',
                 searchable: 'Search', filterable: 'Filter', sortable: 'Sort', groupable: 'Group',
@@ -137,6 +139,7 @@ export const DynamicEntityI18n = {
             invalidValue: 'Ingresá un valor que cumpla los requisitos del campo.',
             conflict: 'La operación es incompatible con la definición o colección actual.',
             dateInterval: 'Intervalo de fecha',
+            dateFormats: {iso: 'ISO 8601', dmy: 'Día/mes/año (DD/MM/YYYY)', mdy: 'Mes/día/año (MM/DD/YYYY)'},
             count: 'Cantidad',
             api: {
                 button: 'API', title: 'API de {entity}', sections: 'Secciones de la documentación de la API',
@@ -147,7 +150,8 @@ export const DynamicEntityI18n = {
                 bodyObject: 'Un subcampo es obligatorio si enviás el objeto que lo contiene y la tabla lo marca como obligatorio.',
                 bodyNull: 'Los campos opcionales admiten null. Al crear, omitir un campo aplica su valor por defecto si tiene uno. Enviar null guarda null.',
                 bodyArray: 'En arreglos de objetos, los requisitos se aplican a cada elemento.',
-                required: 'Obligatorio', optional: 'Opcional', isoDate: 'Texto ISO 8601',
+                bodyDates: 'Enviá las fechas como texto ISO 8601 o en el formato seleccionado. Para datetime incluí la hora. Los formatos sin zona horaria usan UTC.',
+                required: 'Obligatorio', optional: 'Opcional',
                 unpublished: 'Estos endpoints estarán disponibles cuando publiques la entidad.',
                 copyUrl: 'Copiar URL', showBody: 'Ver cuerpo JSON', copyJson: 'Copiar JSON',
                 copied: 'Copiado al portapapeles.', copyFailed: 'No se pudo copiar. Seleccioná y copiá el texto manualmente.',
@@ -202,7 +206,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Borrador', published: 'Publicada', archived: 'Archivada'},
             field: {
                 identifier: 'Identificador', label: 'Etiqueta', collection: 'Colección MongoDB', fields: 'Campos',
-                tenant: 'Tenant', status: 'Estado', name: 'Nombre del campo', type: 'Tipo', default: 'Valor por defecto (JSON)',
+                tenant: 'Tenant', status: 'Estado', name: 'Nombre del campo', type: 'Tipo', dateFormat: 'Formato de fecha', indexed: 'Indexar', default: 'Valor por defecto (JSON)',
                 options: 'Valores permitidos', minLength: 'Longitud mínima', maxLength: 'Longitud máxima',
                 min: 'Mínimo', max: 'Máximo', required: 'Obligatorio', unique: 'Único', column: 'Mostrar como columna',
                 searchable: 'Búsqueda', filterable: 'Filtro', sortable: 'Orden', groupable: 'Agrupación',

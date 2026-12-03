@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {isDynamicDate} from '@drax/dynamic-share'
 import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useCrudButtonConfig, useCrudStore} from '@drax/crud-vue'
@@ -17,7 +18,7 @@ const rows = ref<Record<string, unknown>[]>([])
 const pending = ref(false)
 const error = ref(false)
 const options = props.entity.groupingFields.map(([value, field]) => ({value, title: field.label}))
-const dates = new Set(props.entity.groupingFields.filter(([, field]) => field.type === 'date').map(([path]) => path))
+const dates = new Set(props.entity.groupingFields.filter(([, field]) => isDynamicDate(field.type)).map(([path]) => path))
 const intervals = ['year', 'month', 'week', 'day', 'hour', 'minute', 'second']
 const hasDate = computed(() => selected.value.some(path => dates.has(path)))
 watch(dialog, value => {

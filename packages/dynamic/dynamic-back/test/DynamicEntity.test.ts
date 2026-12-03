@@ -148,6 +148,70 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal((await request('GET', records + '/' + recordA)).amount, 15);
     });
 
+    it('creates configured indexes and uses the selected date formats across records and CSV', async () => {
+        const temporal = {
+            identifier: 'calendar', label: 'Calendar', collection: 'calendar', fields: [
+                {name: 'day', label: 'Day', type: 'date', dateFormat: 'iso', indexed: true},
+                {name: 'startsAt', label: 'Start', type: 'datetime', dateFormat: 'dmy', indexed: true, filterable: true, groupable: true},
+                {name: 'endsAt', label: 'End', type: 'datetime', dateFormat: 'iso'},
+                {name: 'details', label: 'Details', type: 'object', fields: [
+                    {name: 'due', label: 'Due', type: 'date', dateFormat: 'mdy', indexed: true, unique: true},
+                ]},
+                {name: 'tags', label: 'Tags', type: 'array.string', indexed: true},
+            ],
+        };
+        const created = await request('POST', path, 'admin', temporal);
+        const definitionPath = path + '/' + created._id;
+        await request('POST', definitionPath + '/publish', 'admin', {});
+        const collection = mongoose.connection.db.collection(created.collection);
+        const indexes = await collection.indexes();
+        for (const field of ['day', 'startsAt', 'details.due', 'tags']) {
+            const matches = indexes.filter(index => index.key.tenant === 1 && index.key[field] === 1);
+            assert.equal(matches.length, 1);
+            assert.equal(Boolean(matches[0].unique), field === 'details.due');
+        }
+        assert(!indexes.some(index => index.key.endsAt));
+
+        const url = path + '/global/calendar/records';
+        const input = {
+            day: '2026-12-03T08:00:00Z', startsAt: '03/12/2026 08:30:20.125',
+            endsAt: '2026-12-03T10:35:00+02:00', details: {due: '12/04/2026'}, tags: ['event'],
+        };
+        const record = await request('POST', url, 'a', input);
+        assert.equal(record.day, '2026-12-03');
+        assert.equal(record.startsAt, input.startsAt);
+        assert.equal(record.endsAt, '2026-12-03T08:35:00.000Z');
+        assert.equal(record.details.due, input.details.due);
+        const stored = await collection.findOne({_id: new mongoose.Types.ObjectId(record._id)});
+        assert.deepEqual(stored?.day, new Date('2026-12-03T00:00:00Z'));
+        assert.deepEqual(stored?.startsAt, new Date('2026-12-03T08:30:20.125Z'));
+        await request('PATCH', url + '/' + record._id, 'a', {startsAt: '03/12/2026'}, 422);
+        await request('PATCH', url + '/' + record._id, 'a', {startsAt: '31/02/2026 08:30:20'}, 422);
+        const filter = new URLSearchParams({filters: `startsAt;eq;${encodeURIComponent(input.startsAt)}`});
+        assert.equal((await request('GET', url + '?' + filter)).items[0].startsAt, input.startsAt);
+        assert.deepEqual(await request('GET', url + '/group-by?fields=startsAt'), [{startsAt: '03/12/2026 00:00:00', count: 1}]);
+
+        const exported = await request('GET', url + '/export?format=CSV&headers=day,startsAt,endsAt,details.due');
+        const {content} = await request('GET', exported.url + '?encoding=json');
+        assert.match(content, /2026-12-03;03\/12\/2026 08:30:20\.125;2026-12-03T08:35:00\.000Z;12\/04\/2026/);
+        const boundary = 'dynamic-calendar-export';
+        const upload = await server.inject({
+            method: 'POST', url: url + '/import?format=CSV',
+            headers: {authorization: 'b', 'content-type': `multipart/form-data; boundary=${boundary}`},
+            payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="calendar.csv"\r\n` +
+                `Content-Type: text/csv\r\n\r\n${content}\r\n--${boundary}--\r\n`,
+        });
+        assert.equal(upload.statusCode, 200, upload.body);
+        assert.equal(upload.json().successCount, 1);
+
+        const fields = temporal.fields.map(field => field.name === 'startsAt' ? {...field, dateFormat: 'mdy'} : field);
+        await request('PUT', definitionPath, 'admin', {...temporal, fields});
+        assert.equal((await request('GET', url + '/' + record._id)).startsAt, '12/03/2026 08:30:20.125');
+        await request('PUT', definitionPath, 'admin', {
+            ...temporal, fields: fields.map(field => field.name === 'day' ? {...field, indexed: false} : field),
+        }, 409);
+    });
+
     it('scopes export files and import reports to the entity, tenant and operation permission', async () => {
         const exported = await request('GET', records + '/export?format=CSV&headers=label,amount&headersTranslate=', 'view');
         assert.equal(exported.rowCount, 1);

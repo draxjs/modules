@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {dynamicFieldTypes, supportsDynamicUnique} from '@drax/dynamic-share'
+import {dynamicDateFormats, dynamicFieldTypes, isDynamicDate, supportsDynamicIndex, supportsDynamicUnique} from '@drax/dynamic-share'
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share'
 
 const props = withDefaults(defineProps<{readonly?: boolean; depth?: number; underArray?: boolean; uniqueLocked?: boolean}>(), {depth: 0})
@@ -13,7 +13,7 @@ const options = (field: DynamicField) => field.type.endsWith('enum')
 const nested = (field: DynamicField) => dynamicFieldTypes[field.type].storage === 'Object'
 const length = (field: DynamicField) => ['string', 'longString', 'array.string'].includes(field.type)
 const isNumber = (field: DynamicField) => dynamicFieldTypes[field.type].storage === 'Number'
-const toggles = ['required', 'unique', 'column', 'searchable', 'filterable', 'sortable', 'groupable'] as const
+const toggles = ['required', 'indexed', 'unique', 'column', 'searchable', 'filterable', 'sortable', 'groupable'] as const
 const defaultInputs = ref(new WeakMap<DynamicField, string>())
 const keys = new WeakMap<DynamicField, number>()
 let nextKey = 0
@@ -35,6 +35,8 @@ function move(index: number, direction: number) {
 function changeType(field: DynamicField, type: DynamicFieldType) {
   field.type = type
   if (!supportsDynamicUnique(type)) field.unique = false
+  if (!supportsDynamicIndex(type)) field.indexed = false
+  field.dateFormat = isDynamicDate(type) ? 'iso' : undefined
   field.default = undefined
   defaultInputs.value.delete(field)
   field.options = options(field) ? [] : undefined
@@ -50,6 +52,7 @@ function enabled(field: DynamicField, flag: typeof toggles[number]) {
   if (props.underArray && flag !== 'required') return false
   const type = dynamicFieldTypes[field.type]
   if (flag === 'unique') return !props.uniqueLocked && supportsDynamicUnique(field.type)
+  if (flag === 'indexed') return !props.uniqueLocked && supportsDynamicIndex(field.type)
   if (flag === 'searchable') return type.search
   if (flag === 'filterable') return Boolean(type.operators.length)
   if (flag === 'sortable') return type.sort
@@ -107,6 +110,12 @@ function jsonRule(value: string) {
             <v-text-field :model-value="defaultText(field)" :readonly="readonly"
                           :label="t('dynamicentity.field.default')" :rules="[jsonRule]"
                           @update:model-value="updateDefault(field, $event)" />
+          </v-col>
+          <v-col v-if="isDynamicDate(field.type)" cols="12" md="6">
+            <v-select :model-value="field.dateFormat"
+                      :items="dynamicDateFormats.map(value => ({value, title: t('dynamicentity.dateFormats.' + value)}))"
+                      :readonly="readonly" :label="t('dynamicentity.field.dateFormat')"
+                      @update:model-value="field.dateFormat = $event" />
           </v-col>
           <v-col v-if="options(field)" cols="12" md="6">
             <v-combobox v-model="field.options" :readonly="readonly" :label="t('dynamicentity.field.options')" multiple chips />

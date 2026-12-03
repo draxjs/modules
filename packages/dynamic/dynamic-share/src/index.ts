@@ -41,6 +41,7 @@ export const dynamicFieldTypes = {
     number: {storage: 'Number', operators: range, search: false, sort: true, group: true},
     boolean: {storage: 'Boolean', operators: equality, search: false, sort: true, group: true},
     date: {storage: 'Date', operators: range, search: false, sort: true, group: true},
+    datetime: {storage: 'Date', operators: range, search: false, sort: true, group: true},
     enum: {storage: 'String', operators: equality, search: false, sort: true, group: true},
     'array.string': {storage: 'String', operators: equality, search: false, sort: false, group: false},
     'array.number': {storage: 'Number', operators: equality, search: false, sort: false, group: false},
@@ -54,12 +55,18 @@ export function supportsDynamicUnique(type: DynamicFieldType) {
     return type !== 'object' && !type.startsWith('array.');
 }
 
+export function supportsDynamicIndex(type: DynamicFieldType) {
+    return dynamicFieldTypes[type].operators.length > 0;
+}
+
 export interface DynamicField {
     name: string;
     label: string;
     type: DynamicFieldType;
     required: boolean;
     unique?: boolean;
+    indexed?: boolean;
+    dateFormat?: DynamicDateFormat;
     default?: unknown;
     options?: string[];
     fields?: DynamicField[];
@@ -114,9 +121,69 @@ export type DynamicEntityRecord = DynamicEntityRecordInput & {
     updatedAt: string;
 };
 
+export const dynamicDateFormats = ['iso', 'dmy', 'mdy'] as const;
+export type DynamicDateFormat = typeof dynamicDateFormats[number];
+
+export function isDynamicDate(type: DynamicFieldType): type is 'date' | 'datetime' {
+    return type === 'date' || type === 'datetime';
+}
+
 export const dynamicDateInput = z.union([
     z.date(), z.iso.date(), z.iso.datetime({offset: true}),
 ]).transform(value => new Date(value));
+
+export function parseDynamicDate(value: unknown, format?: DynamicDateFormat, withTime = false) {
+    let input = value;
+    if (typeof value === 'string' && (format === 'dmy' || format === 'mdy')) {
+        const match = /^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?))?$/.exec(value);
+        if (match) {
+            const [, first, second, year, time] = match;
+            const [day, month] = format === 'dmy' ? [first, second] : [second, first];
+            input = `${year}-${month}-${day}${time ? 'T' + time + 'Z' : ''}`;
+        }
+    }
+    if (withTime && typeof input === 'string' && !input.includes('T')) return undefined;
+    const result = dynamicDateInput.safeParse(input);
+    return result.success ? result.data : undefined;
+}
+
+export function parseDynamicFieldDate(field: DynamicField, value: unknown, requireTime = false) {
+    const date = parseDynamicDate(value, field.dateFormat, requireTime && field.type === 'datetime');
+    if (date && field.type === 'date' && field.dateFormat) {
+        return new Date(date.toISOString().slice(0, 10));
+    }
+    return date;
+}
+
+export function formatDynamicFieldValue(field: DynamicField, value: unknown): unknown {
+    if (value == null) return value;
+    if (field.type === 'object') return formatDynamicRecordDates(field.fields ?? [], value as DynamicEntityRecordInput);
+    if (field.type === 'array.object' && Array.isArray(value)) {
+        return value.map(item => formatDynamicRecordDates(field.fields ?? [], item));
+    }
+    if (!isDynamicDate(field.type)) return value;
+    const date = parseDynamicDate(value, field.dateFormat);
+    if (!date) return value;
+    const iso = date.toISOString();
+    // Definitions predating dateFormat emitted complete ISO timestamps for date.
+    if (!field.dateFormat) return iso;
+    const [dayPart, time] = iso.split('T');
+    if (field.dateFormat === 'iso') return field.type === 'date' ? dayPart : iso;
+    const [year, month, day] = dayPart.split('-');
+    const humanDate = field.dateFormat === 'dmy' ? `${day}/${month}/${year}` : `${month}/${day}/${year}`;
+    const clock = time.replace(/(?:\.000)?Z$/, '');
+    return field.type === 'date' ? humanDate : `${humanDate} ${clock}`;
+}
+
+export function formatDynamicRecordDates(fields: DynamicField[], record: DynamicEntityRecordInput): DynamicEntityRecordInput {
+    const formatted = {...record};
+    for (const field of fields) {
+        if (Object.prototype.hasOwnProperty.call(record, field.name)) {
+            formatted[field.name] = formatDynamicFieldValue(field, record[field.name]);
+        }
+    }
+    return formatted;
+}
 
 export function dynamicValueSchema(field: DynamicField, defaults = false): z.ZodType {
     const type = field.type.replace(/^array\./, '');
@@ -132,7 +199,11 @@ export function dynamicValueSchema(field: DynamicField, defaults = false): z.Zod
             value = z.boolean();
             break;
         case 'date':
-            value = dynamicDateInput;
+        case 'datetime':
+            value = z.preprocess(
+                input => parseDynamicFieldDate(field, input, true) ?? input,
+                z.date(),
+            );
             break;
         case 'enum':
             value = z.enum(field.options ?? []);

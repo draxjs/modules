@@ -1,7 +1,7 @@
 import {Readable} from 'node:stream';
 import {format, parseString} from 'fast-csv';
 import {BadRequestError, ValidationError} from '@drax/common-back';
-import {dynamicFieldPaths} from '@drax/dynamic-share';
+import {dynamicFieldPaths, formatDynamicRecordDates} from '@drax/dynamic-share';
 import type {DynamicEntityRecordInput, DynamicField} from '@drax/dynamic-share';
 import type {IDraxFindOptions} from '@drax/crud-share';
 import type {DynamicEntityRecordMongoRepository} from '../repository/mongo/DynamicEntityRecordMongoRepository.js';
@@ -63,7 +63,7 @@ export class DynamicEntityTransferService {
         private files: DynamicEntityFileMongoRepository,
         private service: DynamicEntityRecordService,
         private query: DynamicRecordQuery,
-        fields: DynamicField[],
+        private fields: DynamicField[],
     ) {
         this.paths = new Map(dynamicFieldPaths(fields));
     }
@@ -75,8 +75,8 @@ export class DynamicEntityTransferService {
         const cursor = this.records.cursor(options);
         let rowCount = 0;
         const project = options.format === 'JSON' && columns.length === 0
-            ? (row: DynamicEntityRecordInput) => row
-            : (row: DynamicEntityRecordInput) => Object.fromEntries(selected.map(path => [path, getValue(row, path)]));
+            ? (row: DynamicEntityRecordInput) => formatDynamicRecordDates(this.fields, row)
+            : (row: DynamicEntityRecordInput) => Object.fromEntries(selected.map(path => [path, this.query.formatField(path, getValue(row, path))]));
         const rows = async function* () {
             try {
                 for await (const row of cursor) {

@@ -3,7 +3,7 @@ import {computed, ref, useId} from 'vue'
 import {HttpRestClientFactory} from '@drax/common-front'
 import {useCrudButtonConfig} from '@drax/crud-vue'
 import {useI18n} from 'vue-i18n'
-import {dynamicEntityApiPath, dynamicFieldPaths, dynamicFieldTypes, dynamicRecordPermissions} from '@drax/dynamic-share'
+import {dynamicEntityApiPath, dynamicFieldPaths, isDynamicDate, dynamicFieldTypes, dynamicRecordPermissions} from '@drax/dynamic-share'
 
 import type {DynamicField} from '@drax/dynamic-share'
 
@@ -92,6 +92,7 @@ function bodyFields(fields: DynamicField[], prefix = ''): {path: string; field: 
 }
 
 const bodyRows = computed(() => bodyFields(props.fields))
+const hasDates = computed(() => bodyRows.value.some(({field}) => isDynamicDate(field.type)))
 const idOperators = ['eq', 'ne', 'in', 'nin']
 const queryFields = computed(() => [
   {path: '_id', operators: idOperators, sortable: true},
@@ -269,6 +270,7 @@ const endpoints = [
                 <li v-for="rule in bodyRules" :key="rule">
                   {{ t('dynamicentity.api.' + rule) }} <code v-if="rule === 'bodyJson'">application/json</code>
                 </li>
+                <li v-if="hasDates">{{ t('dynamicentity.api.bodyDates') }}</li>
               </ul>
             </v-card-text>
             <v-table v-if="bodyRows.length" density="compact">
@@ -285,7 +287,7 @@ const endpoints = [
                   <td>
                     <code>{{ field.type === 'longString' ? 'string' : field.type }}</code>
                     <v-chip v-if="field.unique" size="x-small" class="ms-2">{{ t('dynamicentity.field.unique') }}</v-chip>
-                    <span v-if="field.type === 'date'"> · {{ t('dynamicentity.api.isoDate') }}</span>
+                    <span v-if="isDynamicDate(field.type)"> · {{ t('dynamicentity.dateFormats.' + (field.dateFormat ?? 'iso')) }}</span>
                     <div v-if="field.options?.length"><code>{{ field.options.map(option => JSON.stringify(option)).join(', ') }}</code></div>
                   </td>
                   <td>

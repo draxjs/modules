@@ -1,5 +1,5 @@
 import {AbstractService} from '@drax/crud-back';
-import {dynamicRecordSchema} from '@drax/dynamic-share';
+import {dynamicRecordSchema, formatDynamicRecordDates} from '@drax/dynamic-share';
 import type {DynamicEntityRecord, DynamicEntityRecordInput, DynamicField} from '@drax/dynamic-share';
 import type {DynamicEntityRecordMongoRepository} from '../repository/mongo/DynamicEntityRecordMongoRepository.js';
 import {parseDynamicSchema} from '../schemas/parseDynamicSchema.js';
@@ -7,13 +7,20 @@ import {parseDynamicSchema} from '../schemas/parseDynamicSchema.js';
 export class DynamicEntityRecordService extends AbstractService<DynamicEntityRecord, DynamicEntityRecordInput, DynamicEntityRecordInput> {
     private schemas;
 
-    constructor(repository: DynamicEntityRecordMongoRepository, fields: DynamicField[]) {
+    constructor(repository: DynamicEntityRecordMongoRepository, private fields: DynamicField[]) {
         super(repository);
         this.schemas = {
             create: dynamicRecordSchema(fields, true),
             update: dynamicRecordSchema(fields),
             partial: dynamicRecordSchema(fields, false, true),
         };
+    }
+
+    transformRead = async (item: DynamicEntityRecord) =>
+        formatDynamicRecordDates(this.fields, item) as DynamicEntityRecord;
+
+    async validateOutput(item: DynamicEntityRecord) {
+        return item && this.transformRead(item);
     }
 
     async validateInputCreate(data: DynamicEntityRecordInput) {

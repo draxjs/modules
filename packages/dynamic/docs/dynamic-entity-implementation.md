@@ -72,11 +72,25 @@ La migración conserva la colección de origen. Copia definiciones compatibles c
 - Los archivos generados se guardan en GridFS. Cada descarga valida entidad, tenant y permiso de exportación o importación según el archivo solicitado.
 - La agrupación sigue el contrato de Crud para campos numéricos, que se suman por grupo. Los subcampos de objetos simples admiten rutas con punto. Los subcampos de arreglos de objetos se validan como parte de cada elemento, y el arreglo se presenta como una unidad.
 
-## Campos únicos
+## Índices y campos únicos
+
+Activá **Indexar** en el borrador para crear un índice compuesto por tenant y campo al publicar. Los campos escalares, los arreglos de valores y los subcampos de objetos simples admiten esta opción. **Único** ya crea el índice correspondiente, aunque **Indexar** también esté activado. Cambiar los índices después de publicar requiere una migración.
 
 Activá **Único** en un campo escalar del borrador. La publicación crea un índice único por campo y tenant. Los registros con `tenant: null` forman su propio grupo. Los campos opcionales admiten varios registros que omitan el valor o envíen `null`. En un alta, omitir un campo aplica su valor por defecto si está configurado. Enviar `null` guarda ese valor. Los valores enviados se comparan según su tipo y las reglas de comparación de MongoDB de la colección.
 
 Un valor duplicado en POST, PUT o PATCH devuelve `422` con el campo en `inputErrors`. La web muestra el campo y las importaciones CSV y JSON registran el duplicado por fila. Los campos escalares de objetos simples también admiten la regla. Cambiar la unicidad después de publicar requiere una migración.
+
+## Fechas y horarios
+
+Elegí `date` para una fecha de calendario o `datetime` para una fecha con hora. El formato de cada campo se usa en la grilla y el detalle web, en las respuestas de registros de la API y en las exportaciones. La hora se presenta en UTC.
+
+| Formato | `date` | `datetime` |
+| --- | --- | --- |
+| ISO 8601 | `2026-12-03` | `2026-12-03T08:30:20.000Z` |
+| Día/mes/año | `03/12/2026` | `03/12/2026 08:30:20` |
+| Mes/día/año | `12/03/2026` | `12/03/2026 08:30:20` |
+
+Las escrituras y las importaciones aceptan ISO 8601 y el formato configurado. Un `datetime` requiere hora. MongoDB conserva los valores como fechas BSON, por lo que el orden sigue siendo cronológico. El formato se puede editar después de publicar. Los campos `date` previos sin formato configurado siguen usando el timestamp ISO completo hasta que se seleccione un formato.
 
 
 ## Identificadores por tenant

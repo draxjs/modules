@@ -47,7 +47,7 @@ Después de publicar, la primera entrega permite ajustar etiquetas, presentació
 
 | Entrega | Tipos configurables |
 | --- | --- |
-| Inicial | `string`, `longString`, `number`, `boolean`, `date`, `enum`, `array.string`, `array.number`, `array.enum`, `object` y `array.object` con subcampos declarados. |
+| Inicial | `string`, `longString`, `number`, `boolean`, `date`, `datetime`, `enum`, `array.string`, `array.number`, `array.enum`, `object` y `array.object` con subcampos declarados. |
 | A revisar para una ampliación | `ref` y `array.ref` requieren definir destinos y comprobar su alcance por tenant. Archivos requieren integración con Media y reglas de acceso. `password` requiere un contrato de almacenamiento y exclusión de lecturas y exportaciones. |
 
 En la primera entrega, las reglas configurables son declarativas y tipadas, por ejemplo longitudes, rangos y conjunto de valores. El campo heredado `validationRegex` se identifica en la migración para revisión. La definición rechaza tipos y opciones incompatibles antes de publicarse. Los mismos atributos alimentan el esquema de registros, el modelo de persistencia y los campos de UI. Para consultas, el backend valida rutas de campo y operadores según los tipos declarados y permite agrupación y orden para los tipos en los que esas operaciones tienen un significado definido.

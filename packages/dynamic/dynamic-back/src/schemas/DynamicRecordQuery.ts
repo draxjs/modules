@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {BadRequestError, mongoose} from '@drax/common-back';
-import {dynamicDateInput, dynamicFieldPaths, dynamicFieldTypes, objectIdPattern} from '@drax/dynamic-share';
+import {dynamicFieldPaths, dynamicFieldTypes, formatDynamicFieldValue, isDynamicDate, objectIdPattern, parseDynamicFieldDate} from '@drax/dynamic-share';
 import type {DynamicField} from '@drax/dynamic-share';
 import type {IDraxFieldFilter} from '@drax/crud-share';
 
@@ -9,7 +9,6 @@ export const dateIntervalSchema = z.enum(dateIntervals);
 const valueParsers: Record<string, z.ZodType> = {
     number: z.union([z.number(), z.string().trim().min(1)]).pipe(z.coerce.number()),
     boolean: z.union([z.boolean(), z.enum(['true', 'false']).transform(value => value === 'true')]),
-    date: dynamicDateInput,
     string: z.string(),
     longString: z.string(),
     enum: z.string(),
@@ -27,7 +26,13 @@ export class DynamicRecordQuery {
         if (field === '_id' && typeof value === 'string' && objectIdPattern.test(value)) {
             return new mongoose.Types.ObjectId(value);
         }
-        const type = this.paths.get(field)?.type.replace(/^array\./, '');
+        const config = this.paths.get(field);
+        if (config && isDynamicDate(config.type)) {
+            const parsed = parseDynamicFieldDate(config, value);
+            if (parsed) return parsed;
+            throw new BadRequestError(`Invalid filter value for ${field}`);
+        }
+        const type = config?.type.replace(/^array\./, '');
         const parsed = valueParsers[type]?.safeParse(value);
         if (!parsed?.success) throw new BadRequestError(`Invalid filter value for ${field}`);
         return parsed.data;
@@ -91,11 +96,16 @@ export class DynamicRecordQuery {
             if (!config?.groupable) throw new BadRequestError(`Invalid grouping field ${path}`);
             const name = `field${index}`;
             if (config.type === 'number') totals[name] = {$sum: '$' + path};
-            else keys[name] = config.type === 'date'
+            else keys[name] = isDynamicDate(config.type)
                 ? {$dateTrunc: {date: '$' + path, unit: interval.data, startOfWeek: 'monday'}}
                 : {$ifNull: ['$' + path, null]};
         });
         return {keys, totals};
+    }
+
+    formatField(path: string, value: unknown) {
+        const field = this.paths.get(path);
+        return field ? formatDynamicFieldValue(field, value) : value;
     }
 
     exportColumns(fields: string[]) {

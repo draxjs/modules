@@ -1,6 +1,6 @@
 import {EntityCrud} from '@drax/crud-vue';
 import {DynamicEntityRecordProvider} from '@drax/dynamic-front';
-import {dynamicFieldPaths, dynamicRecordPermissions, dynamicValueSchema} from '@drax/dynamic-share';
+import {dynamicFieldPaths, dynamicRecordPermissions, isDynamicDate, dynamicValueSchema} from '@drax/dynamic-share';
 import type {DynamicEntityMetadata, DynamicEntityRecordInput, DynamicField} from '@drax/dynamic-share';
 import type {IEntityCrudField, IEntityCrudFilter, IEntityCrudHeader, IEntityCrudRules} from '@drax/crud-share';
 
@@ -8,7 +8,7 @@ function componentField(field: DynamicField): IEntityCrudField {
     return {
         name: field.name,
         label: field.label,
-        type: field.type,
+        type: isDynamicDate(field.type) ? 'string' : field.type,
         default: field.required ? undefined : null,
         enum: field.options,
         objectFields: field.fields?.map(componentField),
@@ -94,7 +94,7 @@ export class DynamicEntityRecordCrud extends EntityCrud {
     get filters(): IEntityCrudFilter[] {
         return dynamicFieldPaths(this.metadata.fields).filter(([, field]) => field.filterable).map(([name, field]) => {
             const config = componentField(field);
-            const type = field.type.replace(/^array\./, '') as IEntityCrudField['type'];
+            const type = isDynamicDate(field.type) ? 'date' : field.type.replace(/^array\./, '') as IEntityCrudField['type'];
             const operator = type === 'string' || type === 'longString' ? 'like'
                 : type === 'number' || type === 'date' ? 'range' : 'eq';
             return {...config, name, type: type === 'longString' ? 'string' : type, default: null, operator};

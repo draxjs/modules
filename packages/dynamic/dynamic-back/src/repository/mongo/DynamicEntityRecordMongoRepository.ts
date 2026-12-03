@@ -121,7 +121,7 @@ export class DynamicEntityRecordMongoRepository
         ]).exec();
         return groups.map(group => ({
             ...Object.fromEntries(fields.map((field, index) => [
-                field, group[`field${index}`] ?? group._id?.[`field${index}`] ?? null,
+                field, this.query.formatField(field, group[`field${index}`] ?? group._id?.[`field${index}`] ?? null),
             ])),
             count: group.count,
         }));

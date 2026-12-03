@@ -1,7 +1,8 @@
 import {mongoose} from '@drax/common-back';
 import {z} from 'zod';
 import {
-    collectionPattern, dynamicFieldTypes, dynamicValueSchema, identifierPattern, objectIdPattern, supportsDynamicUnique,
+    collectionPattern, dynamicDateFormats, dynamicFieldTypes, dynamicValueSchema, identifierPattern, isDynamicDate,
+    objectIdPattern, supportsDynamicIndex, supportsDynamicUnique,
 } from '@drax/dynamic-share';
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share';
 
@@ -25,6 +26,10 @@ function hasUnique(field: DynamicField): boolean {
     return Boolean(field.unique || field.fields?.some(hasUnique));
 }
 
+function hasIndex(field: DynamicField): boolean {
+    return Boolean(field.indexed || field.fields?.some(hasIndex));
+}
+
 function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
     return z.array(z.strictObject({
         name: fieldName,
@@ -32,6 +37,8 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
         type: z.enum(fieldTypes),
         required: z.boolean().default(false),
         unique: z.boolean().default(false),
+        indexed: z.boolean().default(false),
+        dateFormat: z.enum(dynamicDateFormats).optional(),
         default: z.json().optional(),
         options: z.array(z.string().min(1).max(200)).min(1).max(100).optional(),
         fields: depth < 4 ? fieldsSchema(depth + 1).optional() : z.never().optional(),
@@ -65,7 +72,10 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
             if (field.minLength > field.maxLength) issue('maxLength');
             if (field.min > field.max) issue('max');
             if (field.unique && !supportsDynamicUnique(field.type)) issue('unique', 'validation.dynamic_unique_type');
+            if (field.indexed && !supportsDynamicIndex(field.type)) issue('indexed');
+            if (field.dateFormat && !isDynamicDate(field.type)) issue('dateFormat');
             if (field.type === 'array.object' && field.fields?.some(hasUnique)) issue('fields', 'validation.dynamic_unique_type');
+            if (field.type === 'array.object' && field.fields?.some(hasIndex)) issue('fields');
             if (field.searchable && !type.search) issue('searchable');
             if (field.filterable && !type.operators.length) issue('filterable');
             if (field.sortable && !type.sort) issue('sortable');

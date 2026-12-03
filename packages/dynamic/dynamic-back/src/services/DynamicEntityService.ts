@@ -104,10 +104,11 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
                 throw new DynamicEntityConflict('The identifier and collection are fixed after publication.');
             }
             assertCompatible(current.fields, data.fields);
-            const uniquePaths = (fields: DynamicField[]) => dynamicFieldPaths(fields)
-                .filter(([, field]) => field.unique).map(([path]) => path).sort();
-            if (JSON.stringify(uniquePaths(current.fields)) !== JSON.stringify(uniquePaths(data.fields))) {
-                throw new DynamicEntityConflict('Changing unique fields requires a data migration.');
+            const indexes = (fields: DynamicField[]) => dynamicFieldPaths(fields)
+                .filter(([, field]) => field.unique || field.indexed)
+                .map(([path, field]) => [path, Boolean(field.unique)].join(':')).sort();
+            if (JSON.stringify(indexes(current.fields)) !== JSON.stringify(indexes(data.fields))) {
+                throw new DynamicEntityConflict('Changing field indexes requires a data migration.');
             }
         }
         return this.repository.change(current, {
