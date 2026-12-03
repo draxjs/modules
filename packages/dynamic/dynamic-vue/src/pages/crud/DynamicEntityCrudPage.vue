@@ -141,14 +141,14 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
       <dynamic-entity-actions v-if="currentOperation === 'view'" :item="form" :disabled="pending" @transition="transition" />
     </template>
     <template #tools>
-      <v-alert v-if="invalidFields.length" type="error" class="ma-3" :title="t('dynamicentity.validationTitle')">
-        <ul class="ps-5">
+      <v-alert v-if="invalidFields.length" type="error" class="ma-3 flex-0-0" :title="t('dynamicentity.validationTitle')">
+        <ul class="ps-5 validation-errors">
           <li v-for="path in invalidFields" :key="path">
             <strong>{{ fieldLabel(path) }}</strong> · {{ inputErrorsI18n(path).join(' · ') }}
           </li>
         </ul>
       </v-alert>
-      <v-alert v-if="error && operation === 'view'" class="ma-3" type="error" closable @click:close="error = ''">{{ error }}</v-alert>
+      <v-alert v-if="error && operation === 'view'" class="ma-3 flex-0-0" type="error" closable @click:close="error = ''">{{ error }}</v-alert>
     </template>
     <template #field.status="{modelValue}">
       <v-text-field :model-value="t('dynamicentity.status.' + modelValue)" :label="t('dynamicentity.field.status')" readonly />
@@ -176,7 +176,16 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
                     :label="t('dynamicentity.field.tenant')" readonly />
     </template>
     <template #field.fields="{form, modelValue, setValue}">
-      <dynamic-field-editor :model-value="modelValue ?? []" :unique-locked="operation === 'edit' && form.status !== 'draft'" :readonly="operation === 'view' || operation === 'delete'" @update:model-value="setValue" />
+      <dynamic-field-editor :entity-name="entity.name" :model-value="modelValue ?? []"
+                            :unique-locked="operation === 'edit' && form.status !== 'draft'"
+                            :readonly="operation === 'view' || operation === 'delete'" @update:model-value="setValue" />
     </template>
   </crud>
 </template>
+
+<style scoped>
+.validation-errors {
+  max-height: min(22vh, 12rem);
+  overflow-y: auto;
+}
+</style>

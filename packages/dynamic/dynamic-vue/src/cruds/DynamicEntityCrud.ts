@@ -23,11 +23,11 @@ export class DynamicEntityCrud extends EntityCrud {
 
     get fields(): IEntityCrudField[] {
         return [
-            {name: 'identifier', label: 'identifier', type: 'string', default: ''},
-            {name: 'label', label: 'label', type: 'string', default: ''},
-            {name: 'tenant', label: 'tenant', type: 'string', default: null},
-            {name: 'collection', label: 'collection', type: 'string', default: ''},
-            {name: 'status', label: 'status', type: 'string', default: 'draft', readonly: true},
+            {name: 'identifier', label: 'identifier', type: 'string', default: '', md: 6},
+            {name: 'label', label: 'label', type: 'string', default: '', md: 6},
+            {name: 'tenant', label: 'tenant', type: 'string', default: null, md: 6},
+            {name: 'collection', label: 'collection', type: 'string', default: '', md: 6},
+            {name: 'status', label: 'status', type: 'string', default: 'draft', readonly: true, md: 6},
             {name: 'fields', label: 'fields', type: 'array.object', default: []},
         ];
     }
