@@ -249,7 +249,7 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
               </v-col>
               <template v-if="length(field) || isNumber(field)">
                 <v-col v-for="bound in (length(field) ? ['minLength', 'maxLength'] as const : ['min', 'max'] as const)"
-                       :key="bound" cols="12" sm="6" xl="3">
+                       :key="bound" cols="12" sm="6" :md="length(field) ? 3 : undefined" xl="3">
                   <v-text-field :model-value="field[bound]" :readonly="readonly" type="number"
                                 :label="t('dynamicentity.field.' + bound)"
                                 @update:model-value="field[bound] = $event === '' || $event == null ? undefined : Number($event)" />
