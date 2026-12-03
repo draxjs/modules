@@ -89,6 +89,7 @@ Elegí `date` para una fecha de calendario o `datetime` para una fecha con hora.
 | ISO 8601 | `2026-12-03` | `2026-12-03T08:30:20.000Z` |
 | Día/mes/año | `03/12/2026` | `03/12/2026 08:30:20` |
 | Mes/día/año | `12/03/2026` | `12/03/2026 08:30:20` |
+| Año/mes/día | `2026/12/03` | `2026/12/03 08:30:20` |
 
 Las escrituras y las importaciones aceptan ISO 8601 y el formato configurado. Un `datetime` requiere hora. MongoDB conserva los valores como fechas BSON, por lo que el orden sigue siendo cronológico. El formato se puede editar después de publicar. Los campos `date` previos sin formato configurado siguen usando el timestamp ISO completo hasta que se seleccione un formato.
 

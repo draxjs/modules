@@ -36,7 +36,7 @@ export const DynamicEntityI18n = {
             invalidValue: 'Enter a value that meets the field requirements.',
             conflict: 'The operation conflicts with the current definition or collection.',
             dateInterval: 'Date interval',
-            dateFormats: {iso: 'ISO 8601', dmy: 'Day/month/year (DD/MM/YYYY)', mdy: 'Month/day/year (MM/DD/YYYY)'},
+            dateFormats: {iso: 'ISO 8601', dmy: 'Day/month/year (DD/MM/YYYY)', mdy: 'Month/day/year (MM/DD/YYYY)', ymd: 'Year/month/day (YYYY/MM/DD)'},
             count: 'Count',
             api: {
                 button: 'API', title: 'API for {entity}', sections: 'API documentation sections',
@@ -165,7 +165,7 @@ export const DynamicEntityI18n = {
             invalidValue: 'Ingresá un valor que cumpla los requisitos del campo.',
             conflict: 'La operación es incompatible con la definición o colección actual.',
             dateInterval: 'Intervalo de fecha',
-            dateFormats: {iso: 'ISO 8601', dmy: 'Día/mes/año (DD/MM/YYYY)', mdy: 'Mes/día/año (MM/DD/YYYY)'},
+            dateFormats: {iso: 'ISO 8601', dmy: 'Día/mes/año (DD/MM/YYYY)', mdy: 'Mes/día/año (MM/DD/YYYY)', ymd: 'Año/mes/día (YYYY/MM/DD)'},
             count: 'Cantidad',
             api: {
                 button: 'API', title: 'API de {entity}', sections: 'Secciones de la documentación de la API',

@@ -154,6 +154,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
                 {name: 'day', label: 'Day', type: 'date', dateFormat: 'iso', indexed: true},
                 {name: 'startsAt', label: 'Start', type: 'datetime', dateFormat: 'dmy', indexed: true, filterable: true, groupable: true},
                 {name: 'endsAt', label: 'End', type: 'datetime', dateFormat: 'iso'},
+                {name: 'yearFirstDay', label: 'Year-first day', type: 'date', dateFormat: 'ymd'},
                 {name: 'details', label: 'Details', type: 'object', fields: [
                     {name: 'due', label: 'Due', type: 'date', dateFormat: 'mdy', indexed: true, unique: true},
                 ]},
@@ -175,12 +176,13 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const url = path + '/global/calendar/records';
         const input = {
             day: '2026-12-03T08:00:00Z', startsAt: '03/12/2026 08:30:20.125',
-            endsAt: '2026-12-03T10:35:00+02:00', details: {due: '12/04/2026'}, tags: ['event'],
+            endsAt: '2026-12-03T10:35:00+02:00', yearFirstDay: '2026/12/03', details: {due: '12/04/2026'}, tags: ['event'],
         };
         const record = await request('POST', url, 'a', input);
         assert.equal(record.day, '2026-12-03');
         assert.equal(record.startsAt, input.startsAt);
         assert.equal(record.endsAt, '2026-12-03T08:35:00.000Z');
+        assert.equal(record.yearFirstDay, input.yearFirstDay);
         assert.equal(record.details.due, input.details.due);
         const stored = await collection.findOne({_id: new mongoose.Types.ObjectId(record._id)});
         assert.deepEqual(stored?.day, new Date('2026-12-03T00:00:00Z'));
@@ -191,9 +193,9 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal((await request('GET', url + '?' + filter)).items[0].startsAt, input.startsAt);
         assert.deepEqual(await request('GET', url + '/group-by?fields=startsAt'), [{startsAt: '03/12/2026 00:00:00', count: 1}]);
 
-        const exported = await request('GET', url + '/export?format=CSV&headers=day,startsAt,endsAt,details.due');
+        const exported = await request('GET', url + '/export?format=CSV&headers=day,startsAt,endsAt,yearFirstDay,details.due');
         const {content} = await request('GET', exported.url + '?encoding=json');
-        assert.match(content, /2026-12-03;03\/12\/2026 08:30:20\.125;2026-12-03T08:35:00\.000Z;12\/04\/2026/);
+        assert.match(content, /2026-12-03;03\/12\/2026 08:30:20\.125;2026-12-03T08:35:00\.000Z;2026\/12\/03;12\/04\/2026/);
         const boundary = 'dynamic-calendar-export';
         const upload = await server.inject({
             method: 'POST', url: url + '/import?format=CSV',
@@ -204,9 +206,14 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal(upload.statusCode, 200, upload.body);
         assert.equal(upload.json().successCount, 1);
 
-        const fields = temporal.fields.map(field => field.name === 'startsAt' ? {...field, dateFormat: 'mdy'} : field);
+        const fields = temporal.fields.map(field => field.name === 'startsAt' ? {...field, dateFormat: 'ymd'} : field);
         await request('PUT', definitionPath, 'admin', {...temporal, fields});
-        assert.equal((await request('GET', url + '/' + record._id)).startsAt, '12/03/2026 08:30:20.125');
+        const startsAt = '2026/12/03 08:30:20.125';
+        assert.equal((await request('GET', url + '/' + record._id)).startsAt, startsAt);
+        const yearFirstFilter = new URLSearchParams({filters: `startsAt;eq;${encodeURIComponent(startsAt)}`});
+        assert.equal((await request('GET', url + '?' + yearFirstFilter)).items[0].startsAt, startsAt);
+        await request('PATCH', url + '/' + record._id, 'a', {startsAt: '2026/02/31 08:30:20'}, 422);
+        await request('PATCH', url + '/' + record._id, 'a', {startsAt: '2026/12/03'}, 422);
         await request('PUT', definitionPath, 'admin', {
             ...temporal, fields: fields.map(field => field.name === 'day' ? {...field, indexed: false} : field),
         }, 409);

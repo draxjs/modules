@@ -121,7 +121,7 @@ export type DynamicEntityRecord = DynamicEntityRecordInput & {
     updatedAt: string;
 };
 
-export const dynamicDateFormats = ['iso', 'dmy', 'mdy'] as const;
+export const dynamicDateFormats = ['iso', 'dmy', 'mdy', 'ymd'] as const;
 export type DynamicDateFormat = typeof dynamicDateFormats[number];
 
 export function isDynamicDate(type: DynamicFieldType): type is 'date' | 'datetime' {
@@ -134,11 +134,18 @@ export const dynamicDateInput = z.union([
 
 export function parseDynamicDate(value: unknown, format?: DynamicDateFormat, withTime = false) {
     let input = value;
-    if (typeof value === 'string' && (format === 'dmy' || format === 'mdy')) {
-        const match = /^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?))?$/.exec(value);
+    if (typeof value === 'string' && format && format !== 'iso') {
+        const pattern = format === 'ymd'
+            ? /^(\d{4})\/(\d{2})\/(\d{2})(?: (\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?))?$/
+            : /^(\d{2})\/(\d{2})\/(\d{4})(?: (\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?))?$/;
+        const match = pattern.exec(value);
         if (match) {
-            const [, first, second, year, time] = match;
-            const [day, month] = format === 'dmy' ? [first, second] : [second, first];
+            const [, first, second, third, time] = match;
+            const [year, month, day] = {
+                dmy: [third, second, first],
+                mdy: [third, first, second],
+                ymd: [first, second, third],
+            }[format];
             input = `${year}-${month}-${day}${time ? 'T' + time + 'Z' : ''}`;
         }
     }
@@ -170,7 +177,11 @@ export function formatDynamicFieldValue(field: DynamicField, value: unknown): un
     const [dayPart, time] = iso.split('T');
     if (field.dateFormat === 'iso') return field.type === 'date' ? dayPart : iso;
     const [year, month, day] = dayPart.split('-');
-    const humanDate = field.dateFormat === 'dmy' ? `${day}/${month}/${year}` : `${month}/${day}/${year}`;
+    const humanDate = {
+        dmy: `${day}/${month}/${year}`,
+        mdy: `${month}/${day}/${year}`,
+        ymd: `${year}/${month}/${day}`,
+    }[field.dateFormat];
     const clock = time.replace(/(?:\.000)?Z$/, '');
     return field.type === 'date' ? humanDate : `${humanDate} ${clock}`;
 }
