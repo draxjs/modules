@@ -67,7 +67,7 @@ async function add() {
   await nextTick()
   document.getElementById(`${editorId}-field-${fieldKey(reactive(added))}`)
     ?.scrollIntoView({block: 'nearest'})
-  document.getElementById(`${editorId}-label`)?.focus()
+  document.getElementById(`${editorId}-name`)?.focus()
 }
 
 function move(index: number, offset: number) {
@@ -180,8 +180,8 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
                       @click="selectedField = item">
                 <span class="field-editor__position text-caption">{{ index + 1 }}</span>
                 <span class="field-editor__summary">
-                  <span class="d-block text-truncate text-body-2 font-weight-medium" :title="item.label || item.name">
-                    {{ item.label || item.name || t('dynamicentity.fieldEditor.untitled') }}
+                  <span class="d-block text-truncate text-body-2 font-weight-medium" :title="item.name">
+                    {{ item.name || t('dynamicentity.fieldEditor.untitled') }}
                   </span>
                   <span class="d-block text-truncate text-caption text-medium-emphasis">
                     {{ typeLabel(item.type) }}
@@ -218,9 +218,9 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
             VCheckbox: {density: 'compact', hideDetails: true, color: 'primary'},
           }">
             <div class="field-editor__inputs">
-              <v-text-field :id="`${editorId}-label`" v-model="field.label" :readonly="readonly"
-                            :label="t('dynamicentity.field.label')" />
-              <v-text-field v-model="field.name" :readonly="readonly" :label="t('dynamicentity.field.name')" />
+              <v-text-field :id="`${editorId}-name`" v-model="field.name" :readonly="readonly"
+                            :label="t('dynamicentity.field.name')" />
+              <v-text-field v-model="field.label" :readonly="readonly" :label="t('dynamicentity.field.label')" />
               <v-select :model-value="field.type" :items="types" :readonly="readonly"
                         :label="t('dynamicentity.field.type')" @update:model-value="changeType(field, $event as DynamicFieldType)" />
             </div>

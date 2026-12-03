@@ -9,7 +9,7 @@ export const DynamicEntityI18n = {
             addField: 'Add field',
             fieldEditor: {
                 nested: 'Subfields',
-                untitled: 'Untitled field',
+                untitled: 'Unnamed field',
                 empty: 'This list has no fields yet.',
                 values: 'Values and limits',
                 queries: 'Indexes and queries',
@@ -138,7 +138,7 @@ export const DynamicEntityI18n = {
             addField: 'Agregar campo',
             fieldEditor: {
                 nested: 'Subcampos',
-                untitled: 'Campo sin etiqueta',
+                untitled: 'Campo sin nombre',
                 empty: 'Todavía no hay campos en esta lista.',
                 values: 'Valores y límites',
                 queries: 'Índices y consultas',
