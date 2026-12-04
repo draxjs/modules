@@ -47,6 +47,7 @@ function InitializePermissions() {
         DynamicEntityRecordPermissions.Create,
         DynamicEntityRecordPermissions.Update,
         DynamicEntityRecordPermissions.Delete,
+        DynamicEntityRecordPermissions.DeleteAll,
         ...Object.values(DashboardPermissions),
         ...Object.values(AuditPermissions),
         ...Object.values(AILogPermissions),

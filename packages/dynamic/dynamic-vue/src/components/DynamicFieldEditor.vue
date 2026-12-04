@@ -158,16 +158,16 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
         <v-icon icon="mdi-format-list-bulleted-square" color="primary" size="small" />
         {{ t(depth ? 'dynamicentity.fieldEditor.nested' : 'dynamicentity.field.fields') }}
       </h2>
-      <v-btn v-if="!readonly" :id="`${editorId}-add`" prepend-icon="mdi-plus" color="primary"
+      <v-btn v-if="!props.readonly" :id="`${editorId}-add`" prepend-icon="mdi-plus" color="primary"
              :variant="depth ? 'tonal' : 'flat'" @click="add">
         {{ t('dynamicentity.addField') }}
       </v-btn>
     </div>
     <v-divider />
     <div class="pa-4">
-      <v-input v-if="depth === 0 && !readonly" :model-value="invalidDefault" hide-details
+      <v-input v-if="depth === 0 && !props.readonly" :model-value="invalidDefault" hide-details
                :rules="[invalid => !invalid || t('dynamicentity.invalidJson')]" />
-      <v-alert v-if="depth === 0 && !readonly && invalidDefault" class="mb-4" type="error" variant="tonal" density="compact">
+      <v-alert v-if="depth === 0 && !props.readonly && invalidDefault" class="mb-4" type="error" variant="tonal" density="compact">
         {{ t('dynamicentity.fieldEditor.invalidDefaults') }}
       </v-alert>
       <div v-if="field" class="field-editor__layout">
@@ -190,7 +190,7 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
                 <v-icon v-if="hasServerError(index) || hasInvalidDefault(item)" icon="mdi-alert-circle-outline"
                         color="error" size="small" role="img" aria-hidden="false" :aria-label="t('dynamicentity.validationTitle')" />
               </button>
-              <div v-if="!readonly" class="field-editor__actions">
+              <div v-if="!props.readonly" class="field-editor__actions">
                 <v-btn icon="mdi-arrow-up" size="x-small" variant="text" :disabled="index === 0"
                        :title="t('dynamicentity.moveUp')" :aria-label="t('dynamicentity.moveUp')" @click="move(index, -1)" />
                 <v-btn icon="mdi-arrow-down" size="x-small" variant="text" :disabled="index === fields.length - 1"
@@ -204,7 +204,7 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
 
         <v-sheet :id="`${editorId}-panel`" :key="fieldKey(field)" border rounded="lg" class="field-editor__panel pa-4">
           <div class="d-flex flex-wrap align-center ga-2 mb-4">
-            <v-icon :icon="readonly ? 'mdi-form-select' : 'mdi-clipboard-edit-outline'" color="primary" size="small" />
+            <v-icon :icon="props.readonly ? 'mdi-form-select' : 'mdi-clipboard-edit-outline'" color="primary" size="small" />
             <h3 class="text-subtitle-1 font-weight-medium text-break">
               {{ field.label || field.name || t('dynamicentity.fieldEditor.untitled') }}
             </h3>
@@ -218,15 +218,15 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
             VCheckbox: {density: 'compact', hideDetails: true, color: 'primary'},
           }">
             <div class="field-editor__inputs">
-              <v-text-field :id="`${editorId}-name`" v-model="field.name" :readonly="readonly"
+              <v-text-field :id="`${editorId}-name`" v-model="field.name" :readonly="props.readonly"
                             :label="t('dynamicentity.field.name')" />
-              <v-text-field v-model="field.label" :readonly="readonly" :label="t('dynamicentity.field.label')" />
-              <v-select :model-value="field.type" :items="types" :readonly="readonly"
+              <v-text-field v-model="field.label" :readonly="props.readonly" :label="t('dynamicentity.field.label')" />
+              <v-select :model-value="field.type" :items="types" :readonly="props.readonly"
                         :label="t('dynamicentity.field.type')" @update:model-value="changeType(field, $event as DynamicFieldType)" />
             </div>
             <div class="d-flex flex-wrap gc-4 mt-2">
-              <v-switch v-model="field.required" :readonly="readonly" :label="t('dynamicentity.field.required')" />
-              <v-switch v-if="!underArray" v-model="field.column" :readonly="readonly"
+              <v-switch v-model="field.required" :readonly="props.readonly" :label="t('dynamicentity.field.required')" />
+              <v-switch v-if="!underArray" v-model="field.column" :readonly="props.readonly"
                         :label="t('dynamicentity.field.column')" />
             </div>
 
@@ -234,23 +234,23 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
             <h4 class="text-subtitle-2 mb-3">{{ t('dynamicentity.fieldEditor.values') }}</h4>
             <v-row dense>
               <v-col cols="12" sm="6">
-                <v-text-field :model-value="defaultText(field)" :readonly="readonly"
+                <v-text-field :model-value="defaultText(field)" :readonly="props.readonly"
                               :error-messages="validJson(defaultText(field)) ? [] : [t('dynamicentity.invalidJson')]"
                               :label="t('dynamicentity.field.default')" @update:model-value="updateDefault(field, $event)" />
               </v-col>
               <v-col v-if="isDynamicDate(field.type)" cols="12" sm="6">
                 <v-select :model-value="field.dateFormat"
                           :items="dynamicDateFormats.map(value => ({value, title: t('dynamicentity.dateFormats.' + value)}))"
-                          :readonly="readonly" :label="t('dynamicentity.field.dateFormat')"
+                          :readonly="props.readonly" :label="t('dynamicentity.field.dateFormat')"
                           @update:model-value="field.dateFormat = $event" />
               </v-col>
               <v-col v-if="options(field)" cols="12" sm="6">
-                <v-combobox v-model="field.options" :readonly="readonly" :label="t('dynamicentity.field.options')" multiple chips />
+                <v-combobox v-model="field.options" :readonly="props.readonly" :label="t('dynamicentity.field.options')" multiple chips />
               </v-col>
               <template v-if="length(field) || isNumber(field)">
                 <v-col v-for="bound in (length(field) ? ['minLength', 'maxLength'] as const : ['min', 'max'] as const)"
                        :key="bound" cols="12" sm="6" :md="length(field) ? 3 : undefined" xl="3">
-                  <v-text-field :model-value="field[bound]" :readonly="readonly" type="number"
+                  <v-text-field :model-value="field[bound]" :readonly="props.readonly" type="number"
                                 :label="t('dynamicentity.field.' + bound)"
                                 @update:model-value="field[bound] = $event === '' || $event == null ? undefined : Number($event)" />
                 </v-col>
@@ -262,14 +262,14 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
               <h4 class="text-subtitle-2 mb-1">{{ t('dynamicentity.fieldEditor.queries') }}</h4>
               <div class="d-flex flex-wrap gc-4">
                 <v-checkbox v-for="flag in toggles" :key="flag" v-model="field[flag]" :disabled="!enabled(field, flag)"
-                            :readonly="readonly" :label="t('dynamicentity.field.' + flag)" />
+                            :readonly="props.readonly" :label="t('dynamicentity.field.' + flag)" />
               </div>
             </template>
           </v-defaults-provider>
 
           <dynamic-field-editor v-if="nested(field) && field.fields" v-model="field.fields" class="mt-4"
                                 :entity-name="entityName" :path="`${path}.${selectedIndex}.fields`" :default-inputs="defaultInputs"
-                                :depth="depth + 1" :readonly="readonly" :unique-locked="uniqueLocked"
+                                :depth="depth + 1" :readonly="props.readonly" :unique-locked="uniqueLocked"
                                 :under-array="underArray || field.type === 'array.object'" />
         </v-sheet>
       </div>

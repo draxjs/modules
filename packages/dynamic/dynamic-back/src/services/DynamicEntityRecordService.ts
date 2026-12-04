@@ -7,13 +7,17 @@ import {parseDynamicSchema} from '../schemas/parseDynamicSchema.js';
 export class DynamicEntityRecordService extends AbstractService<DynamicEntityRecord, DynamicEntityRecordInput, DynamicEntityRecordInput> {
     private schemas;
 
-    constructor(repository: DynamicEntityRecordMongoRepository, private fields: DynamicField[]) {
-        super(repository);
+    constructor(private records: DynamicEntityRecordMongoRepository, private fields: DynamicField[]) {
+        super(records);
         this.schemas = {
             create: dynamicRecordSchema(fields, true),
             update: dynamicRecordSchema(fields),
             partial: dynamicRecordSchema(fields, false, true),
         };
+    }
+
+    deleteAll() {
+        return this.records.deleteAll();
     }
 
     transformRead = async (item: DynamicEntityRecord) =>

@@ -3,13 +3,12 @@ import {StringDecoder} from 'node:string_decoder';
 import {AbstractFastifyController} from '@drax/crud-back';
 import type {CustomRequest} from '@drax/crud-back';
 import {BadRequestError, ForbiddenError} from '@drax/common-back';
-import {dynamicRecordPermissions} from '@drax/dynamic-share';
 import type {DynamicEntityRecord, DynamicEntityRecordInput} from '@drax/dynamic-share';
 import type {FastifyReply, FastifyRequest} from 'fastify';
 import type {DynamicEntityFileMongoRepository} from '../repository/mongo/DynamicEntityFileMongoRepository.js';
 import type {DynamicEntityRecordService} from '../services/DynamicEntityRecordService.js';
 import type {DynamicEntityTransferService} from '../services/DynamicEntityTransferService.js';
-import {DynamicEntityRecordPermissions} from '../permissions/DynamicEntityPermissions.js';
+import {DynamicEntityRecordPermissions} from '../permissions/DynamicEntityRecordPermissions.js';
 
 export type DynamicRecordRequest = CustomRequest & {
     params: {tenantSlug: string; identifier: string; fileId?: string};
@@ -50,6 +49,11 @@ export class DynamicEntityRecordController extends AbstractFastifyController<Dyn
         } catch (error) {
             this.handleError(error, reply);
         }
+    }
+
+    async deleteAll() {
+        const deletedCount = await this.records.deleteAll();
+        return {deletedCount};
     }
 
     async export(request: CustomRequest, reply: FastifyReply) {
@@ -103,8 +107,8 @@ export class DynamicEntityRecordController extends AbstractFastifyController<Dyn
     async download(request: DynamicRecordRequest, reply: FastifyReply) {
         try {
             const allowed: ('export' | 'import')[] = [];
-            if (request.rbac.hasPermission(dynamicRecordPermissions.View)) allowed.push('export');
-            if (request.rbac.hasPermission(dynamicRecordPermissions.Create)) allowed.push('import');
+            if (request.rbac.hasPermission(DynamicEntityRecordPermissions.View)) allowed.push('export');
+            if (request.rbac.hasPermission(DynamicEntityRecordPermissions.Create)) allowed.push('import');
             if (!allowed.length) throw new ForbiddenError();
             const {fileName, stream} = await this.files.read(request.params.fileId, allowed);
             reply.header('Cache-Control', 'private, no-store');

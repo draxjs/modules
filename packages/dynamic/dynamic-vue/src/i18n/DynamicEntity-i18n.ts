@@ -23,6 +23,11 @@ export const DynamicEntityI18n = {
             moveUp: 'Move field up',
             moveDown: 'Move field down',
             openRecords: 'Open records',
+            deleteAll: {
+                title: 'Delete all records',
+                confirm: 'All records in {entity} for the active tenant will be permanently deleted, including records outside the current filters.',
+                success: 'No records were deleted. | One record was deleted. | {count} records were deleted.',
+            },
             publish: 'Publish',
             archive: 'Archive',
             reactivate: 'Reactivate',
@@ -75,6 +80,7 @@ export const DynamicEntityI18n = {
                 names: {
                     metadata: 'Get schema', paginate: 'Paginate', create: 'Create', read: 'Get by ID',
                     replace: 'Edit', update: 'Edit partially', delete: 'Delete', ids: 'Get by IDs',
+                    deleteAll: 'Delete all records',
                     find: 'Find', findOne: 'Find first', findBy: 'Find by field', findOneBy: 'Get first by field',
                     search: 'Search', all: 'List all', group: 'Group', export: 'Export',
                     import: 'Import', download: 'Download file',
@@ -87,6 +93,7 @@ export const DynamicEntityI18n = {
                     replace: 'Update a record. Include all required editable fields in the JSON object.',
                     update: 'Update only the fields sent in the JSON object.',
                     delete: 'Delete a record by its ID.',
+                    deleteAll: 'Permanently delete all records for the active tenant and return the number deleted.',
                     ids: 'Get visible records by comma-separated IDs.',
                     find: 'List matching records without a pagination envelope.',
                     findOne: 'Get the first result matching search and filters.',
@@ -117,6 +124,7 @@ export const DynamicEntityI18n = {
             'dynamicentityrecord:create': 'Create and import dynamic records',
             'dynamicentityrecord:update': 'Update dynamic records',
             'dynamicentityrecord:delete': 'Delete dynamic records',
+            'dynamicentityrecord:deleteAll': 'Delete all records from a dynamic entity',
         },
         validation: {
             dynamic_unique_type: 'Uniqueness requires a scalar field outside arrays.',
@@ -152,6 +160,11 @@ export const DynamicEntityI18n = {
             moveUp: 'Subir campo',
             moveDown: 'Bajar campo',
             openRecords: 'Abrir registros',
+            deleteAll: {
+                title: 'Eliminar todos los registros',
+                confirm: 'Se eliminarán definitivamente todos los registros de {entity} en el tenant activo, incluidos los que quedan fuera de los filtros actuales.',
+                success: 'No se eliminaron registros. | Se eliminó un registro. | Se eliminaron {count} registros.',
+            },
             publish: 'Publicar',
             archive: 'Archivar',
             reactivate: 'Reactivar',
@@ -204,6 +217,7 @@ export const DynamicEntityI18n = {
                 names: {
                     metadata: 'Consultar esquema', paginate: 'Paginar', create: 'Crear', read: 'Consultar por ID',
                     replace: 'Editar', update: 'Editar parcialmente', delete: 'Eliminar', ids: 'Consultar por IDs',
+                    deleteAll: 'Eliminar todos los registros',
                     find: 'Buscar coincidencias', findOne: 'Buscar primera', findBy: 'Buscar por campo', findOneBy: 'Consultar primera por campo',
                     search: 'Buscar', all: 'Listar todos', group: 'Agrupar', export: 'Exportar',
                     import: 'Importar', download: 'Descargar archivo',
@@ -216,6 +230,7 @@ export const DynamicEntityI18n = {
                     replace: 'Actualiza un registro. El objeto JSON debe incluir todos los campos editables obligatorios.',
                     update: 'Actualiza solo los campos enviados en el objeto JSON.',
                     delete: 'Elimina un registro por ID.',
+                    deleteAll: 'Elimina definitivamente todos los registros del tenant activo e informa cuántos se eliminaron.',
                     ids: 'Consulta los registros visibles por IDs separados con comas.',
                     find: 'Lista las coincidencias sin envoltura paginada.',
                     findOne: 'Consulta la primera coincidencia de la búsqueda y los filtros.',
@@ -246,6 +261,7 @@ export const DynamicEntityI18n = {
             'dynamicentityrecord:create': 'Crear e importar registros dinámicos',
             'dynamicentityrecord:update': 'Editar registros dinámicos',
             'dynamicentityrecord:delete': 'Eliminar registros dinámicos',
+            'dynamicentityrecord:deleteAll': 'Eliminar todos los registros de una entidad dinámica',
         },
         validation: {
             dynamic_unique_type: 'La unicidad se aplica a campos escalares fuera de arreglos.',

@@ -3,7 +3,6 @@ import {computed} from 'vue'
 import {useCrudButtonConfig} from '@drax/crud-vue'
 import {useI18n} from 'vue-i18n'
 import {useAuth} from '@drax/identity-vue'
-import {dynamicRecordPermissions} from '@drax/dynamic-share'
 import type {DynamicEntity} from '@drax/dynamic-share'
 
 const props = defineProps<{item: DynamicEntity; disabled?: boolean}>()
@@ -22,7 +21,7 @@ const transitionLabel = computed(() =>
 </script>
 
 <template>
-  <v-tooltip v-if="item.status === 'published' && hasPermission(dynamicRecordPermissions.View)"
+  <v-tooltip v-if="item.status === 'published' && hasPermission('dynamicentityrecord:view')"
              location="top" :text="t('dynamicentity.openRecords')">
     <template #activator="{props: tooltipProps}">
       <v-btn v-bind="tooltipProps" class="mr-1" icon="mdi-table"

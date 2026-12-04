@@ -1,6 +1,6 @@
 import {EntityCrud} from '@drax/crud-vue';
 import {DynamicEntityRecordProvider} from '@drax/dynamic-front';
-import {dynamicFieldPaths, dynamicRecordPermissions, isDynamicDate, dynamicValueSchema} from '@drax/dynamic-share';
+import {dynamicFieldPaths, isDynamicDate, dynamicValueSchema} from '@drax/dynamic-share';
 import type {DynamicEntityMetadata, DynamicEntityRecordInput, DynamicField} from '@drax/dynamic-share';
 import type {IEntityCrudField, IEntityCrudFilter, IEntityCrudHeader, IEntityCrudRules} from '@drax/crud-share';
 
@@ -75,8 +75,13 @@ export class DynamicEntityRecordCrud extends EntityCrud {
     get provider() { return this.records; }
     get listMode() { return 'table' as const; }
     get permissions() {
-        const {View, Create, Update, Delete} = dynamicRecordPermissions;
-        return {manage: View, view: View, create: Create, update: Update, delete: Delete};
+        return {
+            manage: 'dynamicentityrecord:view',
+            view: 'dynamicentityrecord:view',
+            create: 'dynamicentityrecord:create',
+            update: 'dynamicentityrecord:update',
+            delete: 'dynamicentityrecord:delete',
+        };
     }
     get fields(): IEntityCrudField[] { return this.metadata.fields.map(componentField); }
     get form() {

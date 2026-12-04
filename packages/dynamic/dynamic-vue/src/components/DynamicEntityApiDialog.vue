@@ -3,7 +3,7 @@ import {computed, ref, useId} from 'vue'
 import {HttpRestClientFactory} from '@drax/common-front'
 import {useCrudButtonConfig} from '@drax/crud-vue'
 import {useI18n} from 'vue-i18n'
-import {dynamicEntityApiPath, dynamicFieldPaths, isDynamicDate, dynamicFieldTypes, dynamicRecordPermissions} from '@drax/dynamic-share'
+import {dynamicEntityApiPath, dynamicFieldPaths, isDynamicDate, dynamicFieldTypes} from '@drax/dynamic-share'
 
 import type {DynamicField} from '@drax/dynamic-share'
 
@@ -110,25 +110,28 @@ const filtersExample = `_id;eq;${firstId};ids|_id;eq;${secondId};ids`
 const queryExample = computed(() => new URLSearchParams({
   filters: filtersExample, orderBy: sortField.value, order: 'desc',
 }).toString())
-const {View, Create, Update, Delete} = dynamicRecordPermissions
+const viewPermission = 'dynamicentityrecord:view'
+const createPermission = 'dynamicentityrecord:create'
+const updatePermission = 'dynamicentityrecord:update'
 const endpoints = [
-  {method: 'GET', suffix: '/metadata', action: 'metadata', permission: View},
-  {method: 'GET', suffix: '/records', action: 'paginate', permission: View, query: '?page=1&limit=10'},
-  {method: 'POST', suffix: '/records', action: 'create', permission: Create, body: 'record'},
-  {method: 'GET', suffix: '/records/:id', action: 'read', permission: View},
-  {method: 'PUT', suffix: '/records/:id', action: 'replace', permission: Update, body: 'record'},
-  {method: 'PATCH', suffix: '/records/:id', action: 'update', permission: Update, body: 'record'},
-  {method: 'DELETE', suffix: '/records/:id', action: 'delete', permission: Delete},
-  {method: 'GET', suffix: '/records/ids/:ids', action: 'ids', permission: View},
-  {method: 'GET', suffix: '/records/find', action: 'find', permission: View, query: '?limit=10'},
-  {method: 'GET', suffix: '/records/find-one', action: 'findOne', permission: View},
-  {method: 'GET', suffix: '/records/find-by/:field/:value', action: 'findBy', permission: View},
-  {method: 'GET', suffix: '/records/find-one-by/:field/:value', action: 'findOneBy', permission: View},
-  {method: 'GET', suffix: '/records/search', action: 'search', permission: View, query: '?search=texto'},
-  {method: 'GET', suffix: '/records/all', action: 'all', permission: View},
-  {method: 'GET', suffix: '/records/group-by', action: 'group', permission: View, query: '?fields=campo&dateFormat=day'},
-  {method: 'GET', suffix: '/records/export', action: 'export', permission: View, query: '?format=CSV'},
-  {method: 'POST', suffix: '/records/import', action: 'import', permission: Create, query: '?format=JSON', body: 'import'},
+  {method: 'GET', suffix: '/metadata', action: 'metadata', permission: viewPermission},
+  {method: 'GET', suffix: '/records', action: 'paginate', permission: viewPermission, query: '?page=1&limit=10'},
+  {method: 'POST', suffix: '/records', action: 'create', permission: createPermission, body: 'record'},
+  {method: 'GET', suffix: '/records/:id', action: 'read', permission: viewPermission},
+  {method: 'PUT', suffix: '/records/:id', action: 'replace', permission: updatePermission, body: 'record'},
+  {method: 'PATCH', suffix: '/records/:id', action: 'update', permission: updatePermission, body: 'record'},
+  {method: 'DELETE', suffix: '/records/:id', action: 'delete', permission: 'dynamicentityrecord:delete'},
+  {method: 'GET', suffix: '/records/ids/:ids', action: 'ids', permission: viewPermission},
+  {method: 'GET', suffix: '/records/find', action: 'find', permission: viewPermission, query: '?limit=10'},
+  {method: 'GET', suffix: '/records/find-one', action: 'findOne', permission: viewPermission},
+  {method: 'GET', suffix: '/records/find-by/:field/:value', action: 'findBy', permission: viewPermission},
+  {method: 'GET', suffix: '/records/find-one-by/:field/:value', action: 'findOneBy', permission: viewPermission},
+  {method: 'GET', suffix: '/records/search', action: 'search', permission: viewPermission, query: '?search=texto'},
+  {method: 'GET', suffix: '/records/all', action: 'all', permission: viewPermission},
+  {method: 'DELETE', suffix: '/records/all', action: 'deleteAll', permission: 'dynamicentityrecord:deleteAll'},
+  {method: 'GET', suffix: '/records/group-by', action: 'group', permission: viewPermission, query: '?fields=campo&dateFormat=day'},
+  {method: 'GET', suffix: '/records/export', action: 'export', permission: viewPermission, query: '?format=CSV'},
+  {method: 'POST', suffix: '/records/import', action: 'import', permission: createPermission, query: '?format=JSON', body: 'import'},
   {method: 'GET', suffix: '/records/files/:fileId', action: 'download'},
 ] as const
 </script>

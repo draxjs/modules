@@ -56,6 +56,11 @@ export class DynamicEntityRecordMongoRepository
         return true;
     }
 
+    async deleteAll() {
+        const result = await this.model.deleteMany(this.scope()).exec();
+        return result.deletedCount;
+    }
+
     async findById(id: string) {
         const item = await this.model.findOne(this.scope({_id: this.id(id)})).lean().exec();
         if (!item) throw new NotFoundError();

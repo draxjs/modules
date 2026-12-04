@@ -21,6 +21,10 @@ export class DynamicEntityRecordProvider extends AbstractCrudRestProvider<
         return await this.httpClient.get(this.basePath + '/all') as DynamicEntityRecord[];
     }
 
+    async deleteAll() {
+        return await this.httpClient.delete(this.basePath + '/all') as {deletedCount: number};
+    }
+
     async findBy(field: string, value: string) {
         return await this.httpClient.get(
             `${this.basePath}/find-by/${encodeURIComponent(field)}/${encodeURIComponent(value)}`,

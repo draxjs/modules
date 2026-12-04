@@ -1,13 +1,6 @@
 import {z} from 'zod';
 
 export const dynamicEntityPath = '/api/dynamic-entities';
-export const dynamicEntityManage = 'dynamicentity:manage';
-export const dynamicRecordPermissions = {
-    View: 'dynamicentityrecord:view',
-    Create: 'dynamicentityrecord:create',
-    Update: 'dynamicentityrecord:update',
-    Delete: 'dynamicentityrecord:delete',
-} as const;
 
 export const identifierPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 export const dynamicCollectionPrefix = 'dynamic_';
@@ -104,6 +97,7 @@ export type DynamicEntityMetadata = Pick<DynamicEntity, 'identifier' | 'label' |
         create: boolean;
         update: boolean;
         delete: boolean;
+        deleteAll?: boolean;
     };
 };
 

@@ -1,6 +1,7 @@
 export {DynamicEntityRoutes} from './routes/DynamicEntityRoutes.js';
 export {DynamicEntityRecordRoutes} from './routes/DynamicEntityRecordRoutes.js';
-export {DynamicEntityPermissions, DynamicEntityRecordPermissions} from './permissions/DynamicEntityPermissions.js';
+export {DynamicEntityPermissions} from './permissions/DynamicEntityPermissions.js';
+export {DynamicEntityRecordPermissions} from './permissions/DynamicEntityRecordPermissions.js';
 export {DynamicEntityController} from './controllers/DynamicEntityController.js';
 export {DynamicEntityModel} from './models/DynamicEntityModel.js';
 export {DynamicEntityMongoRepository} from './repository/mongo/DynamicEntityMongoRepository.js';

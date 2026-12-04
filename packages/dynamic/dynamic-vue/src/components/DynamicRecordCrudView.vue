@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import {getActivePinia} from 'pinia'
-import {computed, onUnmounted} from 'vue'
+import {computed, mergeProps, onUnmounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {isDynamicDate, parseDynamicDate, formatDynamicFieldValue} from '@drax/dynamic-share'
 import type {DynamicField} from '@drax/dynamic-share'
-import {Crud, useCrudStore} from '@drax/crud-vue'
+import {Crud, crudButtonsConfig, useCrud, useCrudStore} from '@drax/crud-vue'
 import type {DynamicEntityRecordCrud} from '../cruds/DynamicEntityRecordCrud'
 import DynamicEntityApiDialog from './DynamicEntityApiDialog.vue'
 import DynamicRecordFiles from './DynamicRecordFiles.vue'
@@ -12,7 +12,12 @@ import DynamicRecordGrouping from './DynamicRecordGrouping.vue'
 
 const props = defineProps<{entity: DynamicEntityRecordCrud}>()
 const store = useCrudStore(props.entity.name)
+const {doPaginate} = useCrud(props.entity)
 const {t, te} = useI18n()
+const toolbarButtonStyle = crudButtonsConfig.defaults
+const deleteAllDialog = ref(false)
+const deletingRecords = ref(false)
+const deleteAllFailed = ref(false)
 const duplicateFields = computed(() => Object.entries(store.inputErrors ?? {})
   .filter(([, reasons]) => Array.isArray(reasons) && reasons.includes('validation.dynamic_record_unique'))
   .map(([field]) => field))
@@ -24,7 +29,7 @@ function dateFields(fields: DynamicField[], prefix = ''): [string, DynamicField]
 }
 
 const temporalFields = computed(() => dateFields(props.entity.metadata.fields))
-const readonly = computed(() => store.operation === 'view' || store.operation === 'delete')
+const readonlyMode = computed(() => store.operation === 'view' || store.operation === 'delete')
 function dateInput(field: DynamicField, value: unknown) {
   const date = parseDynamicDate(value, field.dateFormat)
   if (!date) return ''
@@ -34,6 +39,22 @@ function dateInput(field: DynamicField, value: unknown) {
 function datePayload(field: DynamicField, value: string | null) {
   if (!value) return null
   return field.type === 'datetime' ? value + 'Z' : value
+}
+
+async function deleteAllRecords() {
+  if (deletingRecords.value || !props.entity.metadata.permissions.deleteAll) return
+  deletingRecords.value = true
+  deleteAllFailed.value = false
+  try {
+    const {deletedCount} = await props.entity.provider.deleteAll()
+    await doPaginate()
+    deleteAllDialog.value = false
+    store.showMessage(t('dynamicentity.deleteAll.success', deletedCount))
+  } catch {
+    deleteAllFailed.value = true
+  } finally {
+    deletingRecords.value = false
+  }
 }
 
 const pinia = getActivePinia()
@@ -55,14 +76,41 @@ onUnmounted(() => {
       <dynamic-entity-api-dialog :tenant-slug="entity.metadata.tenantSlug" :identifier="entity.metadata.identifier" :label="entity.metadata.label"
                                  :fields="entity.metadata.fields" />
       <dynamic-record-grouping v-if="entity.groupingFields.length" :entity="entity" />
+      <v-dialog v-if="entity.metadata.permissions.deleteAll" v-model="deleteAllDialog" max-width="480"
+                :persistent="deletingRecords" @after-leave="deleteAllFailed = false">
+        <template #activator="{props: activatorProps}">
+          <v-tooltip location="top" :text="t('dynamicentity.deleteAll.title')">
+            <template #activator="{props: tooltipProps}">
+              <v-btn v-bind="mergeProps(tooltipProps, activatorProps)" class="mr-1" icon="mdi-delete-sweep-outline"
+                     :aria-label="t('dynamicentity.deleteAll.title')" :variant="toolbarButtonStyle.variant ?? 'text'"
+                     :rounded="toolbarButtonStyle.rounded" :color="toolbarButtonStyle.color" :disabled="store.loading" />
+            </template>
+          </v-tooltip>
+        </template>
+        <v-card :title="t('dynamicentity.deleteAll.title')">
+          <v-card-text>
+            {{ t('dynamicentity.deleteAll.confirm', {entity: entity.metadata.label}) }}
+            <v-alert v-if="deleteAllFailed" type="error" class="mt-3">
+              {{ t('dynamicentity.requestError') }}
+            </v-alert>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer />
+            <v-btn :disabled="deletingRecords" @click="deleteAllDialog = false">{{ t('action.cancel') }}</v-btn>
+            <v-btn color="error" variant="flat" :loading="deletingRecords" @click="deleteAllRecords">
+              {{ t('dynamicentity.deleteAll.title') }}
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
     </template>
     <template v-for="[path, field] in temporalFields" :key="path" #[`field.${path}`]="{modelValue, setValue}">
-      <v-text-field :model-value="readonly ? String(formatDynamicFieldValue(field, modelValue) ?? '') : dateInput(field, modelValue)"
-                    :type="readonly ? 'text' : field.type === 'datetime' ? 'datetime-local' : 'date'"
+      <v-text-field :model-value="readonlyMode ? String(formatDynamicFieldValue(field, modelValue) ?? '') : dateInput(field, modelValue)"
+                    :type="readonlyMode ? 'text' : field.type === 'datetime' ? 'datetime-local' : 'date'"
                     :step="field.type === 'datetime' ? '0.001' : undefined"
-                    :readonly="readonly" :label="field.label"
+                    :readonly="readonlyMode" :label="field.label"
                     :error-messages="store.getFieldInputErrors(path).map((error: string) => te(error) ? t(error) : error)"
-                    :hint="!readonly && field.type === 'datetime' ? 'UTC' : undefined"
+                    :hint="!readonlyMode && field.type === 'datetime' ? 'UTC' : undefined"
                     :rules="[(value: string) => !field.required || !!value || t('validation.required')]"
                     @update:model-value="setValue(datePayload(field, $event))" />
     </template>

@@ -2,10 +2,11 @@ import {BadRequestError, CommonController, ForbiddenError, UnauthorizedError} fr
 import {DeleteBodyResponseSchema, ExportBodyResponseSchema} from '@drax/crud-back';
 import type {FastifyInstance, FastifyReply, FastifyRequest, HTTPMethods} from 'fastify';
 import {z} from 'zod';
-import {dynamicEntityPath, dynamicRecordPermissions, identifierPattern, objectIdPattern} from '@drax/dynamic-share';
+import {dynamicEntityPath, identifierPattern, objectIdPattern} from '@drax/dynamic-share';
 import {DynamicEntityServiceFactory} from '../factory/services/DynamicEntityServiceFactory.js';
 import {DynamicEntityRecordServiceFactory} from '../factory/services/DynamicEntityRecordServiceFactory.js';
 import type {DynamicEntityRecordController, DynamicRecordRequest} from '../controllers/DynamicEntityRecordController.js';
+import {DynamicEntityRecordPermissions} from '../permissions/DynamicEntityRecordPermissions.js';
 import {dateIntervalSchema} from '../schemas/DynamicRecordQuery.js';
 
 const object = z.looseObject({});
@@ -19,7 +20,7 @@ const importResponse = z.object({
 });
 const catalogItem = z.object({identifier: z.string(), label: z.string(), tenantSlug: z.string()});
 const metadata = catalogItem.extend({fields: list, permissions: z.object({
-    view: z.boolean(), create: z.boolean(), update: z.boolean(), delete: z.boolean(),
+    view: z.boolean(), create: z.boolean(), update: z.boolean(), delete: z.boolean(), deleteAll: z.boolean(),
 })});
 const limit = z.coerce.number().int().min(1).max(10000);
 const find = z.object({
@@ -89,7 +90,7 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
     const errors = new CommonController();
     const tags = ['DynamicEntityRecord'];
     const errorResponses = Object.fromEntries([400, 401, 403, 404, 422, 500].map(status => [status, json(errorSchema)]));
-    const {View, Create, Update, Delete} = dynamicRecordPermissions;
+    const {View, Create, Update, Delete, DeleteAll} = DynamicEntityRecordPermissions;
     fastify.get(dynamicEntityPath + '/catalog', {schema: {tags, response: {...errorResponses, 200: json(z.array(catalogItem))}}},
         async (request, reply) => {
             try {
@@ -109,6 +110,7 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
             return {...key, label, fields, permissions: {
                 view: true, create: req.rbac.hasPermission(Create),
                 update: req.rbac.hasPermission(Update), delete: req.rbac.hasPermission(Delete),
+                deleteAll: req.rbac.hasPermission(DeleteAll),
             }};
         } catch (error) {
             errors.handleError(error, reply);
@@ -129,6 +131,7 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
         {method: 'GET', suffix: '/find-one-by/:field/:value', action: 'findOneBy', permission: View, params: byField, response: object},
         {method: 'GET', suffix: '/search', action: 'search', permission: View, query: find.pick({search: true}), response: list},
         {method: 'GET', suffix: '/all', action: 'all', permission: View, response: list},
+        {method: 'DELETE', suffix: '/all', action: 'deleteAll', permission: DeleteAll, response: z.object({deletedCount: z.number().int().nonnegative()})},
         {method: 'GET', suffix: '/group-by', action: 'groupBy', permission: View, query: group, response: list},
         {method: 'GET', suffix: '/export', action: 'export', permission: View, query: exportQuery, response: ExportBodyResponseSchema},
         {method: 'POST', suffix: '/import', action: 'import', permission: Create, query: importQuery, response: importResponse},

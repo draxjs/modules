@@ -4,8 +4,10 @@ import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
 import {COMMON, CommonConfig, DraxConfig, mongoose} from '@drax/common-back';
 import {Rbac, TenantPermissions} from '@drax/identity-back';
-import {dynamicEntityManage, dynamicRecordPermissions} from '@drax/dynamic-share';
-import {DynamicEntityRoutes, DynamicEntityRecordRoutes, migrateDynamicForms} from '../src/index.js';
+import {
+    DynamicEntityPermissions, DynamicEntityRecordPermissions, DynamicEntityRoutes,
+    DynamicEntityRecordRoutes, migrateDynamicForms,
+} from '../src/index.js';
 
 const path = '/api/dynamic-entities';
 const records = path + '/global/orders/records';
@@ -14,19 +16,22 @@ const tenantB = new mongoose.Types.ObjectId();
 const config = [{name: 'label', label: 'Label', type: 'string', required: true, searchable: true, filterable: true},
     {name: 'amount', label: 'Amount', type: 'number', default: 0, sortable: true, filterable: true, groupable: true}];
 const definition = {identifier: 'orders', label: 'Orders', collection: 'orders', fields: config};
-const permissions = Object.values(dynamicRecordPermissions);
+const {View, Create, Update, Delete, DeleteAll} = DynamicEntityRecordPermissions;
+const permissions = [View, Create, Update, Delete];
+const {Manage} = DynamicEntityPermissions;
 
 describe('DynamicEntity with Fastify and MongoDB', () => {
     const server = Fastify();
     const sessions: Record<string, {permissions: string[]; tenantId?: string}> = {
-        admin: {permissions: [dynamicEntityManage]},
-        adminA: {permissions: [dynamicEntityManage, TenantPermissions.Manage, ...permissions], tenantId: tenantA.toHexString()},
-        adminB: {permissions: [dynamicEntityManage, ...permissions], tenantId: tenantB.toHexString()},
-        tenantManager: {permissions: [dynamicEntityManage, TenantPermissions.Manage]},
+        admin: {permissions: [Manage]},
+        adminA: {permissions: [Manage, TenantPermissions.Manage, ...permissions], tenantId: tenantA.toHexString()},
+        adminB: {permissions: [Manage, ...permissions], tenantId: tenantB.toHexString()},
+        tenantManager: {permissions: [Manage, TenantPermissions.Manage]},
         a: {permissions, tenantId: tenantA.toHexString()},
         b: {permissions, tenantId: tenantB.toHexString()},
-        view: {permissions: [dynamicRecordPermissions.View], tenantId: tenantA.toHexString()},
-        create: {permissions: [dynamicRecordPermissions.Create], tenantId: tenantA.toHexString()},
+        view: {permissions: [View], tenantId: tenantA.toHexString()},
+        create: {permissions: [Create], tenantId: tenantA.toHexString()},
+        bulkDelete: {permissions: [View, DeleteAll], tenantId: tenantA.toHexString()},
         noTenant: {permissions},
     };
     let definitionId: string;
@@ -146,6 +151,31 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('GET', records, 'a', undefined, 404);
         await request('POST', path + '/' + definitionId + '/publish', 'admin', {});
         assert.equal((await request('GET', records + '/' + recordA)).amount, 15);
+    });
+
+    it('deletes all records in the active tenant only with the bulk delete permission', async () => {
+        const entity = await request('POST', path, 'admin', {...definition, identifier: 'bulk-orders', collection: 'bulk_orders'});
+        await request('POST', `${path}/${entity._id}/publish`, 'admin', {});
+        const base = `${path}/global/bulk-orders`;
+        const url = base + '/records';
+        const first = await request('POST', url, 'a', {label: 'First'});
+        await request('POST', url, 'a', {label: 'Second'});
+        const otherTenant = await request('POST', url, 'b', {label: 'Other tenant'});
+        const withoutTenant = await request('POST', url, 'noTenant', {label: 'No tenant'});
+
+        assert.equal((await request('GET', base + '/metadata', 'a')).permissions.deleteAll, false);
+        assert.equal((await request('GET', base + '/metadata', 'bulkDelete')).permissions.deleteAll, true);
+        await request('DELETE', url + '/all', 'anonymous', undefined, 401);
+        await request('DELETE', url + '/all', 'a', undefined, 403);
+        await request('DELETE', url + '/' + first._id, 'bulkDelete', undefined, 403);
+        assert.equal((await request('GET', url)).total, 2);
+
+        assert.deepEqual(await request('DELETE', url + '/all?search=First', 'bulkDelete'), {deletedCount: 2});
+        assert.deepEqual(await request('DELETE', url + '/all', 'bulkDelete'), {deletedCount: 0});
+        assert.equal((await request('GET', url)).total, 0);
+        assert.equal((await request('GET', url + '/' + otherTenant._id, 'b'))._id, otherTenant._id);
+        assert.equal((await request('GET', url + '/' + withoutTenant._id, 'noTenant'))._id, withoutTenant._id);
+        assert.equal((await request('GET', records + '/' + recordA))._id, recordA);
     });
 
     it('creates configured indexes and uses the selected date formats across records and CSV', async () => {

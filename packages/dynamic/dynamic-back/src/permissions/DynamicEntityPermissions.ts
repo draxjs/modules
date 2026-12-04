@@ -1,15 +1,9 @@
-import {dynamicEntityManage, dynamicRecordPermissions} from '@drax/dynamic-share';
+const manage = 'dynamicentity:manage';
 
 export const DynamicEntityPermissions = {
-    Manage: dynamicEntityManage,
-    View: dynamicEntityManage,
-    Create: dynamicEntityManage,
-    Update: dynamicEntityManage,
-    Delete: dynamicEntityManage,
-};
-
-export const DynamicEntityRecordPermissions = {
-    ...dynamicRecordPermissions,
-    // Crud requires Manage in the permission contract. Each operation checks its literal permission.
-    Manage: dynamicRecordPermissions.View,
+    Manage: manage,
+    View: manage,
+    Create: manage,
+    Update: manage,
+    Delete: manage,
 };

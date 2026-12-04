@@ -1,7 +1,6 @@
 import {EntityCrud} from '@drax/crud-vue';
 import type {IEntityCrudField, IEntityCrudHeader} from '@drax/crud-share';
 import {DynamicEntityProvider} from '@drax/dynamic-front';
-import {dynamicEntityManage} from '@drax/dynamic-share';
 
 export class DynamicEntityCrud extends EntityCrud {
     name = 'DynamicEntity';
@@ -15,9 +14,9 @@ export class DynamicEntityCrud extends EntityCrud {
     get provider() { return this.definitions; }
     get listMode() { return 'table' as const; }
     get permissions() {
+        const manage = 'dynamicentity:manage';
         return {
-            manage: dynamicEntityManage, view: dynamicEntityManage, create: dynamicEntityManage,
-            update: dynamicEntityManage, delete: dynamicEntityManage,
+            manage, view: manage, create: manage, update: manage, delete: manage,
         };
     }
 
