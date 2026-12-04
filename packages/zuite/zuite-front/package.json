@@ -1,6 +1,6 @@
 {
   "name": "@drax/zuite-front",
-  "version": "3.73.0",
+  "version": "3.74.0",
   "private": true,
   "scripts": {
     "front": "vite",
@@ -20,8 +20,8 @@
     "@drax/crud-vue": "^3.71.0",
     "@drax/dashboard-front": "^3.68.0",
     "@drax/dashboard-vue": "^3.71.0",
-    "@drax/dynamic-front": "^3.73.0",
-    "@drax/dynamic-vue": "^3.73.0",
+    "@drax/dynamic-front": "^3.74.0",
+    "@drax/dynamic-vue": "^3.74.0",
     "@drax/i18n-share": "^3.0.0",
     "@drax/identity-front": "^3.71.0",
     "@drax/identity-vue": "^3.71.0",
