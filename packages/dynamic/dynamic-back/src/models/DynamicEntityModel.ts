@@ -7,6 +7,8 @@ const schema = new mongoose.Schema<StoredDynamicEntity>({
     identifier: {type: String, required: true},
     tenantSlug: {type: String, required: true},
     label: {type: String, required: true},
+    description: String,
+    tags: [String],
     collection: {type: String, unique: true, sparse: true},
     tenant: {type: mongoose.Schema.Types.ObjectId, ref: 'Tenant', required: false, default: null, index: true},
     collectionSuffix: String,
@@ -17,6 +19,7 @@ const schema = new mongoose.Schema<StoredDynamicEntity>({
     provisioning: Boolean,
 }, {timestamps: true, versionKey: false, autoCreate: false, autoIndex: false, suppressReservedKeysWarning: true});
 schema.index({identifier: 1, tenant: 1}, {unique: true});
+schema.index({label: 1, tenant: 1}, {unique: true});
 schema.virtual('tenantDetails', {
     ref: 'Tenant',
     localField: 'tenant',

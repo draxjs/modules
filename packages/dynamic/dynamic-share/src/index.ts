@@ -77,6 +77,8 @@ export interface DynamicField {
 export interface DynamicEntityInput {
     identifier: string;
     label: string;
+    description?: string;
+    tags?: string[];
     collection?: string;
     tenant?: string | null;
     fields: DynamicField[];

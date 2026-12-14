@@ -62,7 +62,7 @@ export async function migrateDynamicForms(repository = new DynamicEntityMongoRep
                     report.push({id, identifier, status: 'already-copied'});
                     continue;
                 }
-                issues.push('Duplicate identifier or ObjectId');
+                issues.push(error.keyPattern?.label ? 'Duplicate label' : 'Duplicate identifier or ObjectId');
             }
         }
         report.push({id, identifier, status: 'review', issues});

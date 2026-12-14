@@ -12,7 +12,7 @@ function definitionWriteError(error: {code?: number; keyPattern?: Record<string,
     if (error.keyPattern?.collection) {
         throw new DynamicEntityConflict('The collection is already assigned.', {field: 'collection', reason: 'validation.unique'});
     }
-    throw new ValidationError([{field: 'identifier', reason: 'validation.unique'}]);
+    throw new ValidationError([{field: error.keyPattern?.label ? 'label' : 'identifier', reason: 'validation.unique'}]);
 }
 
 export class DynamicEntityMongoRepository extends AbstractMongoRepository<StoredDynamicEntity, DynamicEntityInput, DynamicEntityInput> {
@@ -71,6 +71,7 @@ export class DynamicEntityMongoRepository extends AbstractMongoRepository<Stored
     }
 
     async change(current: StoredDynamicEntity, update: Record<string, unknown>) {
+        await this.ensureIndexes();
         const item = await this._model.findOneAndUpdate(
             {_id: current._id, revision: current.revision},
             {...update, $inc: {revision: 1}},

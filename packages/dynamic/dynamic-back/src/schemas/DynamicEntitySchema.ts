@@ -97,6 +97,8 @@ export const DynamicPhysicalCollectionSchema = collectionName.regex(collectionPa
 export const DynamicEntitySchema = z.strictObject({
     identifier: z.string().max(64).regex(identifierPattern),
     label,
+    description: z.string().optional(),
+    tags: z.array(z.string()).optional(),
     collection: DynamicPhysicalCollectionSchema.optional(),
     fields: fieldsSchema(0),
 });

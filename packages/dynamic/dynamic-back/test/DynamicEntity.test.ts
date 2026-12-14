@@ -84,12 +84,19 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         }
         const invalid = await request('POST', path, 'admin', {...definition, collection: 'Orders-2026'}, 422);
         assert.deepEqual(invalid.inputErrors, [{field: 'collection', reason: 'validation.dynamic_collection'}]);
-        const dto = await request('POST', path, 'admin', {...definition, collection: 'orders'});
+        const description = 'Order processing instructions.\n' + 'Keep the original receipt. '.repeat(30);
+        const tags = ['sales', 'operations'];
+        await request('POST', path, 'admin', {...definition, tags: [1]}, 422);
+        const dto = await request('POST', path, 'admin', {...definition, description, tags});
         assert.equal(dto.collection, 'dynamic_global_orders');
+        assert.equal(dto.description, description);
+        assert.deepEqual(dto.tags, tags);
         definitionId = dto._id;
         const missingUpdate = await request('PUT', path + '/' + definitionId, 'admin', {...definition, collection: ''}, 422);
         assert.deepEqual(missingUpdate.inputErrors, [{field: 'collection', reason: 'validation.required'}]);
-        const duplicate = await request('POST', path, 'admin', {...definition, identifier: 'other-orders'}, 409);
+        const duplicate = await request('POST', path, 'admin', {
+            ...definition, identifier: 'other-orders', label: 'Other orders',
+        }, 409);
         assert.deepEqual(duplicate.inputErrors, [{field: 'collection', reason: 'validation.unique'}]);
         await request('POST', path, 'admin', {...definition, collection: 'other_collection'}, 422);
         await request('GET', records, 'a', undefined, 404);
@@ -142,9 +149,12 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const extra = {name: 'verified', label: 'Verified', type: 'boolean', default: false};
         await request('PUT', path + '/' + definitionId, 'admin', {...definition, fields: [config[0]]}, 409);
         const edited = await request('PUT', path + '/' + definitionId, 'admin', {
-            ...definition, collection: 'orders', fields: [...config, extra],
+            ...definition, collection: 'orders', description: '', tags: [], fields: [...config, extra],
         });
         assert.equal(edited.collection, 'dynamic_global_orders');
+        const updatedDefinition = await request('GET', path + '/' + definitionId, 'admin');
+        assert.equal(updatedDefinition.description, '');
+        assert.deepEqual(updatedDefinition.tags, []);
         const patched = await request('PATCH', records + '/' + recordA, 'a', {label: 'Located again'});
         assert.equal(patched.verified, undefined);
         await request('POST', path + '/' + definitionId + '/archive', 'admin', {});
@@ -154,7 +164,9 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
     });
 
     it('deletes all records in the active tenant only with the bulk delete permission', async () => {
-        const entity = await request('POST', path, 'admin', {...definition, identifier: 'bulk-orders', collection: 'bulk_orders'});
+        const entity = await request('POST', path, 'admin', {
+            ...definition, identifier: 'bulk-orders', label: 'Bulk orders', collection: 'bulk_orders',
+        });
         await request('POST', `${path}/${entity._id}/publish`, 'admin', {});
         const base = `${path}/global/bulk-orders`;
         const url = base + '/records';
@@ -302,14 +314,15 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.deepEqual(options.map(option => option.name).sort(), ['Tenant A', 'Tenant B']);
         await request('GET', path + '/tenants', 'admin', undefined, 403);
         await request('GET', path + '/tenants', 'adminA', undefined, 403);
-        const owned = {...definition, identifier: 'tenant-orders', collection: 'tenant_orders'};
+        const owned = {...definition, identifier: 'tenant-orders', label: 'Tenant orders', collection: 'tenant_orders'};
         const ownedRecords = path + '/tenant-a/tenant-orders/records';
         await request('POST', path, 'admin', {...owned, tenant: tenantA.toHexString()}, 403);
         const invalid = await request('POST', path, 'tenantManager', {...owned, tenant: String(new mongoose.Types.ObjectId())}, 422);
         assert.deepEqual(invalid.inputErrors, [{field: 'tenant', reason: 'validation.dynamic_tenant'}]);
         const assigned = await request('POST', path, 'tenantManager', {...owned, tenant: tenantA.toHexString()});
         const automatic = await request('POST', path, 'adminA', {
-            ...owned, identifier: 'automatic-orders', collection: 'automatic_orders', tenant: tenantB.toHexString(),
+            ...owned, identifier: 'automatic-orders', label: 'Automatic orders', collection: 'automatic_orders',
+            tenant: tenantB.toHexString(),
         });
         assert.equal(assigned.tenant, tenantA.toHexString());
         assert.equal(automatic.tenant, tenantA.toHexString());
@@ -354,7 +367,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('POST', path + '/' + assigned._id + '/archive', 'tenantManager', {});
     });
 
-    it('allows the same identifier and collection suffix in separate tenant scopes', async () => {
+    it('enforces unique identifiers and labels within each tenant scope', async () => {
         const inputs = {...definition, identifier: 'libros', label: 'Libros', collection: 'libros'};
         const [a, b, global] = await Promise.all([
             request('POST', path, 'adminA', inputs),
@@ -365,8 +378,16 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.deepEqual([a.collection, b.collection, global.collection], [
             'dynamic_tenant_a_libros', 'dynamic_tenant_b_libros', 'dynamic_global_libros',
         ]);
-        const conflict = await request('POST', path, 'adminA', {...inputs, collection: 'otros_libros'}, 422);
-        assert.equal(conflict.inputErrors[0].field, 'identifier');
+        const conflict = await request('POST', path, 'adminA', {...inputs, label: 'Otros libros', collection: 'otros_libros'}, 422);
+        assert.deepEqual(conflict.inputErrors, [{field: 'identifier', reason: 'validation.unique'}]);
+        const otherBooks = {...inputs, identifier: 'otros-libros', label: 'Otros libros', collection: 'otros_libros'};
+        for (const admin of ['adminA', 'admin']) {
+            const duplicateLabel = await request('POST', path, admin, {...otherBooks, label: inputs.label}, 422);
+            assert.deepEqual(duplicateLabel.inputErrors, [{field: 'label', reason: 'validation.unique'}]);
+        }
+        const draft = await request('POST', path, 'adminA', otherBooks);
+        const duplicateEdit = await request('PUT', path + '/' + draft._id, 'adminA', {...otherBooks, label: inputs.label}, 422);
+        assert.deepEqual(duplicateEdit.inputErrors, [{field: 'label', reason: 'validation.unique'}]);
         await Promise.all([a, b, global].map(item => request('POST', path + '/' + item._id + '/publish', 'admin', {})));
         const aRecords = path + '/tenant-a/libros/records';
         const bRecords = path + '/tenant-b/libros/records';

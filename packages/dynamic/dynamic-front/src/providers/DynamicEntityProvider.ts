@@ -2,8 +2,8 @@ import {AbstractCrudRestProvider} from '@drax/crud-front';
 import {dynamicEntityPath} from '@drax/dynamic-share';
 import type {DynamicEntity, DynamicEntityInput, DynamicEntityCatalogItem, DynamicEntityTenantOption} from '@drax/dynamic-share';
 
-function editable({identifier, label, collection, fields}: DynamicEntityInput): DynamicEntityInput {
-    return {identifier, label, collection: collection || undefined, fields};
+function editable({identifier, label, description, tags, collection, fields}: DynamicEntityInput): DynamicEntityInput {
+    return {identifier, label, description, tags, collection: collection || undefined, fields};
 }
 
 export class DynamicEntityProvider extends AbstractCrudRestProvider<DynamicEntity, DynamicEntityInput, DynamicEntityInput> {
