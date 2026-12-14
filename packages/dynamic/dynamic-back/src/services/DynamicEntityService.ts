@@ -6,8 +6,7 @@ import {dynamicFieldPaths, dynamicGlobalScope, dynamicScopedCollectionPrefix, no
 import type {DynamicEntityInput, DynamicField} from '@drax/dynamic-share';
 import type {StoredDynamicEntity} from '../interfaces/DynamicEntityRepository.js';
 import type {DynamicEntityMongoRepository} from '../repository/mongo/DynamicEntityMongoRepository.js';
-import {DynamicEntityInputSchema, DynamicPhysicalCollectionSchema, PublishDynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
-import {parseDynamicSchema} from '../schemas/parseDynamicSchema.js';
+import {DynamicEntityInputSchema, DynamicPhysicalCollectionSchema, parseDynamicEntitySchema, PublishDynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
 import {DynamicEntityConflict} from './DynamicEntityConflict.js';
 
 function assertCompatible(previous: DynamicField[], next: DynamicField[]) {
@@ -41,7 +40,7 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
     }
 
     private async prepareDefinition(data: DynamicEntityInput, current?: StoredDynamicEntity) {
-        const input = parseDynamicSchema(DynamicEntityInputSchema, data);
+        const input = parseDynamicEntitySchema(DynamicEntityInputSchema, data);
         const tenant = input.tenant === undefined ? current?.tenant?.toString() ?? null : input.tenant;
         let tenantSlug: string = dynamicGlobalScope;
         if (tenant) {
@@ -92,7 +91,7 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
     async updatePartial(id: string, input: Partial<DynamicEntityInput>) {
         const current = await this.current(id);
         const {identifier, label, collection, fields} = current;
-        const changes = parseDynamicSchema(DynamicEntityInputSchema.partial(), input);
+        const changes = parseDynamicEntitySchema(DynamicEntityInputSchema.partial(), input);
         return this.updateDefinition(current, {identifier, label, collection, fields, ...changes});
     }
 
@@ -129,7 +128,7 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
         let current = await this.current(id, tenantId);
         if (current.status === 'published') return current;
         const {identifier, label, collection, fields} = current;
-        parseDynamicSchema(PublishDynamicEntitySchema, {identifier, label, collection, fields});
+        parseDynamicEntitySchema(PublishDynamicEntitySchema, {identifier, label, collection, fields});
         await this.repository.ensureIndexes();
         if (current.status === 'draft' && !current.provisioning) {
             current = await this.repository.change(current, {$set: {provisioning: true}});

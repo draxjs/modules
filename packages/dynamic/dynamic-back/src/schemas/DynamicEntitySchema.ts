@@ -5,6 +5,7 @@ import {
     objectIdPattern, supportsDynamicIndex, supportsDynamicUnique,
 } from '@drax/dynamic-share';
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share';
+import {parseDynamicSchema} from './parseDynamicSchema.js';
 
 const reserved = new Set([
     ...Object.getOwnPropertyNames(Object.prototype),
@@ -12,10 +13,14 @@ const reserved = new Set([
     'tenant', 'createdAt', 'updatedAt', 'id', 'schema', 'collection', 'db', 'errors',
     'isNew', 'save', 'model', 'init', 'validate', 'invalidate', 'get', 'set', 'toObject',
 ]);
-const fieldName = z.string().max(64).regex(/^[a-zA-Z][a-zA-Z0-9_]*$/)
+const fieldName = z.string().max(64, 'validation.dynamic_field_name_length')
+    .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, 'validation.dynamic_field_name')
     .refine(value => !reserved.has(value), 'validation.dynamic_field_name');
-const label = z.string().trim().min(1).max(160);
+const label = z.string({error: issue => issue.input == null ? 'validation.required' : undefined})
+    .trim().min(1, 'validation.required').max(160, 'validation.dynamic_label_length');
 const fieldTypes = Object.keys(dynamicFieldTypes) as DynamicFieldType[];
+const fieldLength = z.number('validation.dynamic_field_length')
+    .int('validation.dynamic_field_length').nonnegative('validation.dynamic_field_length').optional();
 
 function hasPresentation(field: DynamicField): boolean {
     return field.column || field.searchable || field.filterable || field.sortable || field.groupable ||
@@ -34,16 +39,17 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
     return z.array(z.strictObject({
         name: fieldName,
         label,
-        type: z.enum(fieldTypes),
+        type: z.enum(fieldTypes, 'validation.dynamic_field_type'),
         required: z.boolean().default(false),
         unique: z.boolean().default(false),
         indexed: z.boolean().default(false),
-        dateFormat: z.enum(dynamicDateFormats).optional(),
+        dateFormat: z.enum(dynamicDateFormats, 'validation.dynamic_date_format').optional(),
         default: z.json().optional(),
-        options: z.array(z.string().min(1).max(200)).min(1).max(100).optional(),
-        fields: depth < 4 ? fieldsSchema(depth + 1).optional() : z.never().optional(),
-        minLength: z.number().int().nonnegative().optional(),
-        maxLength: z.number().int().nonnegative().optional(),
+        options: z.array(z.string().min(1, 'validation.required').max(200, 'validation.dynamic_option_length'))
+            .min(1, 'validation.required').max(100, 'validation.dynamic_options_limit').optional(),
+        fields: depth < 4 ? fieldsSchema(depth + 1).optional() : z.never('validation.dynamic_field_depth').optional(),
+        minLength: fieldLength,
+        maxLength: fieldLength,
         min: z.number().optional(),
         max: z.number().optional(),
         column: z.boolean().default(false),
@@ -51,7 +57,7 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
         filterable: z.boolean().default(false),
         sortable: z.boolean().default(false),
         groupable: z.boolean().default(false),
-    })).max(100).superRefine((fields, context) => {
+    })).max(100, 'validation.dynamic_fields_limit').superRefine((fields, context) => {
         const names = new Set<string>();
         fields.forEach((field, index) => {
             const issue = (key: string, message = 'validation.dynamic_field_option') =>
@@ -88,14 +94,14 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
     });
 }
 
-const collectionName = z.string({error: issue => issue.input == null ? 'validation.required' : undefined})
+const collectionName = z.string({error: issue => issue.input == null ? 'validation.required' : 'validation.dynamic_collection'})
     .trim().min(1, {error: 'validation.required', abort: true})
     .max(100, 'validation.dynamic_collection');
 
 export const DynamicPhysicalCollectionSchema = collectionName.regex(collectionPattern, 'validation.dynamic_collection');
 
 export const DynamicEntitySchema = z.strictObject({
-    identifier: z.string().max(64).regex(identifierPattern, 'validation.dynamic_identifier_format'),
+    identifier: z.string().max(64, 'validation.dynamic_identifier_length').regex(identifierPattern, 'validation.dynamic_identifier_format'),
     label,
     description: z.string().optional(),
     tags: z.array(z.string()).optional(),
@@ -110,10 +116,21 @@ export const DynamicEntityUpdateSchema = DynamicEntitySchema.extend({
 });
 
 export const DynamicEntityInputSchema = DynamicEntityUpdateSchema.extend({
-    tenant: z.string().regex(objectIdPattern, 'validation.dynamic_tenant').nullish(),
+    tenant: z.string('validation.dynamic_tenant').regex(objectIdPattern, 'validation.dynamic_tenant').nullish(),
 });
 
 export const PublishDynamicEntitySchema = DynamicEntitySchema.extend({
     collection: DynamicPhysicalCollectionSchema,
     fields: DynamicEntitySchema.shape.fields.refine(fields => fields.length > 0, 'validation.required'),
 });
+
+export function parseDynamicEntitySchema<T>(schema: z.ZodType<T>, input: unknown): T {
+    return parseDynamicSchema(schema, input, {
+        error: issue => {
+            if (issue.code === 'unrecognized_keys') return 'validation.dynamic_unknown_fields';
+            if (issue.code === 'invalid_type' && issue.input === undefined) return 'validation.required';
+            if (issue.path?.includes('default')) return 'validation.dynamic_default';
+            return 'validation.invalid';
+        },
+    });
+}

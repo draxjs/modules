@@ -75,6 +75,32 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         return response.json();
     }
 
+    it('returns translation keys for invalid entity definitions and nested fields', async () => {
+        const invalidLabels = await request('POST', path, 'admin', {
+            ...definition, label: '   ', fields: [
+                {name: 'details', label: 'Details', type: 'object', fields: [{...config[0], label: ''}]},
+            ],
+        }, 422);
+        assert.deepEqual(invalidLabels.inputErrors, [
+            {field: 'label', reason: 'validation.required'},
+            {field: 'fields.0.fields.0.label', reason: 'validation.required'},
+        ]);
+
+        const invalid = await request('POST', path, 'admin', {
+            ...definition, identifier: 'a'.repeat(65), label: 'A'.repeat(161), tags: [1], fields: [
+                {...config[0], name: 'invalid-name', minLength: -1, dateFormat: 'other'},
+            ],
+        }, 422);
+        assert.deepEqual(invalid.inputErrors, [
+            {field: 'identifier', reason: 'validation.dynamic_identifier_length'},
+            {field: 'label', reason: 'validation.dynamic_label_length'},
+            {field: 'tags.0', reason: 'validation.invalid'},
+            {field: 'fields.0.name', reason: 'validation.dynamic_field_name'},
+            {field: 'fields.0.dateFormat', reason: 'validation.dynamic_date_format'},
+            {field: 'fields.0.minLength', reason: 'validation.dynamic_field_length'},
+        ]);
+    });
+
     it('reserves its collection and recovers interrupted publication', async () => {
         await request('POST', path, 'a', definition, 403);
         await request('POST', path, 'admin', {...definition, fields: [...config, config[0]]}, 422);
@@ -88,7 +114,6 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.deepEqual(invalid.inputErrors, [{field: 'collection', reason: 'validation.dynamic_collection'}]);
         const description = 'Order processing instructions.\n' + 'Keep the original receipt. '.repeat(30);
         const tags = ['sales', 'operations'];
-        await request('POST', path, 'admin', {...definition, tags: [1]}, 422);
         const dto = await request('POST', path, 'admin', {...definition, description, tags});
         assert.equal(dto.collection, 'dynamic_global_orders');
         assert.equal(dto.description, description);
