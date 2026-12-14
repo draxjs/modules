@@ -130,6 +130,21 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
     <template #item.status="{item}">
       <v-chip size="small">{{ t('dynamicentity.status.' + (item as DynamicEntity).status) }}</v-chip>
     </template>
+    <template #item.tags="{value}">
+      <div v-if="Array.isArray(value) && value.length" class="d-flex flex-wrap ga-1 py-1">
+        <v-chip v-for="(tag, index) in value" :key="index" size="small" :text="tag" />
+      </div>
+    </template>
+    <template #item.description="{value}">
+      <v-tooltip v-if="value" :text="value" location="top" max-width="420"
+                 content-class="dynamic-entity-description-tooltip">
+        <template #activator="{props}">
+          <span v-bind="props" class="dynamic-entity-description d-inline-block text-truncate" tabindex="0">
+            {{ value }}
+          </span>
+        </template>
+      </v-tooltip>
+    </template>
     <template #item.actions="{item}">
       <dynamic-entity-api-dialog :tenant-slug="(item as DynamicEntity).tenantSlug" :identifier="(item as DynamicEntity).identifier" :label="(item as DynamicEntity).label"
                                  :fields="(item as DynamicEntity).fields" :status="(item as DynamicEntity).status" />
@@ -184,6 +199,16 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
 </template>
 
 <style scoped>
+.dynamic-entity-description {
+  max-inline-size: min(18rem, 55vw);
+  vertical-align: middle;
+}
+
+:global(.dynamic-entity-description-tooltip) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .validation-errors {
   max-height: min(22vh, 12rem);
   overflow-y: auto;

@@ -35,8 +35,12 @@ export class DynamicEntityCrud extends EntityCrud {
 
     get createFields() { return this.fields.filter(field => field.name !== 'status'); }
     get headers(): IEntityCrudHeader[] {
-        return this.fields.filter(field => !['description', 'tags', 'fields'].includes(field.name))
+        return this.fields.filter(field => !['fields'].includes(field.name))
             .map(field => ({key: field.name, title: field.label, sortable: !['collection', 'tenant'].includes(field.name)}));
+    }
+
+    get selectedHeaders(): string[] {
+        return super.selectedHeaders.filter(key => !['tags', 'description'].includes(key));
     }
 
     get filters() { return []; }
