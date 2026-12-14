@@ -70,7 +70,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <h1 class="text-h5 ma-3">{{ entity.metadata.label }}</h1>
+  <header class="ma-3">
+    <h1 class="text-h5">{{ entity.metadata.label }}</h1>
+    <p v-if="entity.metadata.description?.trim()" class="mt-1 text-body-2 text-medium-emphasis text-pre-wrap text-break">
+      {{ entity.metadata.description }}
+    </p>
+  </header>
   <crud class="dynamic-record-crud" :entity="entity">
     <template #toolbar>
       <dynamic-entity-api-dialog :tenant-slug="entity.metadata.tenantSlug" :identifier="entity.metadata.identifier" :label="entity.metadata.label"

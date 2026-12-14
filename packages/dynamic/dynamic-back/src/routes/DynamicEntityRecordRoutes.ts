@@ -7,6 +7,7 @@ import {DynamicEntityServiceFactory} from '../factory/services/DynamicEntityServ
 import {DynamicEntityRecordServiceFactory} from '../factory/services/DynamicEntityRecordServiceFactory.js';
 import type {DynamicEntityRecordController, DynamicRecordRequest} from '../controllers/DynamicEntityRecordController.js';
 import {DynamicEntityRecordPermissions} from '../permissions/DynamicEntityRecordPermissions.js';
+import {DynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
 import {dateIntervalSchema} from '../schemas/DynamicRecordQuery.js';
 
 const object = z.looseObject({});
@@ -19,7 +20,7 @@ const importResponse = z.object({
     time: z.number(), message: z.string(), url: z.string(), fileName: z.string(),
 });
 const catalogItem = z.object({identifier: z.string(), label: z.string(), tenantSlug: z.string()});
-const metadata = catalogItem.extend({fields: list, permissions: z.object({
+const metadata = catalogItem.extend({description: DynamicEntitySchema.shape.description, fields: list, permissions: z.object({
     view: z.boolean(), create: z.boolean(), update: z.boolean(), delete: z.boolean(), deleteAll: z.boolean(),
 })});
 const limit = z.coerce.number().int().min(1).max(10000);
@@ -106,8 +107,8 @@ export async function DynamicEntityRecordRoutes(fastify: FastifyInstance) {
         try {
             const {req, tenant} = scope(request, View);
             const key = parseRequest(z.object({tenantSlug, identifier}), req.params);
-            const {label, fields} = await definitions.published(key.tenantSlug, key.identifier, tenant);
-            return {...key, label, fields, permissions: {
+            const {label, description, fields} = await definitions.published(key.tenantSlug, key.identifier, tenant);
+            return {...key, label, description, fields, permissions: {
                 view: true, create: req.rbac.hasPermission(Create),
                 update: req.rbac.hasPermission(Update), delete: req.rbac.hasPermission(Delete),
                 deleteAll: req.rbac.hasPermission(DeleteAll),

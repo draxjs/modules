@@ -93,7 +93,7 @@ export interface DynamicEntity extends DynamicEntityInput {
     updatedAt: string;
 }
 
-export type DynamicEntityMetadata = Pick<DynamicEntity, 'identifier' | 'label' | 'fields' | 'tenantSlug'> & {
+export type DynamicEntityMetadata = Pick<DynamicEntity, 'identifier' | 'label' | 'description' | 'fields' | 'tenantSlug'> & {
     permissions: {
         view: boolean;
         create: boolean;

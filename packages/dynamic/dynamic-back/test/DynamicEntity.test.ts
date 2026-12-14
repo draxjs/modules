@@ -116,6 +116,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const indexes = await mongoose.connection.db.collection('dynamic_global_orders').indexes();
         assert(indexes.some(index => index.key.tenant === 1));
         const meta = await request('GET', path + '/global/orders/metadata');
+        assert.equal(meta.description, description);
         assert.equal(meta.collection, undefined);
         assert.equal(meta.permissions.create, true);
     });
