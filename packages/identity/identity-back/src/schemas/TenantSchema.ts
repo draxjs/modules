@@ -4,7 +4,7 @@ const TenantBaseSchema = object({
     name: string({ error: "validation.required" })
         .min(1, "validation.required"),
         //.regex(/^[A-Z]/, "validation.startWithUpperCase"),
-    active: boolean().optional(),
+    active: boolean().optional().default(true),
 })
 
 

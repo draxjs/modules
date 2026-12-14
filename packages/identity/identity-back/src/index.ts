@@ -30,6 +30,13 @@ import {UserApiKeyRoutes} from "./routes/UserApiKeyRoutes.js";
 import {UserSessionRoutes} from "./routes/UserSessionRoutes.js";
 import {UserLoginFailRoutes} from "./routes/UserLoginFailRoutes.js";
 
+import UserController from "./controllers/UserController.js";
+import RoleController from "./controllers/RoleController.js";
+import TenantController from "./controllers/TenantController.js";
+import UserApiKeyController from "./controllers/UserApiKeyController.js";
+import UserSessionController from "./controllers/UserSessionController.js";
+import UserLoginFailController from "./controllers/UserLoginFailController.js";
+
 import AuthUtils from "./utils/AuthUtils.js";
 import {jwtMiddleware} from "./middleware/jwtMiddleware.js";
 import {rbacMiddleware} from "./middleware/rbacMiddleware.js";
@@ -164,6 +171,14 @@ export {
     UserApiKeyRoutes,
     UserSessionRoutes,
     UserLoginFailRoutes,
+
+    //Controllers
+    UserController,
+    RoleController,
+    TenantController,
+    UserApiKeyController,
+    UserSessionController,
+    UserLoginFailController,
 
     AuthUtils,
 
