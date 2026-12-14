@@ -10,15 +10,19 @@ const router = useRouter()
 
 const {mobile} = useDisplay()
 const auth = useAuth()
-const valueModel = defineModel<boolean>()
+const valueModel = defineModel<boolean>({default: false})
 
-
+function logout() {
+  valueModel.value = false
+  return auth.logout()
+}
 </script>
 
 <template>
   <v-navigation-drawer
       v-model="valueModel"
       :location="mobile ? 'top' : 'right'"
+      disable-resize-watcher
   >
 
     <template v-if="auth.isAuthenticated()">
@@ -44,7 +48,7 @@ const valueModel = defineModel<boolean>()
         </v-list-item>
 
         <v-list-item
-            @click="auth.logout()"
+            @click="logout"
             prepend-icon="mdi-logout"
             :title="t('user.action.logout')"
         >

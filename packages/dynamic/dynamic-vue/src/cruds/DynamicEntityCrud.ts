@@ -27,8 +27,8 @@ export class DynamicEntityCrud extends EntityCrud {
             {name: 'tenant', label: 'tenant', type: 'string', default: null, md: 6},
             {name: 'collection', label: 'collection', type: 'string', default: '', md: 6},
             {name: 'status', label: 'status', type: 'string', default: 'draft', readonly: true, md: 6},
+            {name: 'tags', label: 'tags', type: 'array.string', default: [], md:6},
             {name: 'description', label: 'description', type: 'longString', default: '', rows: 4},
-            {name: 'tags', label: 'tags', type: 'array.string', default: []},
             {name: 'fields', label: 'fields', type: 'array.object', default: []},
         ];
     }
