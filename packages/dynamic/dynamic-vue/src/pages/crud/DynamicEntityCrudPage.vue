@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
+import {formatDateTime} from '@drax/common-front'
 import {Crud, useCrud, useCrudStore, useInputErrorI18n} from '@drax/crud-vue'
 import {TenantCrud, useAuth, useAuthStore} from '@drax/identity-vue'
 import {dynamicGlobalScope, dynamicScopedCollectionPrefix, normalizeDynamicTenantName} from '@drax/dynamic-share'
@@ -12,15 +13,17 @@ import DynamicEntityActions from '../../components/DynamicEntityActions.vue'
 import {useDynamicTenant} from '../../composables/useDynamicTenant'
 
 const entity = new DynamicEntityCrud(() => canChooseTenant.value)
-// Add Tenant to existing column preferences once, then let Crud manage visibility.
+// Add new default columns to existing preferences once.
 try {
   const columnsKey = 'crud_visible_columns_' + entity.name.toLowerCase()
-  const migrationKey = columnsKey + '_tenant_added'
-  if (!localStorage.getItem(migrationKey)) {
-    const stored = localStorage.getItem(columnsKey)
-    const columns = stored ? JSON.parse(stored) : null
-    if (Array.isArray(columns) && !columns.includes('tenant')) {
-      localStorage.setItem(columnsKey, JSON.stringify([...columns, 'tenant']))
+  const stored = localStorage.getItem(columnsKey)
+  const columns = stored ? JSON.parse(stored) : null
+  for (const [column, suffix] of [['tenant', 'tenant_added'], ['createdAt', 'created_at_added']]) {
+    const migrationKey = `${columnsKey}_${suffix}`
+    if (localStorage.getItem(migrationKey)) continue
+    if (Array.isArray(columns) && columns.length > 0 && !columns.includes(column)) {
+      columns.push(column)
+      localStorage.setItem(columnsKey, JSON.stringify(columns))
     }
     localStorage.setItem(migrationKey, 'true')
   }
@@ -31,7 +34,7 @@ try {
 const {operation, dialog, doPaginate, onDelete} = useCrud(entity)
 const pending = ref(false)
 const error = ref('')
-const {t, te} = useI18n()
+const {t, te, locale} = useI18n()
 const store = useCrudStore(entity.name)
 const {inputErrorsI18n} = useInputErrorI18n(entity)
 const authStore = useAuthStore()
@@ -129,6 +132,12 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
     </template>
     <template #item.status="{item}">
       <v-chip size="small">{{ t('dynamicentity.status.' + (item as DynamicEntity).status) }}</v-chip>
+    </template>
+    <template #item.createdAt="{value}">
+      {{ formatDateTime(value, locale) }}
+    </template>
+    <template #item.updatedAt="{value}">
+      {{ formatDateTime(value, locale) }}
     </template>
     <template #item.tags="{value}">
       <div v-if="Array.isArray(value) && value.length" class="d-flex flex-wrap ga-1 py-1">

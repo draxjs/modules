@@ -110,7 +110,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Draft', published: 'Published', archived: 'Archived'},
             field: {
                 identifier: 'Identifier', label: 'Label', collection: 'MongoDB collection', fields: 'Fields',
-                description: 'Description', tags: 'Tags',
+                description: 'Description', tags: 'Tags', createdAt: 'Created at', updatedAt: 'Updated at',
                 tenant: 'Tenant', status: 'Status', name: 'Field name', type: 'Type', dateFormat: 'Date format', indexed: 'Index', default: 'Default value (JSON)',
                 options: 'Allowed values', minLength: 'Minimum length', maxLength: 'Maximum length',
                 min: 'Minimum', max: 'Maximum', required: 'Required', unique: 'Unique', column: 'Show as column',
@@ -260,7 +260,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Borrador', published: 'Publicada', archived: 'Archivada'},
             field: {
                 identifier: 'Identificador', label: 'Nombre visible', collection: 'Colección MongoDB', fields: 'Campos',
-                description: 'Descripción', tags: 'Etiquetas',
+                description: 'Descripción', tags: 'Etiquetas', createdAt: 'Fecha de creación', updatedAt: 'Fecha de actualización',
                 tenant: 'Tenant', status: 'Estado', name: 'Nombre del campo', type: 'Tipo', dateFormat: 'Formato de fecha', indexed: 'Indexar', default: 'Valor por defecto (JSON)',
                 options: 'Valores permitidos', minLength: 'Longitud mínima', maxLength: 'Longitud máxima',
                 min: 'Mínimo', max: 'Máximo', required: 'Obligatorio', unique: 'Único', column: 'Mostrar como columna',
