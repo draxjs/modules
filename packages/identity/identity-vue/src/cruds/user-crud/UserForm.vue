@@ -5,6 +5,7 @@ import {useI18nValidation} from "@drax/common-vue";
 import RoleCombobox from "../../combobox/RoleCombobox.vue";
 import TenantCombobox from "../../combobox/TenantCombobox.vue";
 import {useAuth} from "../../composables/useAuth";
+import {useAuthStore} from "../../stores/AuthStore";
 import {useI18n} from "vue-i18n";
 import {useIdentityCrudStore} from "../../stores/IdentityCrudStore";
 import PasswordPolicyInput from "../../components/PasswordPolicy/PasswordPolicyInput.vue";
@@ -12,6 +13,7 @@ import PasswordPolicyInput from "../../components/PasswordPolicy/PasswordPolicyI
 const {$ta} = useI18nValidation()
 const {t, te} = useI18n()
 const {hasPermission} = useAuth()
+const authStore = useAuthStore()
 
 
 const valueModel = defineModel({type: [Object]})
@@ -28,8 +30,10 @@ const enablePassword = store.operation === 'create'
 const valid = ref()
 const formRef = ref()
 
-// Add this computed property
-const isTenantEnabled = computed(() => import.meta.env.VITE_DRAX_TENANT === 'ENABLE')
+const isTenantEnabled = import.meta.env.VITE_DRAX_TENANT === 'ENABLE'
+const creationTenant = computed(() => isTenantEnabled && store.operation === 'create'
+    ? authStore.authUser?.tenant
+    : undefined)
 
 
 async function submit() {
@@ -42,7 +46,8 @@ async function submit() {
 
   await formRef.value.validate()
   if (valid.value) {
-    emit('submit', valueModel.value)
+    const tenant = creationTenant.value
+    emit('submit', tenant ? {...valueModel.value, tenant: tenant._id} : valueModel.value)
   } else {
     console.log('Invalid form')
   }
@@ -177,8 +182,19 @@ function confirmPasswordRule(value: string) {
           </v-col>
 
           <v-col cols="12">
+            <v-select
+                v-if="creationTenant"
+                :model-value="creationTenant._id"
+                :items="[creationTenant]"
+                item-title="name"
+                item-value="_id"
+                :label="t('user.field.tenant')"
+                :variant="variant"
+                :error-messages="$ta(store.inputErrors?.tenant)"
+                readonly
+            />
             <TenantCombobox
-                v-if="isTenantEnabled && hasPermission('tenant:manage')"
+                v-else-if="isTenantEnabled && hasPermission('tenant:manage')"
                 v-model="valueModel.tenant"
                 :label="t('user.field.tenant')"
                 :variant="variant"
