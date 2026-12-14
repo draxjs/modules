@@ -1,6 +1,7 @@
 import {ITenant, ITenantBase} from '@drax/identity-share'
 import {ITenantRepository} from '../../interfaces/ITenantRepository'
 import type {SqliteTableField} from "@drax/common-back";
+import type {IDraxFieldFilter} from "@drax/crud-share";
 import {AbstractSqliteRepository} from "@drax/crud-back";
 
 class TenantSqliteRepository extends AbstractSqliteRepository<ITenant,ITenantBase,ITenantBase> implements ITenantRepository{
@@ -42,6 +43,12 @@ class TenantSqliteRepository extends AbstractSqliteRepository<ITenant,ITenantBas
 
     async prepareData(data: ITenantBase) {
         if (data.active === undefined) delete data.active;
+    }
+
+    async fetchActive(tenantId?: string): Promise<ITenant[]> {
+        const filters: IDraxFieldFilter[] = [{field: 'active', operator: 'eq', value: 1}]
+        if (tenantId) filters.push({field: '_id', operator: 'eq', value: tenantId})
+        return this.find({filters, limit: -1})
     }
 
     async findByName(name: string): Promise<ITenant | null>{

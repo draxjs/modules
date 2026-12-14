@@ -4,6 +4,7 @@ interface ITenantRepository extends IDraxCrudRepository<ITenant,ITenantBase,ITen
     findById(id: string): Promise<ITenant | null>;
     findByName(name: string): Promise<ITenant | null>;
     fetchAll(): Promise<ITenant[]>;
+    fetchActive(tenantId?: string): Promise<ITenant[]>;
 }
 
 export {ITenantRepository}

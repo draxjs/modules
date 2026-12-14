@@ -121,6 +121,11 @@ describe('Tenant SQLite name uniqueness', () => {
         reopened.build();
         expect(db.prepare('SELECT _id, name, createdAt, updatedAt FROM tenants ORDER BY _id').all()).toEqual(before);
         expect(await reopened.findById('legacy')).toMatchObject({active: true});
+        const inactive = await reopened.create({name: 'Inactive Company', active: false});
+        expect(await reopened.fetchActive()).toHaveLength(2);
+        expect(await reopened.fetchActive('legacy')).toMatchObject([{_id: 'legacy', active: true}]);
+        expect(await reopened.fetchActive(inactive._id)).toEqual([]);
+        expect(await reopened.fetchAll()).toHaveLength(3);
         await expect(reopened.create({name: 'Company'})).rejects.toMatchObject(uniqueError('Company'));
         // The database, not a repository pre-check, must enforce uniqueness for every writer.
         expect(() => db.prepare('INSERT INTO tenants (_id, name) VALUES (?, ?)').run('raw', 'Company'))

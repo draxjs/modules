@@ -18,12 +18,11 @@ class TenantController extends AbstractFastifyController<ITenant, ITenantBase, I
     async all(request, reply) {
         try {
             request.rbac.assertPermission(this.permission.View)
-            const tenants = (await this.service.fetchAll()).filter(tenant => tenant.active !== false)
-            if(request.rbac.getAuthUser.tenantId && !request.rbac.hasPermission(UserPermissions.SwitchTenant)){
-                return tenants.filter(t => t._id.toString() === request.rbac.getAuthUser.tenantId)
-            }else{
-                return tenants
+            const {tenantId} = request.rbac.getAuthUser
+            if (tenantId && !request.rbac.hasPermission(UserPermissions.SwitchTenant)) {
+                return await this.service.fetchActive(tenantId)
             }
+            return await this.service.fetchActive()
         } catch (e) {
             console.error(e)
             if (e instanceof ValidationError) {

@@ -89,6 +89,10 @@ class TenantService extends AbstractService<ITenant,ITenantBase,ITenantBase> {
 
     }
 
+    async fetchActive(tenantId?: string): Promise<ITenant[]> {
+        return this._repository.fetchActive(tenantId)
+    }
+
     async search(value: any, limit=1000, filters=[]): Promise<ITenant[]> {
         const tenants: ITenant[] = await this._repository.search(value, limit,filters);
         return tenants;

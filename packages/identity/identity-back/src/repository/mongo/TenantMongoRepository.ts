@@ -2,7 +2,7 @@ import {TenantModel} from "../../models/TenantModel.js";
 import {ITenantRepository} from '../../interfaces/ITenantRepository'
 import {mongoose, MongooseSort, MongooseQueryFilter} from "@drax/common-back";
 import {Cursor} from "mongoose";
-import {IDraxFindOptions} from "@drax/crud-share";
+import {IDraxFieldFilter, IDraxFindOptions} from "@drax/crud-share";
 import {ITenant, ITenantBase} from "@drax/identity-share";
 import {AbstractMongoRepository} from "@drax/crud-back";
 
@@ -12,6 +12,13 @@ class TenantMongoRepository extends AbstractMongoRepository<ITenant, ITenantBase
     protected _searchFields: string[] = ['name']
     protected _populateFields: string[] = []
     protected _lean: boolean = true
+
+    async fetchActive(tenantId?: string): Promise<ITenant[]> {
+        // Existing documents without an active field are active by default.
+        const filters: IDraxFieldFilter[] = [{field: 'active', operator: 'ne', value: false}]
+        if (tenantId) filters.push({field: '_id', operator: 'eq', value: tenantId})
+        return this.find({filters})
+    }
 
 
     async findByName(name: string): Promise<ITenant | null> {
