@@ -46,7 +46,7 @@ class RefreshTokenService {
         const record = await this.repository.find(tokenHash);
         if (!record || record.expiresAt <= Date.now()) throw new BadCredentialsError();
         const user = await this.users.findByIdWithPassword(record.userId);
-        if (!user || !user.active || !user.role?._id || !user.password || this.hash(user.password) !== record.passwordFingerprint) {
+        if (!user || !user.active || user.tenant?.active === false || !user.role?._id || !user.password || this.hash(user.password) !== record.passwordFingerprint) {
             await this.repository.revoke(tokenHash);
             throw new BadCredentialsError();
         }

@@ -119,7 +119,8 @@ describe('Tenant SQLite name uniqueness', () => {
         tenants.build();
         const reopened = repository();
         reopened.build();
-        expect(db.prepare('SELECT * FROM tenants ORDER BY _id').all()).toEqual(before);
+        expect(db.prepare('SELECT _id, name, createdAt, updatedAt FROM tenants ORDER BY _id').all()).toEqual(before);
+        expect(await reopened.findById('legacy')).toMatchObject({active: true});
         await expect(reopened.create({name: 'Company'})).rejects.toMatchObject(uniqueError('Company'));
         // The database, not a repository pre-check, must enforce uniqueness for every writer.
         expect(() => db.prepare('INSERT INTO tenants (_id, name) VALUES (?, ?)').run('raw', 'Company'))
@@ -136,7 +137,7 @@ describe('Tenant SQLite name uniqueness', () => {
         const tenants = repository();
         expect(() => tenants.build()).toThrow(/duplicate names.*SELECT.*GROUP BY.*Resolve these duplicates manually/s);
         expect(() => tenants.build()).toThrow(/No tenants were deleted or renamed/);
-        expect(db.prepare('SELECT * FROM tenants ORDER BY _id').all()).toEqual(before);
+        expect(db.prepare('SELECT _id, name, createdAt, updatedAt FROM tenants ORDER BY _id').all()).toEqual(before);
         expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'tenants_name_unique'").get()).toBeUndefined();
         db.prepare('UPDATE tenants SET name = ? WHERE _id = ?').run('Resolved manually', 'b');
         expect(() => tenants.build()).not.toThrow();

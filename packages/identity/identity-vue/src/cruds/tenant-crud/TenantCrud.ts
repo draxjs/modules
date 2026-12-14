@@ -33,7 +33,8 @@ class TenantCrud extends EntityCrud implements IEntityCrud {
   get headers():IEntityCrudHeader[] {
     return [
         //{title: 'id',key:'_id', align: 'start'},
-        {title: 'name',key:'name', align: 'start'}
+        {title: 'name',key:'name', align: 'start'},
+        {title: 'active', key: 'active', align: 'start'}
     ]
   }
 
@@ -55,7 +56,8 @@ class TenantCrud extends EntityCrud implements IEntityCrud {
 
   get fields(): IEntityCrudField[]{
     return [
-        {name: 'name', type: 'string', label: 'name', default:'', prependInnerIcon:'mdi-text-short'  }
+        {name: 'name', type: 'string', label: 'name', default:'', prependInnerIcon:'mdi-text-short'  },
+        {name: 'active', type: 'boolean', label: 'active', default: true}
     ]
   }
 

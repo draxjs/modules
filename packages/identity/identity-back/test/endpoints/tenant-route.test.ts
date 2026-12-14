@@ -1,5 +1,5 @@
 import {describe, it, beforeAll, afterAll, expect} from "vitest"
-import TenantRoute from "../../src/routes/TenantRoutes";
+import {RoleServiceFactory, TenantModel, UserServiceFactory} from "@drax/identity-back";
 import TestSetup from "../setup/TestSetup";
 
 
@@ -359,6 +359,59 @@ describe("Tenant Route Test", function () {
         expect(findByResult.some(tenant => tenant.name === "FieldTenantA")).toBe(true);
         expect(findByResult.some(tenant => tenant.name === "FieldTenantB")).toBe(false);
         expect(findByResult.some(tenant => tenant.name === "FieldTenantC")).toBe(false);
+    })
+
+    it("blocks login for an inactive tenant and filters only the all endpoint", async () => {
+        const {accessToken} = await testSetup.rootUserLogin()
+        const headers = {Authorization: `Bearer ${accessToken}`}
+        const app = testSetup.fastifyInstance
+        const name = "TenantStatusCurrent"
+        const created = await app.inject({method: 'POST', url: '/api/tenants', payload: {name}, headers})
+        expect(created.statusCode).toBe(200)
+        expect(created.json()).toMatchObject({name, active: true})
+        const tenantId = created.json()._id
+        const legacy = await TenantModel.collection.insertOne({
+            name: "TenantStatusLegacy", createdAt: new Date(), updatedAt: new Date()
+        })
+
+        const role = await RoleServiceFactory().create({name: "TenantStatusViewer", permissions: ['tenant:view']})
+        const credentials = {username: 'tenantstatususer', password: 'TenantStatus-42!'}
+        await UserServiceFactory().create({
+            ...credentials, name: "Tenant Status User", email: 'tenantstatus@example.test',
+            active: true, phone: '', role: role._id.toString(), tenant: tenantId
+        })
+        const login = () => app.inject({method: 'POST', url: '/api/auth/login', payload: credentials})
+        const loginWhileActive = await login()
+        expect(loginWhileActive.statusCode).toBe(200)
+        const scopedHeaders = {Authorization: `Bearer ${loginWhileActive.json().accessToken}`}
+        const scopedAll = () => app.inject({method: 'GET', url: '/api/tenants/all', headers: scopedHeaders})
+        expect((await scopedAll()).json()).toMatchObject([{_id: tenantId, active: true}])
+
+        const update = (payload: {name: string, active?: boolean}) =>
+            app.inject({method: 'PUT', url: `/api/tenants/${tenantId}`, payload, headers})
+        const disabled = await update({name, active: false})
+        expect(disabled.statusCode).toBe(200)
+        expect(disabled.json().active).toBe(false)
+        expect((await update({name})).json().active).toBe(false)
+        const denied = await login()
+        expect(denied.statusCode).toBe(401)
+        expect(denied.json().message).toBe('error.badCredentials')
+        expect((await scopedAll()).json()).toEqual([])
+
+        const all = await app.inject({method: 'GET', url: '/api/tenants/all', headers})
+        expect(all.statusCode, all.body).toBe(200)
+        expect(all.json()).toContainEqual(expect.objectContaining({_id: legacy.insertedId.toString(), active: true}))
+        expect(all.json()).not.toContainEqual(expect.objectContaining({_id: tenantId}))
+
+        const page = await app.inject({method: 'GET', url: '/api/tenants?search=TenantStatus', headers})
+        expect(page.statusCode, page.body).toBe(200)
+        expect(page.json().items).toEqual(expect.arrayContaining([
+            expect.objectContaining({_id: tenantId, active: false}),
+            expect.objectContaining({_id: legacy.insertedId.toString(), active: true})
+        ]))
+
+        expect((await update({name, active: true})).json().active).toBe(true)
+        expect((await login()).statusCode).toBe(200)
     })
 
     it("should handle error responses correctly when tenant is not found", async () => {

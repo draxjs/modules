@@ -8,8 +8,18 @@ import {PaginateModel} from "mongoose";
 
 const TenantMongoSchema = new Schema<ITenant>({
     name: {type: String, unique: true, required: true, index: true,},
+    active: {type: Boolean, required: true, default: true},
     custom: {type: Object, unique: false, required: false, index: false,},
 }, {timestamps: true, toJSON: {  virtuals: true}, toObject: { virtuals: true}});
+
+// Lean queries skip Mongoose defaults, including for tenants populated during login.
+TenantMongoSchema.post(['find', 'findOne'], function (result: ITenant | ITenant[] | null) {
+    const projection = this.projection();
+    if (!result || !this.mongooseOptions().lean || (projection && Object.keys(projection).length > 0)) return;
+    for (const tenant of Array.isArray(result) ? result : [result]) {
+        tenant.active ??= true;
+    }
+});
 
 
 TenantMongoSchema.virtual("id").get(function () {

@@ -21,7 +21,7 @@ class TenantGqlProvider implements ITenantProvider {
     }
 
     get gqlFields(){
-        return `id name createdAt updatedAt`
+        return `id name active createdAt updatedAt`
     }
 
 

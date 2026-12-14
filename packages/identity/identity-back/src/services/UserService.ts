@@ -52,7 +52,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
     async auth(username: string, password: string, {userAgent, ip}, rememberMe: boolean = false) {
         let user = null
         user = await this.findByUsernameWithPassword(username)
-        if (user && user.active && AuthUtils.checkPassword(password, user.password)) {
+        if (user && user.active && user.tenant?.active !== false && AuthUtils.checkPassword(password, user.password)) {
 
             const {sessionUUID, ...refresh} = await this.generateSession(user, userAgent, ip, rememberMe);
 
@@ -116,7 +116,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
             user = await this._repository.findByIdWithPassword(user._id.toString())
         }
 
-        if (user && user.active) {
+        if (user && user.active && user.tenant?.active !== false) {
             const {sessionUUID, ...refresh} = await this.generateSession(user, userAgent, ip, rememberMe);
 
 

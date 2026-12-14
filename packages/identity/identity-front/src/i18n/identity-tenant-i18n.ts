@@ -8,7 +8,8 @@ const messages = {
             current: 'Current Tenant',
             field:{
                 id: 'ID',
-                name: 'Name'
+                name: 'Name',
+                active: 'Active'
             }
         }
     },
@@ -21,7 +22,8 @@ const messages = {
             current: 'Tenant actual',
             field:{
                 id: 'ID',
-                name: 'Nombre'
+                name: 'Nombre',
+                active: 'Activo'
             }
         }
     }

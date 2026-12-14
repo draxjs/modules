@@ -9,11 +9,12 @@ class TenantSqliteRepository extends AbstractSqliteRepository<ITenant,ITenantBas
     protected tableName: string = 'tenants';
     protected dataBaseFile: string;
     protected searchFields: string[] = [];
-    protected booleanFields: string[] = [];
+    protected booleanFields: string[] = ['active'];
     protected identifier: string = '_id';
     protected populateFields = []
     protected tableFields: SqliteTableField[] = [
         {name: "name", type: "TEXT", unique: false, primary: false},
+        {name: "active", type: "INTEGER", unique: false, primary: false, custom: "NOT NULL DEFAULT 1"},
         {name: "createdAt", type: "TEXT", unique: false, primary: false},
         {name: "updatedAt", type: "TEXT", unique: false, primary: false},
     ]
@@ -39,8 +40,13 @@ class TenantSqliteRepository extends AbstractSqliteRepository<ITenant,ITenantBas
         }
     }
 
+    async prepareData(data: ITenantBase) {
+        if (data.active === undefined) delete data.active;
+    }
+
     async findByName(name: string): Promise<ITenant | null>{
         const tenant = this.db.prepare(`SELECT * FROM ${this.tableName} WHERE name = ?`).get(name);
+        if (tenant) await this.decorate(tenant);
         return tenant
     }
 

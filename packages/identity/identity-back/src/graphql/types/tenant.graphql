@@ -1,6 +1,7 @@
 type Tenant {
     id: ID!
     name: String
+    active: Boolean!
     createdAt: Date
     updatedAt: Date
 }
@@ -21,6 +22,7 @@ type Query{
 
 input TenantInput{
     name: String
+    active: Boolean
 }
 
 type Mutation{

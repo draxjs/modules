@@ -91,6 +91,21 @@ describe(`Email authentication remember-me workflow (${engine}, source services 
         Object.assign(DraxConfig.getAll(), configBefore);
     });
 
+    it('blocks password login, email login and refresh after deactivating the assigned tenant', async () => {
+        const tenants = TenantServiceFactory();
+        const name = 'Deactivated Company';
+        const company = await tenants.create({name});
+        const data = payload({tenant: company._id.toString()});
+        await createUser(data);
+        const {refreshToken} = await remembered(data);
+
+        await tenants.update(data.tenant!, {name, active: false});
+        expect(await tenants.findByName(name)).toMatchObject({active: false});
+        await expect(service.auth(data.username, data.password, metadata)).rejects.toThrow('error.badCredentials');
+        await expect(login(data)).rejects.toThrow('error.badCredentials');
+        await expect(service.refresh(refreshToken)).rejects.toThrow('error.badCredentials');
+    });
+
     for (const existing of [true, false]) {
         describe(existing ? 'existing user' : 'new user', () => {
             it.each([

@@ -21,10 +21,7 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
     protected booleanFields: string[] = ['active', 'emailVerified', 'phoneVerified'];
     protected jsonFields: string[] = [];
     protected identifier: string = '_id';
-    protected populateFields = [
-        {field: 'tenant', table: 'tenants', identifier: '_id'},
-        // {field: 'role', table: 'roles', identifier: '_id'}
-    ]
+    protected populateFields = []
     protected tableFields: SqliteTableField[] = [
         {name: "name", type: "TEXT", unique: false, primary: false},
         {name: "username", type: "TEXT", unique: true, primary: false},
