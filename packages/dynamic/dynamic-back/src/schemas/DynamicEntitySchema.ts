@@ -95,7 +95,7 @@ const collectionName = z.string({error: issue => issue.input == null ? 'validati
 export const DynamicPhysicalCollectionSchema = collectionName.regex(collectionPattern, 'validation.dynamic_collection');
 
 export const DynamicEntitySchema = z.strictObject({
-    identifier: z.string().max(64).regex(identifierPattern),
+    identifier: z.string().max(64).regex(identifierPattern, 'validation.dynamic_identifier_format'),
     label,
     description: z.string().optional(),
     tags: z.array(z.string()).optional(),

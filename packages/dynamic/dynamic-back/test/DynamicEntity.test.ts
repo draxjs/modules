@@ -78,6 +78,8 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
     it('reserves its collection and recovers interrupted publication', async () => {
         await request('POST', path, 'a', definition, 403);
         await request('POST', path, 'admin', {...definition, fields: [...config, config[0]]}, 422);
+        const invalidIdentifier = await request('POST', path, 'admin', {...definition, identifier: 'testunder_score'}, 422);
+        assert.deepEqual(invalidIdentifier.inputErrors, [{field: 'identifier', reason: 'validation.dynamic_identifier_format'}]);
         for (const collection of [undefined, null, '', '   ']) {
             const missing = await request('POST', path, 'admin', {...definition, collection}, 422);
             assert.deepEqual(missing.inputErrors, [{field: 'collection', reason: 'validation.required'}]);
