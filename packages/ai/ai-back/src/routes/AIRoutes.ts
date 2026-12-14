@@ -10,6 +10,7 @@ async function AiFastifyRoutes(fastify, options) {
 
     fastify.post('/api/ai/prompt/crud', (req,rep) => crudController.prompt(req,rep))
     fastify.post('/api/ai/prompt/generic', (req,rep) => genericController.prompt(req,rep))
+    fastify.post('/api/ai/images/generate', (req,rep) => genericController.generateImage(req,rep))
 
 
 }

@@ -60,6 +60,8 @@ import type {IAILogRepository} from "./interfaces/IAILogRepository.js";
 import type {ITTSVoiceRepository} from "./interfaces/ITTSVoiceRepository.js";
 import type {
     IAIProvider,
+    IGenerateImageParams,
+    IGenerateImageResponse,
     IPromptContentPart,
     IPromptContentPartImage,
     IPromptContentPartText,
@@ -144,6 +146,8 @@ export type {
     IAILogRepository,
     ITTSVoiceRepository,
     IAIProvider,
+    IGenerateImageParams,
+    IGenerateImageResponse,
     IPromptParams,
     IPromptMessage,
     IPromptMemory,

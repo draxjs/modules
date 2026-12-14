@@ -118,12 +118,29 @@ interface IPromptResponse {
     audio?: IPromptAudioResponse,
 }
 
+interface IGenerateImageParams {
+    prompt: string,
+    model?: string,
+}
+
+interface IGenerateImageResponse {
+    model: string,
+    encoding: 'base64',
+    images: Array<{
+        data: string,
+        contentType: string,
+    }>,
+}
+
 interface IAIProvider {
     prompt(input: IPromptParams): Promise<IPromptResponse>
+    generateImage?(input: IGenerateImageParams): Promise<IGenerateImageResponse>
 }
 
 export type {
     IAIProvider,
+    IGenerateImageParams,
+    IGenerateImageResponse,
     IPromptParams,
     IPromptResponse,
     IPromptAudioParams,

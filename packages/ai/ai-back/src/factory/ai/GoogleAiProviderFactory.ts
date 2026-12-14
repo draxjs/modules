@@ -13,7 +13,8 @@ class GoogleAiProviderFactory {
                 DraxConfig.getOrLoad(GoogleAiConfig.GoogleAiApiKey),
                 DraxConfig.getOrLoad(GoogleAiConfig.GoogleAiModel),
                 DraxConfig.getOrLoad(GoogleAiConfig.GoogleAiVisionModel),
-                AILogServiceFactory.instance
+                AILogServiceFactory.instance,
+                DraxConfig.getOrLoad(GoogleAiConfig.GoogleAiImageModel)
             );
         }
         return GoogleAiProviderFactory.singleton;

@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {CommonController} from "@drax/common-back";
+import {BadRequestError, CommonController} from "@drax/common-back";
 import AiProviderFactory from "../factory/ai/AiProviderFactory.js";
 import AIPermissions from "../permissions/AIPermissions.js";
 import type {IPromptParams} from "../interfaces/IAIProvider.js";
@@ -83,7 +83,32 @@ const GenericPromptRequestSchema = z.object({
     audioResponse: z.union([z.boolean(), PromptAudioParamsSchema]).optional(),
 })
 
+const GenerateImageRequestSchema = z.object({
+    prompt: z.string().trim().min(1),
+    model: z.string().trim().min(1).optional(),
+})
+
 class AIGenericController extends CommonController {
+
+    async generateImage(request, reply) {
+        try {
+            request.rbac.assertPermission(AIPermissions.Prompt)
+
+            const input = GenerateImageRequestSchema.parse(request.body ?? {})
+            const aiProvider = AiProviderFactory.instance()
+            if (!aiProvider.generateImage) {
+                throw new BadRequestError("The configured AI provider does not support image generation")
+            }
+
+            return reply.send(await aiProvider.generateImage(input))
+        } catch (e: any) {
+            if (e?.name === "ZodError") {
+                return reply.status(400).send({message: e.message})
+            }
+
+            this.handleError(e, reply)
+        }
+    }
 
     async prompt(request, reply) {
         try {

@@ -1,6 +1,9 @@
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
+import {BadRequestError} from "@drax/common-back";
 import type {
+    IGenerateImageParams,
+    IGenerateImageResponse,
     IPromptContentPart,
     IPromptMessage,
     IPromptParams,
@@ -17,7 +20,8 @@ class OpenAiProvider extends AbstractAiProvider{
     protected _visionModel?: string
     protected _client: any
 
-    constructor(apiKey: string, model: string, visionModel?: string, aiLogService?: AILogService, providerName: string = "openai") {
+    constructor(apiKey: string, model: string, visionModel?: string, aiLogService?: AILogService,
+                providerName: string = "openai", private readonly imageModel?: string) {
 
         if (!apiKey) {
             throw new Error("OpenAI apiKey required")
@@ -52,6 +56,29 @@ class OpenAiProvider extends AbstractAiProvider{
 
     protected get visionModel(){
         return this._visionModel
+    }
+
+    async generateImage(input: IGenerateImageParams): Promise<IGenerateImageResponse> {
+        const model = input.model ?? this.imageModel
+        if (!model) {
+            throw new BadRequestError("Specify an image model or configure OPENAI_IMAGE_MODEL")
+        }
+
+        const client: OpenAI = this.client
+        const response = await client.images.generate({
+            model,
+            prompt: input.prompt,
+            output_format: "png",
+        })
+        const images = (response.data ?? []).flatMap(image => image.b64_json
+            ? [{data: image.b64_json, contentType: "image/png"}]
+            : [])
+
+        if (!images.length) {
+            throw new Error("OpenAI returned no generated images")
+        }
+
+        return {model, encoding: "base64", images}
     }
 
     protected buildUserContent(input: IPromptParams): string | Array<{type: 'text', text: string} | {type: 'image_url', image_url: {url: string, detail?: 'auto' | 'low' | 'high'}}> {

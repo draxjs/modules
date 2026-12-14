@@ -1,4 +1,4 @@
-import {GoogleGenAI} from "@google/genai";
+import {GoogleGenAI, Modality} from "@google/genai";
 import type {
     Content,
     FunctionCall,
@@ -7,7 +7,10 @@ import type {
     Part
 } from "@google/genai";
 import {toJSONSchema} from "zod";
+import {BadRequestError} from "@drax/common-back";
 import type {
+    IGenerateImageParams,
+    IGenerateImageResponse,
     IPromptContentPart,
     IPromptMessage,
     IPromptParams,
@@ -24,7 +27,8 @@ class GoogleAiProvider extends AbstractAiProvider{
     protected _visionModel?: string
     protected _client: GoogleGenAI | undefined
 
-    constructor(apiKey: string, model: string, visionModel?: string, aiLogService?: AILogService) {
+    constructor(apiKey: string, model: string, visionModel?: string, aiLogService?: AILogService,
+                private readonly imageModel?: string) {
 
         if (!apiKey) {
             throw new Error("Google AI apiKey required")
@@ -59,6 +63,36 @@ class GoogleAiProvider extends AbstractAiProvider{
 
     protected get visionModel(){
         return this._visionModel
+    }
+
+    async generateImage(input: IGenerateImageParams): Promise<IGenerateImageResponse> {
+        const model = input.model ?? this.imageModel
+        if (!model) {
+            throw new BadRequestError("Specify an image model or configure GOOGLE_AI_IMAGE_MODEL")
+        }
+        if (!/^(?:models\/)?[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(model)) {
+            throw new BadRequestError("Invalid Google AI image model name")
+        }
+
+        const response = await this.client.models.generateContent({
+            model,
+            contents: input.prompt,
+            config: {responseModalities: [Modality.TEXT, Modality.IMAGE]},
+        })
+        const parts = (response.candidates ?? []).flatMap(candidate => candidate.content?.parts ?? [])
+        const images: IGenerateImageResponse["images"] = []
+        for (const part of parts) {
+            const image = part.inlineData
+            if (!part.thought && image?.data && image.mimeType?.startsWith("image/")) {
+                images.push({data: image.data, contentType: image.mimeType})
+            }
+        }
+
+        if (!images.length) {
+            throw new Error("Google AI returned no generated images")
+        }
+
+        return {model, encoding: "base64", images}
     }
 
     protected buildUserContent(input: IPromptParams): Part[] {

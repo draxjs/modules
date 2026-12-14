@@ -13,7 +13,9 @@ class OpenAiProviderFactory {
                 DraxConfig.getOrLoad(OpenAiConfig.OpenAiApiKey),
                 DraxConfig.getOrLoad(OpenAiConfig.OpenAiModel),
                 DraxConfig.getOrLoad(OpenAiConfig.OpenAiVisionModel),
-                AILogServiceFactory.instance
+                AILogServiceFactory.instance,
+                undefined,
+                DraxConfig.getOrLoad(OpenAiConfig.OpenAiImageModel)
             );
         }
         return OpenAiProviderFactory.singleton;
