@@ -280,7 +280,11 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
                 const tenant = persisted?.tenant
                 const persistedTenantId = typeof tenant === 'string' ? tenant : tenant?._id?.toString()
                 if (persistedTenantId !== createdTenantId) {
-                    await TenantServiceFactory().delete(createdTenantId)
+                    try {
+                        await TenantServiceFactory().delete(createdTenantId)
+                    } catch (cleanupError) {
+                        console.error("Error deleting tenant after failed registration", {tenantId: createdTenantId, cleanupError})
+                    }
                 }
             }
             console.error("Error registering user")

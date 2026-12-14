@@ -4,7 +4,7 @@ import sqlite from 'better-sqlite3';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {COMMON, CommonConfig, DraxConfig} from '@drax/common-back';
+import {BadRequestError, COMMON, CommonConfig, DraxConfig} from '@drax/common-back';
 
 import IdentityConfig from '../../src/config/IdentityConfig.js';
 import PasswordPolicyConfig from '../../src/config/PasswordPolicyConfig.js';
@@ -215,6 +215,20 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
         expect(count('users')).toBe(1);
         expect(count('tenants')).toBe(1);
         expect(count('user_password_history')).toBe(1);
+    });
+
+    it('reports the registration error if the tenant delete guard blocks cleanup', async () => {
+        const original = payload({tenantName: 'Original Company'});
+        expect((await register(original)).statusCode).toBe(200);
+        const tenants = TenantServiceFactory();
+        tenants.setDeleteGuard(() => { throw new BadRequestError('Tenant cleanup blocked'); });
+        try {
+            const body = payload({tenantName: 'Retained Company', username: original.username});
+            validation(await register(body), 'username', 'validation.unique');
+            expect(await tenants.findByName('Retained Company')).toBeTruthy();
+        } finally {
+            tenants.setDeleteGuard(() => true);
+        }
     });
 
     it.each(['false', 'true'])('discards malicious server-owned fields with flag %s', async value => {

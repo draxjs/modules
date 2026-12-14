@@ -56,6 +56,7 @@ import SetProjectPasswordPolicy from "./setup/SetProjectPasswordPolicy.js";
 
 import type {IRoleRepository} from "./interfaces/IRoleRepository";
 import type {ITenantRepository} from "./interfaces/ITenantRepository";
+import type {TenantDeleteGuard} from "./services/TenantService.js";
 import type {IUserRepository, IEmailVerificationClaim} from "./interfaces/IUserRepository";
 import type {IUserApiKeyRepository} from "./interfaces/IUserApiKeyRepository";
 import type {IUserLoginFailRepository} from "./interfaces/IUserLoginFailRepository";
@@ -113,6 +114,7 @@ const identityResolvers = await graphqlMergeResult.resolvers;
 export type {
     IRoleRepository,
     ITenantRepository,
+    TenantDeleteGuard,
     IUserRepository,
     IEmailVerificationClaim,
     IUserApiKeyRepository,

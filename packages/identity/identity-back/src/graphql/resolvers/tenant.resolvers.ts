@@ -1,6 +1,6 @@
 import TenantServiceFactory from "../../factory/TenantServiceFactory.js";
 import {TenantPermissions} from "../../permissions/TenantPermissions.js";
-import {ValidationError, ValidationErrorToGraphQLError, UnauthorizedError} from "@drax/common-back";
+import {BadRequestError, ValidationError, ValidationErrorToGraphQLError, UnauthorizedError} from "@drax/common-back";
 import {GraphQLError} from "graphql";
 import {IDraxPaginateOptions} from "@drax/crud-share";
 
@@ -107,7 +107,7 @@ export default {
                 if (e instanceof ValidationError) {
                     throw ValidationErrorToGraphQLError(e)
                 }
-                if (e instanceof UnauthorizedError) {
+                if (e instanceof BadRequestError || e instanceof UnauthorizedError) {
                     throw new GraphQLError(e.message)
                 }
                 throw new GraphQLError('error.server')

@@ -1,7 +1,8 @@
 import {DraxConfig, CommonConfig, MongooseConector, LoadCommonConfigFromEnv, COMMON} from "@drax/common-back";
 import {
     LoadIdentityConfigFromEnv,
-    SetProjectPasswordPolicy
+    SetProjectPasswordPolicy,
+    TenantServiceFactory
 } from "@drax/identity-back";
 import InitializePermissions from "./InitializePermissions.js";
 import InitializeSettings from "./InitializeSettings.js";
@@ -9,6 +10,7 @@ import CreateRootUserAndAdminRole from "./CreateRootUserAndAdminRole.js";
 import CreateSystemRoles from "./CreateSystemRoles.js";
 import InitializeAudit from "./InitializeAudit.js";
 import {projectPasswordPolicy} from "./data/policies/PasswordPolicy.js";
+import {projectTenantDeleteGuard} from "./data/policies/TenantDeleteGuard.js";
 import {initializeAgent} from "./InitializeAgent.js";
 
 
@@ -31,6 +33,7 @@ async function SetupDrax(){
 
     //Set a custom project password policy
     SetProjectPasswordPolicy(projectPasswordPolicy)
+    TenantServiceFactory().setDeleteGuard(projectTenantDeleteGuard)
 
     //Setup Audit
     InitializeAudit()
