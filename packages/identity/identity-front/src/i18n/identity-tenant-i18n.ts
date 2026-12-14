@@ -4,12 +4,13 @@ const messages = {
             entity: "Tenant",
             menu: "Tenants",
             name: "Name",
-            createdAt: 'Created At',
             current: 'Current Tenant',
             field:{
                 id: 'ID',
                 name: 'Name',
-                active: 'Active'
+                active: 'Active',
+                createdAt: 'Created At',
+                updatedAt: 'Updated At'
             }
         }
     },
@@ -18,12 +19,13 @@ const messages = {
             entity: "Tenant",
             menu: "Tenants",
             name: "Nombre",
-            createdAt: 'Creado',
             current: 'Tenant actual',
             field:{
                 id: 'ID',
                 name: 'Nombre',
-                active: 'Activo'
+                active: 'Activo',
+                createdAt: 'Fecha de Creación',
+                updatedAt: 'Fecha de Actualización'
             }
         }
     }

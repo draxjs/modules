@@ -34,8 +34,14 @@ class TenantCrud extends EntityCrud implements IEntityCrud {
     return [
         //{title: 'id',key:'_id', align: 'start'},
         {title: 'name',key:'name', align: 'start'},
-        {title: 'active', key: 'active', align: 'start'}
+        {title: 'active', key: 'active', align: 'start'},
+        {title: 'createdAt', key: 'createdAt', align: 'start'},
+        {title: 'updatedAt', key: 'updatedAt', align: 'start'},
     ]
+  }
+
+  get selectedHeaders(): string[] {
+    return super.selectedHeaders.filter(key => key !== 'updatedAt')
   }
 
   get provider(){
@@ -57,7 +63,9 @@ class TenantCrud extends EntityCrud implements IEntityCrud {
   get fields(): IEntityCrudField[]{
     return [
         {name: 'name', type: 'string', label: 'name', default:'', prependInnerIcon:'mdi-text-short'  },
-        {name: 'active', type: 'boolean', label: 'active', default: true}
+        {name: 'active', type: 'boolean', label: 'active', default: true},
+        {name: 'createdAt', type: 'date', label: 'createdAt', readonly: true, default: null},
+        {name: 'updatedAt', type: 'date', label: 'updatedAt', readonly: true, default: null},
     ]
   }
 

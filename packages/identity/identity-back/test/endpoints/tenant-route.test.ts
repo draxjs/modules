@@ -374,7 +374,7 @@ describe("Tenant Route Test", function () {
             name: "TenantStatusLegacy", createdAt: new Date(), updatedAt: new Date()
         })
 
-        const role = await RoleServiceFactory().create({name: "TenantStatusViewer", permissions: ['tenant:view']})
+        const role = await RoleServiceFactory().create({name: "TenantStatusViewer", readonly: false, permissions: ['tenant:view']})
         const credentials = {username: 'tenantstatususer', password: 'TenantStatus-42!'}
         await UserServiceFactory().create({
             ...credentials, name: "Tenant Status User", email: 'tenantstatus@example.test',
