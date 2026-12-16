@@ -161,9 +161,10 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
         return this.repository.enableNullTenant(entity);
     }
 
-    async published(tenantSlug: string, identifier: string, tenant: string | null) {
+    async published(tenantSlug: string, identifier: string, tenant: string | null, options: {forInsert?: boolean} = {}) {
         const entity = await this.repository.published(tenantSlug, identifier, tenant);
         if (!entity) throw new NotFoundError();
+        if (options.forInsert && tenant === null) await this.enableNullTenant(entity);
         return entity;
     }
 

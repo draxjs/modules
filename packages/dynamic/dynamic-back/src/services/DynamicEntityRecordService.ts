@@ -1,3 +1,4 @@
+import type {z} from 'zod';
 import {AbstractService} from '@drax/crud-back';
 import {dynamicRecordSchema, formatDynamicRecordDates} from '@drax/dynamic-share';
 import type {DynamicEntityRecord, DynamicEntityRecordInput, DynamicField} from '@drax/dynamic-share';
@@ -7,13 +8,21 @@ import {parseDynamicSchema} from '../schemas/parseDynamicSchema.js';
 export class DynamicEntityRecordService extends AbstractService<DynamicEntityRecord, DynamicEntityRecordInput, DynamicEntityRecordInput> {
     private schemas;
 
-    constructor(private records: DynamicEntityRecordMongoRepository, private fields: DynamicField[]) {
+    constructor(
+        private records: DynamicEntityRecordMongoRepository,
+        private fields: DynamicField[],
+        private createErrorMap?: z.core.$ZodErrorMap,
+    ) {
         super(records);
         this.schemas = {
             create: dynamicRecordSchema(fields, true),
             update: dynamicRecordSchema(fields),
             partial: dynamicRecordSchema(fields, false, true),
         };
+    }
+
+    withCreateErrorMap(errorMap: z.core.$ZodErrorMap) {
+        return new DynamicEntityRecordService(this.records, this.fields, errorMap);
     }
 
     deleteAll() {
@@ -28,7 +37,7 @@ export class DynamicEntityRecordService extends AbstractService<DynamicEntityRec
     }
 
     async validateInputCreate(data: DynamicEntityRecordInput) {
-        return parseDynamicSchema<DynamicEntityRecordInput>(this.schemas.create, data);
+        return parseDynamicSchema<DynamicEntityRecordInput>(this.schemas.create, data, {error: this.createErrorMap});
     }
 
     async validateInputUpdate(data: DynamicEntityRecordInput) {

@@ -2,15 +2,19 @@ import {Readable} from 'node:stream';
 import {StringDecoder} from 'node:string_decoder';
 import {AbstractFastifyController} from '@drax/crud-back';
 import type {CustomRequest} from '@drax/crud-back';
-import {BadRequestError, ForbiddenError} from '@drax/common-back';
+import {BadRequestError, CommonController, ForbiddenError, UnauthorizedError} from '@drax/common-back';
+import {dynamicEntityApiPath, objectIdPattern} from '@drax/dynamic-share';
+import type {z} from 'zod';
 import type {DynamicEntityRecord, DynamicEntityRecordInput} from '@drax/dynamic-share';
 import type {FastifyReply, FastifyRequest} from 'fastify';
-import type {DynamicEntityFileMongoRepository} from '../repository/mongo/DynamicEntityFileMongoRepository.js';
+import {DynamicEntityServiceFactory} from '../factory/services/DynamicEntityServiceFactory.js';
+import {DynamicEntityRecordServiceFactory} from '../factory/services/DynamicEntityRecordServiceFactory.js';
+import {entityParams, recordSchemas} from '../schemas/DynamicEntityRecordSchemas.js';
 import type {DynamicEntityRecordService} from '../services/DynamicEntityRecordService.js';
 import type {DynamicEntityTransferService} from '../services/DynamicEntityTransferService.js';
 import {DynamicEntityRecordPermissions} from '../permissions/DynamicEntityRecordPermissions.js';
 
-export type DynamicRecordRequest = CustomRequest & {
+type DynamicRecordRequest = CustomRequest & {
     params: {tenantSlug: string; identifier: string; fileId?: string};
     query: {encoding?: 'json'};
 };
@@ -32,23 +36,105 @@ async function* jsonText(stream: Readable) {
     }
 }
 
-export class DynamicEntityRecordController extends AbstractFastifyController<DynamicEntityRecord, DynamicEntityRecordInput, DynamicEntityRecordInput> {
-    constructor(
-        private records: DynamicEntityRecordService,
-        private transfer: DynamicEntityTransferService,
-        private files: DynamicEntityFileMongoRepository,
-        private basePath: string,
-    ) {
-        super(records, DynamicEntityRecordPermissions);
+const {View, Create, Update, Delete, DeleteAll} = DynamicEntityRecordPermissions;
+
+function parseRequest<T>(schema: z.ZodType<T>, value: unknown): T {
+    const parsed = schema.safeParse(value);
+    if (!parsed.success) throw new BadRequestError(parsed.error.issues.map(issue => issue.path.join('.') + ' ' + issue.message).join(', '));
+    return parsed.data;
+}
+
+export class DynamicEntityRecordController extends CommonController {
+    private definitions = DynamicEntityServiceFactory.instance;
+
+    private authorize(request: FastifyRequest, permission: string | string[]) {
+        const {rbac} = request;
+        if (!rbac) throw new UnauthorizedError();
+        rbac.assertAuthenticated();
+        if (Array.isArray(permission)) rbac.assertOrPermissions(permission);
+        else rbac.assertPermission(permission);
+        const tenant = rbac.tenantId ?? null;
+        if (tenant !== null && !objectIdPattern.test(tenant)) throw new ForbiddenError();
+        return tenant;
     }
 
-    async all(request: CustomRequest, reply: FastifyReply) {
+    catalog = async (request: FastifyRequest, reply: FastifyReply) => {
         try {
-            this.assertReadPermission(request);
-            return await this.records.fetchAll();
+            const tenant = this.authorize(request, View);
+            return await this.definitions.catalog(tenant);
         } catch (error) {
             this.handleError(error, reply);
         }
+    };
+
+    metadata = async (request: FastifyRequest, reply: FastifyReply) => {
+        try {
+            const tenant = this.authorize(request, View);
+            const key = parseRequest(entityParams, request.params);
+            const {label, description, fields} = await this.definitions.published(key.tenantSlug, key.identifier, tenant);
+            return {...key, label, description, fields, permissions: {
+                view: true, create: request.rbac.hasPermission(Create),
+                update: request.rbac.hasPermission(Update), delete: request.rbac.hasPermission(Delete),
+                deleteAll: request.rbac.hasPermission(DeleteAll),
+            }};
+        } catch (error) {
+            this.handleError(error, reply);
+        }
+    };
+
+    private record(action: keyof typeof recordSchemas, permission: string | string[]) {
+        const {params, query} = recordSchemas[action];
+        return async (request: FastifyRequest, reply: FastifyReply) => {
+            try {
+                const tenant = this.authorize(request, permission);
+                const req = request as DynamicRecordRequest;
+                const {tenantSlug, identifier} = parseRequest(params, req.params);
+                if (query) Object.assign(req, {query: parseRequest(query, req.query)});
+                const entity = await this.definitions.published(tenantSlug, identifier, tenant, {
+                    forInsert: action === 'create' || action === 'import',
+                });
+                const {records, transfer} = DynamicEntityRecordServiceFactory.forRequest(entity, tenant);
+                const basePath = dynamicEntityApiPath(entity.tenantSlug, entity.identifier) + '/records';
+                const crud = new DynamicRecordCrudController(records, transfer, basePath);
+                return await crud[action](req, reply);
+            } catch (error) {
+                this.handleError(error, reply);
+            }
+        };
+    }
+
+    paginate = this.record('paginate', View);
+    create = this.record('create', Create);
+    findById = this.record('findById', View);
+    update = this.record('update', Update);
+    updatePartial = this.record('updatePartial', Update);
+    delete = this.record('delete', Delete);
+    findByIds = this.record('findByIds', View);
+    find = this.record('find', View);
+    findOne = this.record('findOne', View);
+    findBy = this.record('findBy', View);
+    findOneBy = this.record('findOneBy', View);
+    search = this.record('search', View);
+    all = this.record('all', View);
+    deleteAll = this.record('deleteAll', DeleteAll);
+    groupBy = this.record('groupBy', View);
+    export = this.record('export', View);
+    import = this.record('import', Create);
+    download = this.record('download', [View, Create]);
+}
+
+// The inherited CRUD handlers hold a service scoped to one entity and tenant.
+class DynamicRecordCrudController extends AbstractFastifyController<DynamicEntityRecord, DynamicEntityRecordInput, DynamicEntityRecordInput> {
+    constructor(
+        private records: DynamicEntityRecordService,
+        private transfer: DynamicEntityTransferService,
+        private basePath: string,
+    ) {
+        super(records, DynamicEntityRecordPermissions, 'DynamicEntityRecord');
+    }
+
+    all() {
+        return this.records.fetchAll();
     }
 
     async deleteAll() {
@@ -56,70 +142,55 @@ export class DynamicEntityRecordController extends AbstractFastifyController<Dyn
         return {deletedCount};
     }
 
-    async export(request: CustomRequest, reply: FastifyReply) {
-        try {
-            this.assertReadPermission(request);
-            const {format, headers, headersTranslate, separator, pretty, fileName, limit, order, orderBy, search, filters} = request.query;
-            const result = await this.transfer.export({
-                format: format as 'CSV' | 'JSON',
-                headers: headers ? headers.split(',') : undefined,
-                headersTranslate: headersTranslate ? headersTranslate.split(',') : undefined,
-                separator, pretty: pretty === true, fileName, limit, order, orderBy, search, filters: this.parseFilters(filters),
-            });
-            const {id, ...response} = result;
-            const body = {...response, url: `${this.basePath}/files/${id}`};
-            await this.onExported(request, body);
-            return body;
-        } catch (error) {
-            this.handleError(error, reply);
-        }
+    async export(request: CustomRequest) {
+        const {format, headers, headersTranslate, separator, pretty, fileName, limit, order, orderBy, search, filters} = request.query;
+        const result = await this.transfer.export({
+            format: format as 'CSV' | 'JSON',
+            headers: headers ? headers.split(',') : undefined,
+            headersTranslate: headersTranslate ? headersTranslate.split(',') : undefined,
+            separator, pretty: pretty === true, fileName, limit, order, orderBy, search, filters: this.parseFilters(filters),
+        });
+        const {id, ...response} = result;
+        const body = {...response, url: `${this.basePath}/files/${id}`};
+        await this.onExported(request, body);
+        return body;
     }
 
-    async import(request: CustomRequest, reply: FastifyReply) {
-        try {
-            this.assertCreatePermission(request);
-            const multipart = request as unknown as UploadRequest;
-            let format = request.query.format;
-            let content: string;
-            if (multipart.isMultipart?.()) {
-                try {
-                    const upload = await multipart.file({limits: {fileSize: 10 * 1024 * 1024}});
-                    if (!upload) throw new BadRequestError('Import file is required');
-                    format ??= upload.filename.split('.').pop()?.toUpperCase();
-                    content = (await upload.toBuffer()).toString('utf8');
-                } catch {
-                    throw new BadRequestError('Unable to read the import file');
-                }
-            } else if (Array.isArray(request.body)) {
-                content = JSON.stringify(request.body);
-                format ??= 'JSON';
-            } else {
-                throw new BadRequestError('Import file or JSON array is required');
+    async import(request: CustomRequest) {
+        const multipart = request as unknown as UploadRequest;
+        let format = request.query.format;
+        let content: string;
+        if (multipart.isMultipart?.()) {
+            try {
+                const upload = await multipart.file({limits: {fileSize: 10 * 1024 * 1024}});
+                if (!upload) throw new BadRequestError('Import file is required');
+                format ??= upload.filename.split('.').pop()?.toUpperCase();
+                content = (await upload.toBuffer()).toString('utf8');
+            } catch {
+                throw new BadRequestError('Unable to read the import file');
             }
-            if (format !== 'CSV' && format !== 'JSON') throw new BadRequestError('Invalid import format');
-            const {id, ...response} = await this.transfer.import(content, format, request.query.separator);
-            return {...response, url: `${this.basePath}/files/${id}`};
-        } catch (error) {
-            this.handleError(error, reply);
+        } else if (Array.isArray(request.body)) {
+            content = JSON.stringify(request.body);
+            format ??= 'JSON';
+        } else {
+            throw new BadRequestError('Import file or JSON array is required');
         }
+        if (format !== 'CSV' && format !== 'JSON') throw new BadRequestError('Invalid import format');
+        const {id, ...response} = await this.transfer.import(content, format, request.query.separator);
+        return {...response, url: `${this.basePath}/files/${id}`};
     }
 
     async download(request: DynamicRecordRequest, reply: FastifyReply) {
-        try {
-            const allowed: ('export' | 'import')[] = [];
-            if (request.rbac.hasPermission(DynamicEntityRecordPermissions.View)) allowed.push('export');
-            if (request.rbac.hasPermission(DynamicEntityRecordPermissions.Create)) allowed.push('import');
-            if (!allowed.length) throw new ForbiddenError();
-            const {fileName, stream} = await this.files.read(request.params.fileId, allowed);
-            reply.header('Cache-Control', 'private, no-store');
-            if (request.query.encoding === 'json') {
-                return reply.type('application/json').send(Readable.from(jsonText(stream)));
-            }
-            return reply.header('Content-Disposition', `attachment; filename="${fileName}"`)
-                .type(fileName.endsWith('.csv') ? 'text/csv; charset=utf-8' : 'application/json')
-                .send(stream);
-        } catch (error) {
-            this.handleError(error, reply);
+        const allowed: ('export' | 'import')[] = [];
+        if (request.rbac.hasPermission(View)) allowed.push('export');
+        if (request.rbac.hasPermission(Create)) allowed.push('import');
+        const {fileName, stream} = await this.transfer.download(request.params.fileId, allowed);
+        reply.header('Cache-Control', 'private, no-store');
+        if (request.query.encoding === 'json') {
+            return reply.type('application/json').send(Readable.from(jsonText(stream)));
         }
+        return reply.header('Content-Disposition', `attachment; filename="${fileName}"`)
+            .type(fileName.endsWith('.csv') ? 'text/csv; charset=utf-8' : 'application/json')
+            .send(stream);
     }
 }

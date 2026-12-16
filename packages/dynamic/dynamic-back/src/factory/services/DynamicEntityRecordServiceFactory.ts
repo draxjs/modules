@@ -1,6 +1,4 @@
 import {mongoose} from '@drax/common-back';
-import {dynamicEntityApiPath} from '@drax/dynamic-share';
-import {DynamicEntityRecordController} from '../../controllers/DynamicEntityRecordController.js';
 import type {StoredDynamicEntity} from '../../interfaces/DynamicEntityRepository.js';
 import {dynamicEntityRecordModel} from '../../models/DynamicEntityRecordModel.js';
 import {DynamicEntityFileMongoRepository} from '../../repository/mongo/DynamicEntityFileMongoRepository.js';
@@ -18,6 +16,6 @@ export class DynamicEntityRecordServiceFactory {
         const files = new DynamicEntityFileMongoRepository(connection, String(entity._id), tenant);
         const service = new DynamicEntityRecordService(records, entity.fields);
         const transfer = new DynamicEntityTransferService(records, files, service, query, entity.fields);
-        return new DynamicEntityRecordController(service, transfer, files, `${dynamicEntityApiPath(entity.tenantSlug, entity.identifier)}/records`);
+        return {records: service, transfer};
     }
 }

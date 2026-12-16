@@ -148,6 +148,18 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal(meta.permissions.create, true);
     });
 
+    it('checks record permissions before processing the request', async () => {
+        await request('GET', path + '/catalog', 'anonymous', undefined, 401);
+        await request('GET', path + '/global/orders/metadata', 'create', undefined, 403);
+        await request('GET', records + '?page=0', 'create', undefined, 403);
+        await request('GET', records + '?page=0', 'view', undefined, 400);
+        await request('POST', records + '/import', 'view', [], 403);
+        await request('GET', records + '/export', 'create', undefined, 403);
+        await request('GET', records + '/files/' + new mongoose.Types.ObjectId(), 'admin', undefined, 403);
+        const metadata = await request('GET', path + '/global/orders/metadata', 'view');
+        assert.deepEqual(metadata.permissions, {view: true, create: false, update: false, delete: false, deleteAll: false});
+    });
+
     it('enforces the tenant in reads, queries and writes and applies defaults only on create', async () => {
         assert.equal((await request('GET', records, 'noTenant')).total, 0);
         await request('POST', records, 'view', {label: 'Rejected'}, 403);
@@ -189,6 +201,21 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('GET', records, 'a', undefined, 404);
         await request('POST', path + '/' + definitionId + '/publish', 'admin', {});
         assert.equal((await request('GET', records + '/' + recordA)).amount, 15);
+    });
+
+    it('keeps concurrent record queries scoped to their tenant', async () => {
+        const [found, searched, one, byField, oneByField] = await Promise.all([
+            request('GET', records + '/find?limit=1&search=Located', 'a'),
+            request('GET', records + '/search?search=Located', 'b'),
+            request('GET', records + '/find-one?search=Located', 'a'),
+            request('GET', records + '/find-by/label/Located%20separately', 'b'),
+            request('GET', records + '/find-one-by/label/Located%20again', 'a'),
+        ]);
+        assert.deepEqual(found.map(item => item._id), [recordA]);
+        assert.deepEqual(searched.map(item => item._id), [recordB]);
+        assert.equal(one._id, recordA);
+        assert.deepEqual(byField.map(item => item._id), [recordB]);
+        assert.equal(oneByField._id, recordA);
     });
 
     it('deletes all records in the active tenant only with the bulk delete permission', async () => {
@@ -275,6 +302,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         });
         assert.equal(upload.statusCode, 200, upload.body);
         assert.equal(upload.json().successCount, 1);
+        assert.equal(upload.json().identifiedHeaders, 5);
 
         const fields = temporal.fields.map(field => field.name === 'startsAt' ? {...field, dateFormat: 'ymd'} : field);
         await request('PUT', definitionPath, 'admin', {...temporal, fields});
@@ -297,24 +325,84 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('GET', exported.url, 'b', undefined, 404);
         await request('GET', exported.url, 'create', undefined, 404);
 
-        const boundary = 'dynamic-test-attachment';
-        const upload = await server.inject({
-            method: 'POST',
-            url: records + '/import?format=CSV',
-            headers: {authorization: 'create', 'content-type': `multipart/form-data; boundary=${boundary}`},
-            payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="orders.csv"\r\n` +
-                `Content-Type: text/csv\r\n\r\nlabel;amount\nCopied;3\nRejected;bad\r\n--${boundary}--\r\n`,
-        });
-        assert.equal(upload.statusCode, 200, upload.body);
-        assert.equal(upload.json().successCount, 1);
-        assert.equal(upload.json().errorCount, 1);
+        const upload = await importOrders('label;amount\nCopied;3\nRejected;bad');
+        assert.equal(upload.successCount, 1);
+        assert.equal(upload.errorCount, 1);
+        assert.equal(upload.separator, ';');
+        assert.deepEqual(upload.headers, ['label', 'amount']);
+        assert.equal(upload.totalHeaders, 2);
+        assert.equal(upload.identifiedHeaders, 2);
 
         const imported = await request('POST', records + '/import', 'create', [{label: 'Imported', tenant: tenantB}, {}]);
         assert.equal(imported.successCount, 1);
         assert.equal(imported.errorCount, 1);
+        assert.equal('separator' in imported, false);
+        assert.equal('totalHeaders' in imported, false);
         assert.equal((await request('GET', imported.url, 'create'))[1].status, 'error');
         await request('GET', imported.url, 'view', undefined, 404);
         await request('GET', imported.url, 'b', undefined, 404);
+    });
+
+    async function importOrders(content: string, query = '') {
+        const boundary = 'dynamic-test-attachment';
+        const upload = await server.inject({
+            method: 'POST',
+            url: records + '/import?format=CSV' + query,
+            headers: {authorization: 'create', 'content-type': `multipart/form-data; boundary=${boundary}`},
+            payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="orders.csv"\r\n` +
+                `Content-Type: text/csv\r\n\r\n${content}\r\n--${boundary}--\r\n`,
+        });
+        assert.equal(upload.statusCode, 200, upload.body);
+        return upload.json();
+    }
+
+    it('detects comma-separated columns, excludes system fields and preserves quoted data', async () => {
+        const result = await importOrders('\uFEFF"label", amount ,tenant\r\n"North, South; East",7,ignored');
+        assert.equal(result.separator, ',');
+        assert.deepEqual(result.headers, ['label', 'amount', 'tenant']);
+        assert.equal(result.totalHeaders, 3);
+        assert.equal(result.identifiedHeaders, 2);
+        assert.equal(result.successCount, 1);
+        assert.match((await request('GET', result.url + '?encoding=json', 'create')).content, /row,status,error/);
+        const order = (await request('GET', records + '/all')).find(item => item.label === 'North, South; East');
+        assert.equal(order.amount, 7);
+    });
+
+    it('reports unknown columns without creating partially mapped records', async () => {
+        const result = await importOrders('"am;ount",label\n5,Incomplete');
+        assert.equal(result.separator, ',');
+        assert.equal(result.totalHeaders, 2);
+        assert.equal(result.identifiedHeaders, 1);
+        assert.deepEqual(result.unknownHeaders, ['am;ount']);
+        assert.equal(result.successCount, 0);
+        assert.equal(result.errorCount, 1);
+        assert.match((await request('GET', result.url + '?encoding=json', 'create')).content, /Encabezados desconocidos en el CSV/);
+        assert.equal((await request('GET', records + '?search=Incomplete')).total, 0);
+
+        const unmatched = await importOrders('labl;amunt');
+        assert.equal(unmatched.identifiedHeaders, 0);
+        assert.equal(unmatched.message, 'Encabezados desconocidos en el CSV');
+    });
+
+    it('reports column counts and field validation errors in Spanish for CSV rows', async () => {
+        const result = await importOrders('label;amount\nMissing\nExtra;4;5\nInvalid;bad\n;3');
+        assert.equal(result.errorCount, 4);
+        const report = await request('GET', result.url + '?encoding=json', 'create');
+        assert.match(report.content, /La fila tiene 1 y el encabezado tiene 2/);
+        assert.match(report.content, /La fila tiene 3 y el encabezado tiene 2/);
+        assert.match(report.content, /amount: .*número/);
+        assert.match(report.content, /label: Campo obligatorio/);
+    });
+
+    it('supports a single header and explicit custom separators', async () => {
+        const single = await importOrders('label\nOne, two');
+        assert.equal(single.separator, null);
+        assert.equal(single.totalHeaders, 1);
+        assert.equal(single.identifiedHeaders, 1);
+        assert.equal(single.successCount, 1);
+        const custom = await importOrders('label|amount\nCustom|2', '&separator=%7C');
+        assert.equal(custom.separator, '|');
+        assert.equal(custom.successCount, 1);
     });
 
     it('isolates null-tenant records and files in a previously published shared collection', async () => {
@@ -484,7 +572,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal(upload.statusCode, 200, upload.body);
         assert.equal(upload.json().successCount, 1);
         const csv = await request('GET', upload.json().url + '?encoding=json', 'a');
-        assert.match(csv.content, /code: Duplicate value/);
+        assert.match(csv.content, /code: Valor duplicado/);
     });
 
     it('persists explicit null on optional fields and only applies defaults when omitted', async () => {

@@ -1,4 +1,5 @@
 import {Readable} from 'node:stream';
+import {z} from 'zod';
 import {format, parseString} from 'fast-csv';
 import {BadRequestError, ValidationError} from '@drax/common-back';
 import {dynamicFieldPaths, formatDynamicRecordDates} from '@drax/dynamic-share';
@@ -18,6 +19,10 @@ interface ExportOptions extends IDraxFindOptions {
     fileName: string;
 }
 
+const spanishError = z.locales.es().localeError;
+const csvValidationError: z.core.$ZodErrorMap = issue =>
+    issue.input === undefined ? 'Campo obligatorio' : spanishError(issue);
+
 const systemFields = ['_id', 'tenant', 'createdAt', 'updatedAt'];
 const cleanName = (name: string) => name.replace(/[^a-z0-9_.-]/gi, '_').slice(0, 100) || 'export';
 
@@ -32,6 +37,18 @@ function setValue(data: DynamicEntityRecordInput, path: string, value: unknown) 
     const target = parts.reduce((entry, part) =>
         (entry[part] ??= Object.create(null)) as DynamicEntityRecordInput, data);
     target[key] = value;
+}
+
+// Only the first non-empty record is relevant. Quoted punctuation belongs to the header.
+function detectCsvSeparator(content: string): string | null {
+    let quoted = false;
+    for (const char of content.trimStart()) {
+        if (char === '"') quoted = !quoted;
+        if (quoted) continue;
+        if (char === ',' || char === ';') return char;
+        if (char === '\r' || char === '\n') break;
+    }
+    return null;
 }
 
 function csvValue(field: DynamicField, value: string): unknown {
@@ -66,6 +83,10 @@ export class DynamicEntityTransferService {
         private fields: DynamicField[],
     ) {
         this.paths = new Map(dynamicFieldPaths(fields));
+    }
+
+    download(id: string, allowed: ('export' | 'import')[]): Promise<{fileName: string; stream: Readable}> {
+        return this.files.read(id, allowed);
     }
 
     async export(options: ExportOptions) {
@@ -123,26 +144,36 @@ export class DynamicEntityTransferService {
         }
     }
 
-    private async csv(content: string, separator: string): Promise<{headers: string[]; rows: string[][]}> {
+    private async csv(content: string, separator?: string) {
+        const detected = separator ?? detectCsvSeparator(content);
+        const delimiter = detected ?? ';';
         const rows: string[][] = await new Promise<string[][]>((resolve, reject) => {
             const result: string[][] = [];
-            parseString(content, {delimiter: separator, ignoreEmpty: true})
+            parseString(content, {delimiter, ignoreEmpty: true})
                 .on('data', row => result.push(row))
                 .on('error', reject)
                 .on('end', () => resolve(result));
-        }).catch(() => { throw new BadRequestError('Invalid CSV document'); }) as string[][];
+        }).catch(() => { throw new BadRequestError('El archivo CSV no es válido'); }) as string[][];
         const headers = (rows.shift() ?? []).map(header => header.trim());
+        const matched = headers.filter(path => this.paths.has(path));
         if (new Set(headers).size !== headers.length ||
-            headers.some(path => !this.paths.has(path) && !systemFields.includes(path)) ||
-            headers.some(path => headers.some(other => other.startsWith(path + '.')))) {
-            throw new BadRequestError('Invalid or overlapping CSV columns');
+            matched.some(path => matched.some(other => other.startsWith(path + '.')))) {
+            throw new BadRequestError('El CSV contiene encabezados repetidos o superpuestos');
         }
-        return {headers, rows};
+        const unknownHeaders = headers.filter(path => !this.paths.has(path) && !systemFields.includes(path));
+        const metadata = {
+            separator: detected, headers, unknownHeaders,
+            totalHeaders: headers.length, identifiedHeaders: matched.length,
+        };
+        const headerError = unknownHeaders.length ? 'Encabezados desconocidos en el CSV'
+            : !matched.length ? 'Ningún encabezado del CSV coincide con los atributos de la entidad' : undefined;
+        return {headers, rows, delimiter, metadata, headerError};
     }
 
-    async import(content: string, kind: 'CSV' | 'JSON', separator: string) {
+    async import(content: string, kind: 'CSV' | 'JSON', separator?: string) {
         const start = Date.now();
         const csv = kind === 'CSV' ? await this.csv(content, separator) : undefined;
+        const service = csv ? this.service.withCreateErrorMap(csvValidationError) : this.service;
         let rows: unknown[];
         try {
             rows = csv?.rows ?? this.service.parseImport({format: 'JSON', content});
@@ -152,11 +183,19 @@ export class DynamicEntityTransferService {
         const results: {row: number; status: 'success' | 'error'; error?: string}[] = [];
         let successCount = 0;
         for (const [index, row] of rows.entries()) {
+            if (csv?.headerError) {
+                results.push({row: index + 1, status: 'error', error: csv.headerError});
+                continue;
+            }
             try {
                 let input: DynamicEntityRecordInput;
                 if (csv) {
                     const cells = row as string[];
-                    if (cells.length !== csv.headers.length) throw new BadRequestError('Unexpected number of columns');
+                    if (cells.length !== csv.headers.length) {
+                        throw new BadRequestError(
+                            `Cantidad de columnas incorrecta. La fila tiene ${cells.length} y el encabezado tiene ${csv.headers.length}.`,
+                        );
+                    }
                     input = Object.create(null);
                     csv.headers.forEach((path, column) => {
                         const field = this.paths.get(path);
@@ -168,28 +207,33 @@ export class DynamicEntityTransferService {
                         ? Object.fromEntries(Object.entries(row).filter(([key]) => !systemFields.includes(key)))
                         : row as DynamicEntityRecordInput;
                 }
-                await this.service.create(input);
+                await service.create(input);
                 successCount++;
                 results.push({row: index + 1, status: 'success'});
             } catch (error) {
                 if (!(error instanceof ValidationError || error instanceof BadRequestError || error instanceof SyntaxError)) throw error;
-                const message = error instanceof ValidationError
-                    ? error.errors.map(({field, reason}) =>
-                        `${field}: ${reason === 'validation.dynamic_record_unique' ? 'Duplicate value' : reason}`).join(', ')
-                    : error.message;
+                let message = error.message;
+                if (error instanceof ValidationError) {
+                    const duplicate = csv ? 'Valor duplicado' : 'Duplicate value';
+                    message = error.errors.map(({field, reason}) =>
+                        `${field}: ${reason === 'validation.dynamic_record_unique' ? duplicate : reason}`).join(', ');
+                } else if (csv && error instanceof SyntaxError) {
+                    message = 'Una celda contiene un valor JSON no válido';
+                }
                 results.push({row: index + 1, status: 'error', error: message});
             }
         }
         const errorCount = rows.length - successCount;
         const fileName = 'import_report.' + kind.toLowerCase();
-        const report = kind === 'CSV'
+        const report = csv
             ? Readable.from(results.map(result => [result.row, result.status, result.error ?? '']))
-                .pipe(format({delimiter: separator, headers: ['row', 'status', 'error'], alwaysWriteHeaders: true}))
+                .pipe(format({delimiter: csv.delimiter, headers: ['row', 'status', 'error'], alwaysWriteHeaders: true}))
             : Readable.from([JSON.stringify(results, null, 2)]);
         const id = await this.files.write(fileName, 'import', report);
         return {
+            ...csv?.metadata,
             id, fileName, rowCount: rows.length, successCount, errorCount, time: Date.now() - start,
-            message: errorCount ? 'Import completed with errors' : 'Import successful',
+            message: csv?.headerError ?? (errorCount ? 'Import completed with errors' : 'Import successful'),
         };
     }
 }
