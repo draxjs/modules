@@ -67,7 +67,7 @@ La migración conserva la colección de origen. Copia definiciones compatibles c
 
 ## Decisiones de la primera entrega
 
-- El catálogo muestra las definiciones publicadas del tenant activo y las compartidas. Al crear una definición desde un tenant, Identity lo asigna automáticamente. Desde una sesión sin tenant, quien tenga `tenant:manage` puede asignarlo al crear o editar. Por defecto se permite dejarlo vacío para compartir la definición. Los permisos de registros se aplican por operación en el contexto de la sesión. Cambiar el tenant de una definición modifica dónde está disponible, y los registros siguen asociados a su contexto original. En colecciones publicadas con el validador anterior, la primera alta o importación sin tenant actualiza el validador mediante `collMod`. La cuenta de MongoDB necesita permiso para esa operación. Zuite usa las rutas y permisos nuevos. La transición de datos se hace mediante la migración explícita.
+- El catálogo muestra las definiciones publicadas del tenant activo y las compartidas. Al crear una definición desde un tenant, Identity lo asigna automáticamente. Desde una sesión sin tenant, quien tenga `tenant:manage` puede asignarlo al crear o editar. Los permisos de registros se aplican por operación en el contexto de la sesión. Cambiar el tenant de una definición modifica dónde está disponible, y los registros siguen asociados a su contexto original. En colecciones publicadas con el validador anterior, la primera alta o importación sin tenant actualiza el validador mediante `collMod`. La cuenta de MongoDB necesita permiso para esa operación. Zuite usa las rutas y permisos nuevos. La transición de datos se hace mediante la migración explícita.
 - Las colecciones `dynamic_*` quedan reservadas a su definición. La marca de propiedad se escribe al crear la colección. Si la publicación se interrumpe, se puede pulsar **Publicar** otra vez para completar los índices y habilitar los registros.
 - Los archivos generados se guardan en GridFS. Cada descarga valida entidad, tenant y permiso de exportación o importación según el archivo solicitado.
 - La agrupación sigue el contrato de Crud para campos numéricos, que se suman por grupo. Los subcampos de objetos simples admiten rutas con punto. Los subcampos de arreglos de objetos se validan como parte de cada elemento, y el arreglo se presenta como una unidad.
@@ -94,11 +94,22 @@ Elegí `date` para una fecha de calendario o `datetime` para una fecha con hora.
 Las escrituras y las importaciones aceptan ISO 8601 y el formato configurado. Un `datetime` requiere hora. MongoDB conserva los valores como fechas BSON, por lo que el orden sigue siendo cronológico. El formato se puede editar después de publicar. Los campos `date` previos sin formato configurado siguen usando el timestamp ISO completo hasta que se seleccione un formato.
 
 
-## Entidades globales
+## Permisos de las definiciones
 
-Para exigir un tenant al crear o editar definiciones, configurá `DRAX_DYNAMIC_GLOBAL_ENTITIES_ENABLED=false` en el backend. Si falta el tenant, la API responde con HTTP 422 y el error `validation.required` en el campo `tenant`. Al editar, omitir el campo conserva el tenant asignado. Esta opción no modifica las definiciones ni los registros existentes.
+En los roles que antes tenían sólo `dynamicentity:manage`, agregá `dynamicentity:view` para listar las definiciones y los permisos correspondientes a las acciones habilitadas. Zuite registra todos los permisos de `DynamicEntityPermissions` en Identity.
 
-Con `true` o sin definir la variable, se permiten entidades globales.
+| Acción | Permiso |
+| --- | --- |
+| Abrir el configurador | `dynamicentity:manage` |
+| Consultar definiciones | `dynamicentity:view` |
+| Crear una definición | `dynamicentity:create` |
+| Crear sin tenant | `dynamicentity:create` y `dynamicentity:createGlobal` |
+| Editar, publicar o archivar | `dynamicentity:update` |
+| Eliminar un borrador | `dynamicentity:delete` |
+
+Con un tenant activo, el backend lo asigna automáticamente al crear. Sin tenant activo, asignar o cambiar el tenant requiere también `tenant:manage`. Para quitar un tenant asignado se requiere además `dynamicentity:createGlobal`.
+
+Si el rol carece de `dynamicentity:createGlobal` e intenta crear sin tenant o quitar el tenant asignado, la API responde con HTTP 422 y `validation.required` en el campo `tenant`. Editar una definición que ya era global sin cambiar su alcance no requiere ese permiso.
 
 ## Identificadores por tenant
 

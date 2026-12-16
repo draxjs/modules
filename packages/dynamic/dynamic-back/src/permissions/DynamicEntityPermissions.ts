@@ -1,9 +1,11 @@
-const manage = 'dynamicentity:manage';
+enum DynamicEntityPermissions {
+    Create = "dynamicentity:create",
+    CreateGlobal = "dynamicentity:createGlobal",
+    Update = "dynamicentity:update",
+    Delete = "dynamicentity:delete",
+    View = "dynamicentity:view",
+    Manage = "dynamicentity:manage",
+}
 
-export const DynamicEntityPermissions = {
-    Manage: manage,
-    View: manage,
-    Create: manage,
-    Update: manage,
-    Delete: manage,
-};
+export default DynamicEntityPermissions;
+export {DynamicEntityPermissions};

@@ -40,6 +40,7 @@ const {inputErrorsI18n} = useInputErrorI18n(entity)
 const authStore = useAuthStore()
 const {hasPermission} = useAuth()
 const activeTenant = useDynamicTenant()
+const canCreateGlobal = computed(() => hasPermission(entity.permissions.createGlobal))
 const canChooseTenant = computed(() => dialog.value && ['create', 'edit'].includes(operation.value) && !activeTenant.value?.tenantId &&
   hasPermission(TenantCrud.instance.permissions.manage))
 const tenantOptions = ref<DynamicEntityTenantOption[]>([])
@@ -158,7 +159,7 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
       <dynamic-entity-api-dialog :tenant-slug="(item as DynamicEntity).tenantSlug" :identifier="(item as DynamicEntity).identifier" :label="(item as DynamicEntity).label"
                                  :fields="(item as DynamicEntity).fields" :status="(item as DynamicEntity).status" />
       <dynamic-entity-actions :item="item as DynamicEntity" :disabled="pending" @transition="transition" />
-      <v-btn v-if="(item as DynamicEntity).status === 'draft'" icon="mdi-delete-outline"
+      <v-btn v-if="(item as DynamicEntity).status === 'draft' && hasPermission(entity.permissions.delete)" icon="mdi-delete-outline"
              size="small" variant="text" :aria-label="t('action.delete')" @click="onDelete(item as DynamicEntity)" />
     </template>
     <template #dialog-toolbar-actions="{form, operation: currentOperation}">
@@ -192,11 +193,13 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
     <template #field.tenant="{modelValue, setValue}">
       <v-autocomplete v-if="canChooseTenant"
                       :model-value="modelValue" :items="tenantOptions" item-title="name" item-value="_id"
-                      :label="t('dynamicentity.field.tenant')" :hint="t('dynamicentity.tenantHint')" persistent-hint clearable
+                      :label="t('dynamicentity.field.tenant')" :hint="canCreateGlobal ? t('dynamicentity.tenantHint') : undefined"
+                      persistent-hint :clearable="canCreateGlobal"
                       :loading="tenantLoading" :error-messages="tenantLoadError ? [t('dynamicentity.tenantLoadError')] : inputErrorsI18n('tenant')"
                       @update:model-value="setValue($event ?? null)" />
-      <v-text-field v-else
-                    :model-value="operation === 'create' && activeTenant?.tenantId ? (authStore.authUser?.tenant?.name ?? activeTenant.tenantId) : (modelValue ?? t('dynamicentity.sharedTenant'))"
+      <v-text-field v-else persistent-placeholder
+                    :model-value="operation === 'create' && activeTenant?.tenantId ? (authStore.authUser?.tenant?.name ?? activeTenant.tenantId) : modelValue"
+                    :placeholder="operation !== 'create' || canCreateGlobal ? t('dynamicentity.sharedTenant') : undefined"
                     :label="t('dynamicentity.field.tenant')" :error-messages="inputErrorsI18n('tenant')" readonly />
     </template>
     <template #field.fields="{form, modelValue, setValue}">

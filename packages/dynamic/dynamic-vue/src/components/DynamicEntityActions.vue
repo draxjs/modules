@@ -30,7 +30,7 @@ const transitionLabel = computed(() =>
              :to="{name: 'DynamicEntityRecordCrudPage', params: {tenantSlug: item.tenantSlug, identifier: item.identifier}}" />
     </template>
   </v-tooltip>
-  <v-tooltip v-if="item.status" location="top" :text="transitionLabel">
+  <v-tooltip v-if="item.status && hasPermission('dynamicentity:update')" location="top" :text="transitionLabel">
     <template #activator="{props: tooltipProps}">
       <v-btn v-bind="tooltipProps" class="mr-1" :icon="transition.icon" :aria-label="transitionLabel"
              :variant="transitionConfig.variant" :rounded="transitionConfig.rounded" :color="transitionConfig.color"

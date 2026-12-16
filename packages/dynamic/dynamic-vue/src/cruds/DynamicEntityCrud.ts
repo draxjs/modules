@@ -14,9 +14,13 @@ export class DynamicEntityCrud extends EntityCrud {
     get provider() { return this.definitions; }
     get listMode() { return 'table' as const; }
     get permissions() {
-        const manage = 'dynamicentity:manage';
         return {
-            manage, view: manage, create: manage, update: manage, delete: manage,
+            manage: 'dynamicentity:manage',
+            view: 'dynamicentity:view',
+            create: 'dynamicentity:create',
+            createGlobal: 'dynamicentity:createGlobal',
+            update: 'dynamicentity:update',
+            delete: 'dynamicentity:delete',
         };
     }
 

@@ -42,7 +42,7 @@ function InitializePermissions() {
         ...Object.values(LanguagePermissions),
         ...Object.values(CovenantPermissions),
         ...Object.values(GroupZonePermissions),
-        DynamicEntityPermissions.Manage,
+        ...Object.values(DynamicEntityPermissions),
         DynamicEntityRecordPermissions.View,
         DynamicEntityRecordPermissions.Create,
         DynamicEntityRecordPermissions.Update,

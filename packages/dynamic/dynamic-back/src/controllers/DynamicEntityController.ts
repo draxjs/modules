@@ -1,4 +1,4 @@
-import {ForbiddenError, NotFoundError} from '@drax/common-back';
+import {ForbiddenError, NotFoundError, ValidationError} from '@drax/common-back';
 import {TenantPermissions} from '@drax/identity-back';
 import type {IDraxFieldFilter} from '@drax/crud-share';
 import {AbstractFastifyController} from '@drax/crud-back';
@@ -23,8 +23,16 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
         if (rbac.hasTenant && !item.tenant) throw new NotFoundError();
     }
 
+    private assertCreateGlobal(request: CustomRequest) {
+        if (!request.rbac.hasPermission(DynamicEntityPermissions.CreateGlobal)) {
+            throw new ValidationError([{field: 'tenant', reason: 'validation.required'}]);
+        }
+    }
+
     async preCreate(request: CustomRequest, payload: DynamicEntityInput) {
-        if (payload?.tenant != null && !request.rbac.hasTenant) {
+        if (payload?.tenant == null) {
+            this.assertCreateGlobal(request);
+        } else if (!request.rbac.hasTenant) {
             request.rbac.assertPermission(TenantPermissions.Manage);
         }
         return payload;
@@ -32,7 +40,7 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
 
     async tenantOptions(request: CustomRequest, reply: FastifyReply) {
         try {
-            this.assertCreatePermission(request);
+            request.rbac.assertOrPermissions([DynamicEntityPermissions.Create, DynamicEntityPermissions.Update]);
             request.rbac.assertPermission(TenantPermissions.Manage);
             if (request.rbac.hasTenant) throw new ForbiddenError();
             return await this.definitions.tenantOptions();
@@ -64,6 +72,7 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
             if (payload?.tenant !== undefined) {
                 if (request.rbac.hasTenant) throw new ForbiddenError();
                 request.rbac.assertPermission(TenantPermissions.Manage);
+                if (before.tenant && payload.tenant === null) this.assertCreateGlobal(request);
             }
             const item = await this.definitions.update(id, payload, request.rbac.tenantId);
             this.onUpdated(request, before, item);
