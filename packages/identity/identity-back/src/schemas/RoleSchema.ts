@@ -1,4 +1,7 @@
-import { object, string, array, boolean, iso} from "zod"
+import {TenantPolicy} from "@drax/identity-share"
+import {z, object, string, array, boolean, iso} from "zod"
+
+const TenantPolicySchema = z.enum(TenantPolicy)
 
 const RoleBaseSchema = object({
     name: string({ error: "validation.required" })
@@ -7,11 +10,15 @@ const RoleBaseSchema = object({
     permissions: array(string()).optional(),
     icon: string().optional(),
     color: string().optional(),
-    allowPersistentTenant: boolean().optional().default(true),
+    tenantPolicy: TenantPolicySchema.optional(),
     childRoles: array(string()).optional(),
 })
 
-const RoleSchema = RoleBaseSchema.extend({
+const RoleCreateSchema = RoleBaseSchema.extend({
+    tenantPolicy: TenantPolicySchema.default(TenantPolicy.Optional),
+})
+
+const RoleSchema = RoleCreateSchema.extend({
     _id: string(),
     id: string().optional(),
     permissions: array(string()).optional(),
@@ -31,4 +38,4 @@ const RoleSchema = RoleBaseSchema.extend({
 
 export default RoleSchema
 
-export {RoleSchema, RoleBaseSchema}
+export {RoleSchema, RoleBaseSchema, RoleCreateSchema}

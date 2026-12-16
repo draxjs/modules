@@ -1,3 +1,4 @@
+import {TenantPolicy} from "@drax/identity-share";
 
 import {EntityCrud} from "@drax/crud-vue";
 import {RoleSystemFactory} from "@drax/identity-front";
@@ -62,7 +63,7 @@ class RoleCrud extends EntityCrud implements IEntityCrud {
         {name: 'icon', type: 'string', label: 'icon', default:'', prependInnerIcon:'mdi-simple-icons'  },
         {name: 'color', type: 'string', label: 'color', default:'', prependInnerIcon:'mdi-palette'  },
         {name: 'childRoles', type: 'array.ref', ref:'Role', refDisplay: 'name', label: 'childRoles', default:[], prependInnerIcon:'mdi-text-short'  },
-        {name: 'allowPersistentTenant', type: 'boolean', label: 'allowPersistentTenant', default: true},
+        {name: 'tenantPolicy', type: 'enum', label: 'tenantPolicy', enum: Object.values(TenantPolicy), default: TenantPolicy.Optional},
         {name: 'permissions', type: 'array.string',  label: 'childRoles', default:[], prependInnerIcon:'mdi-text-short'  }
     ]
   }
@@ -78,7 +79,7 @@ class RoleCrud extends EntityCrud implements IEntityCrud {
   }
 
   get exportHeaders(){
-    return ['id', 'name','icon','color','permissions','childRoles','allowPersistentTenant','readonly']
+    return ['id', 'name','icon','color','permissions','childRoles','tenantPolicy','readonly']
   }
 
   get isExportable(){

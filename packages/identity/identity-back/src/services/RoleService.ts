@@ -1,10 +1,11 @@
 import {IRoleRepository} from "../interfaces/IRoleRepository";
 import {UnauthorizedError, ValidationError, ZodErrorToValidationError} from "@drax/common-back"
 import { AbstractService } from "@drax/crud-back"
-import {RoleBaseSchema} from "../schemas/RoleSchema.js";
+import {RoleBaseSchema, RoleCreateSchema} from "../schemas/RoleSchema.js";
 import {ZodError} from "zod";
 import {IDraxPaginateOptions, IDraxPaginateResult} from "@drax/crud-share";
-import type {IRoleBase, IRole} from "@drax/identity-share";
+import {type IRoleBase, type IRole, TenantPolicy} from "@drax/identity-share";
+import UserServiceFactory from "../factory/UserServiceFactory.js";
 
 class RoleService extends AbstractService<IRole, IRoleBase, IRoleBase> {
 
@@ -18,9 +19,8 @@ class RoleService extends AbstractService<IRole, IRoleBase, IRoleBase> {
     async create(roleData: IRoleBase): Promise<IRole> {
         try {
             roleData.name = roleData?.name?.trim()
-            await RoleBaseSchema.parseAsync(roleData)
-            const role = await this._repository.create(roleData)
-            return role
+            const {tenantPolicy} = await RoleCreateSchema.parseAsync(roleData)
+            return await this._repository.create({...roleData, tenantPolicy})
         } catch (e) {
             console.error("Error creating role", e)
             if (e instanceof ZodError) {
@@ -30,33 +30,42 @@ class RoleService extends AbstractService<IRole, IRoleBase, IRoleBase> {
         }
     }
 
-    async update(id: string, roleData: IRoleBase): Promise<IRole> {
-        try {
-            roleData.name = roleData?.name?.trim()
-            await RoleBaseSchema.parseAsync(roleData)
-            const currentRole = await this.findById(id)
-            if(currentRole.readonly){
-                throw new ValidationError([{field:'name', reason:"role.readonly", value:roleData.name}])
-            }
-            const role: IRole = await this._repository.update(id, roleData)
-            return role
-        } catch (e) {
-            console.error("Error updating role", e)
-            if (e instanceof ZodError) {
-                throw ZodErrorToValidationError(e, roleData)
-            }
-            throw e
+    private async validatePolicyChange(id: string, policy?: TenantPolicy, system = false) {
+        const current = await this.findById(id)
+        if (!system && current.readonly) {
+            throw new ValidationError([{field: 'name', reason: 'role.readonly', value: current.name}])
+        }
+        if (!policy || policy === current.tenantPolicy || policy === TenantPolicy.Optional) return
+
+        const forbidden = policy === TenantPolicy.Forbidden
+        if (await UserServiceFactory().hasUsersByRoleAndTenantPresence(id, forbidden)) {
+            throw new ValidationError([{
+                field: 'tenantPolicy',
+                reason: forbidden ? 'role.usersWithTenant' : 'role.usersWithoutTenant'
+            }])
         }
     }
 
+    async updatePartial(id: string, data: Partial<IRoleBase>): Promise<IRole> {
+        await this.validatePolicyChange(id, data.tenantPolicy)
+        return super.updatePartial(id, data)
+    }
+
+    async update(id: string, roleData: IRoleBase): Promise<IRole> {
+        return this.updateRole(id, roleData, false)
+    }
+
     async systemUpdate(id: string, roleData: IRoleBase): Promise<IRole> {
+        return this.updateRole(id, roleData, true)
+    }
+
+    private async updateRole(id: string, roleData: IRoleBase, system: boolean): Promise<IRole> {
         try {
             roleData.name = roleData?.name?.trim()
             await RoleBaseSchema.parseAsync(roleData)
-            const role: IRole = await this._repository.update(id, roleData)
-            return role
+            await this.validatePolicyChange(id, roleData.tenantPolicy, system)
+            return await this._repository.update(id, roleData)
         } catch (e) {
-            console.error("Error systemUpdating role", e)
             if (e instanceof ZodError) {
                 throw ZodErrorToValidationError(e, roleData)
             }

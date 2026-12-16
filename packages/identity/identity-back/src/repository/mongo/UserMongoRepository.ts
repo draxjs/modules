@@ -32,7 +32,7 @@ class UserMongoRepository extends AbstractMongoRepository<IUser,IUserCreate,IUse
     async create(userData: IUserCreate): Promise<IUser> {
         try{
 
-            if(!await this.roleRepository.findById(userData.role)){
+            if(!await this.findRoleById(userData.role)){
                 throw new ValidationError([{field: 'role', reason: 'validation.notfound', value: userData.role}])
             }
 
@@ -50,6 +50,14 @@ class UserMongoRepository extends AbstractMongoRepository<IUser,IUserCreate,IUse
             throw e
         }
 
+    }
+
+    async findRoleById(id: string) {
+        return this.roleRepository.findById(id)
+    }
+
+    async hasUsersByRoleAndTenantPresence(role: string, assigned: boolean) {
+        return !!await UserModel.exists({role, deleted: {$ne: true}, tenant: assigned ? {$ne: null} : null})
     }
 
     async findRoleAndTenantIds(id: string) {

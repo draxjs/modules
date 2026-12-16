@@ -1,6 +1,7 @@
 const messages = {
     en: {
         user: {
+            persistentTenantRequired: "The selected role requires a persistent tenant.",
             persistentTenantForbidden: "The selected role does not allow a persistent tenant.",
             entity: 'User',
             menu: 'Users',
@@ -70,6 +71,7 @@ const messages = {
     },
     es: {
         user:{
+            persistentTenantRequired: "El rol seleccionado requiere un tenant persistente.",
             persistentTenantForbidden: "El rol seleccionado no permite asignar un tenant de forma permanente.",
             entity: 'Usuario',
             menu: 'Usuarios',

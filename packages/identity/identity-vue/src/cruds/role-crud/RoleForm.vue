@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {useFormUtils, useCrudStore} from "@drax/crud-vue";
+import {TenantPolicy} from "@drax/identity-share";
 import {computed, ref} from "vue";
 import {useI18nValidation, IconCombobox, ColorCombobox} from "@drax/common-vue";
 import PermissionSelector from "../../components/PermissionSelector/PermissionSelector.vue";
@@ -17,6 +18,10 @@ const emit = defineEmits(['submit', 'cancel'])
 const identityCrudStore = useIdentityCrudStore()
 const entity = identityCrudStore.roleCrud
 const store = useCrudStore(entity.name)
+
+const tenantPolicies = computed(() => Object.values(TenantPolicy).map(value => ({
+  value, title: t(`role.tenantPolicy.${value}`)
+})))
 
 const valid = ref()
 const formRef = ref()
@@ -103,13 +108,14 @@ const {
               :variant="variant"
           ></RoleCombobox>
 
-          <v-switch
-              :model-value="valueModel.allowPersistentTenant !== false"
-              @update:model-value="valueModel.allowPersistentTenant = $event"
-              :label="t('role.field.allowPersistentTenant')"
-              :error-messages="$ta(store.inputErrors?.allowPersistentTenant)"
+          <v-select
+              :model-value="valueModel.tenantPolicy ?? TenantPolicy.Optional"
+              @update:model-value="valueModel.tenantPolicy = $event"
+              :items="tenantPolicies"
+              :label="t('role.field.tenantPolicy')"
+              :error-messages="$ta(store.inputErrors?.tenantPolicy)"
               :readonly="readonly"
-              color="primary"
+              :variant="variant"
           />
 
           <PermissionSelector

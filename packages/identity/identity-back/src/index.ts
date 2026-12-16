@@ -1,3 +1,4 @@
+export {TenantPolicy} from "@drax/identity-share";
 import GraphqlMerge from "./graphql/index.js"
 import UserServiceFactory from "./factory/UserServiceFactory.js";
 import UserVerificationServiceFactory from './factory/UserVerificationServiceFactory.js';

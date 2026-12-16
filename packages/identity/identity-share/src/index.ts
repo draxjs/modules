@@ -1,3 +1,4 @@
+export {TenantPolicy} from "./enums/TenantPolicy.js";
 export type {ILoginRequest, IAuthTokens, IRefreshTokenRequest} from "./interfaces/IAuthTokens";
 import type {IJwtUser} from "./interfaces/IJwtUser";
 import type {IAuthUser} from "./interfaces/IAuthUser";

@@ -1,4 +1,4 @@
-import {PermissionService} from "@drax/identity-back"
+import {PermissionService, TenantPolicy} from "@drax/identity-back"
 import {DynamicEntityPermissions} from "@drax/dynamic-back"
 
 const role = {
@@ -9,7 +9,8 @@ const role = {
   childRoles: [],
   readonly: true,
   icon: 'mdi-chess-king',
-  color: 'indigo'
+  color: 'indigo',
+  tenantPolicy: TenantPolicy.Optional,
 }
 
 export default role

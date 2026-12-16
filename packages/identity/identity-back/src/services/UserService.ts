@@ -1,4 +1,4 @@
-import type {IAuthUser, IUser, IUserCreate, IUserUpdate} from "@drax/identity-share";
+import {TenantPolicy, type IAuthUser, type IUser, type IUserCreate, type IUserUpdate} from "@drax/identity-share";
 import type {IUserRepository} from "../interfaces/IUserRepository";
 
 import {ZodError} from "zod";
@@ -18,7 +18,6 @@ import UserPasswordHistoryServiceFactory from "../factory/UserPasswordHistorySer
 
 import RefreshTokenService from "./RefreshTokenService.js";
 import RefreshTokenServiceFactory from "../factory/RefreshTokenServiceFactory.js";
-import RoleServiceFactory from "../factory/RoleServiceFactory.js";
 import TenantServiceFactory from "../factory/TenantServiceFactory.js";
 import UserVerificationService from './UserVerificationService.js';
 import {userSecretFields} from '../utils/UserSecrets.js';
@@ -313,27 +312,32 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
         }
     }
 
+    async hasUsersByRoleAndTenantPresence(role: string, assigned: boolean) {
+        return this._repository.hasUsersByRoleAndTenantPresence(role, assigned)
+    }
+
     private async preparePersistentTenant(data: IUserUpdate | IUserCreate, sessionTenantId?: string, id?: string) {
-        if (data.tenant === '') data.tenant = null
+        if (data.tenant?.trim() === '') data.tenant = null
 
         // Read the stored references directly. Population can hide a deleted tenant.
         const current = id && (data.role === undefined || data.tenant === undefined)
             ? await this._repository.findRoleAndTenantIds(id)
             : null
         const tenant = data.tenant === undefined ? current?.tenant : data.tenant
-        if (!tenant && !sessionTenantId) return
-
         const roleId = data.role ?? current?.role
-        const role = roleId && await RoleServiceFactory().findById(roleId)
+        const role = roleId && await this._repository.findRoleById(roleId)
         if (!role) {
             throw new ValidationError([{field: 'role', reason: 'validation.notFound', value: roleId}])
         }
-        if (role.allowPersistentTenant !== false) {
-            if (sessionTenantId) data.tenant = sessionTenantId
+        if (role.tenantPolicy === TenantPolicy.Forbidden) {
+            if (tenant) {
+                throw new ValidationError([{field: 'tenant', reason: 'user.persistentTenantForbidden'}])
+            }
             return
         }
-        if (tenant) {
-            throw new ValidationError([{field: 'tenant', reason: 'user.persistentTenantForbidden'}])
+        if (sessionTenantId) data.tenant = sessionTenantId
+        if (role.tenantPolicy === TenantPolicy.Required && !sessionTenantId && !tenant) {
+            throw new ValidationError([{field: 'tenant', reason: 'user.persistentTenantRequired'}])
         }
     }
 

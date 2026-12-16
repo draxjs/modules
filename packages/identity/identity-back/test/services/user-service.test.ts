@@ -36,6 +36,14 @@ class InMemoryUserRepository implements IUserRepository {
         return this.items.delete(id)
     }
 
+    async findRoleById(id: string) {
+        return {_id: id, name: 'Member', permissions: [], readonly: false}
+    }
+
+    async hasUsersByRoleAndTenantPresence(role: string, assigned: boolean) {
+        return [...this.items.values()].some(user => String(user.role) === role && !!user.tenant === assigned)
+    }
+
     async findRoleAndTenantIds(id: string) {
         const user = this.items.get(id)
         return user ? {role: String(user.role), tenant: user.tenant && String(user.tenant)} : null

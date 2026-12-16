@@ -1,3 +1,4 @@
+import {RoleSchema} from "./RoleSchema.js"
 import {email, iso,  object, string, boolean, array, record, any} from "zod"
 
 const UserBaseSchema = object({
@@ -32,7 +33,7 @@ const UserSchema = UserBaseSchema
             name: string(),
             icon: string().optional(),
             color: string().optional(),
-            allowPersistentTenant: boolean().optional(),
+            tenantPolicy: RoleSchema.shape.tenantPolicy,
             permissions: array(string()),
             childRoles: array(object({_id: string(), name:string()})).optional()
         }).optional(),

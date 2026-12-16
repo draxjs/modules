@@ -1,4 +1,4 @@
-import {IUser, IUserCreate, IUserUpdate} from '@drax/identity-share'
+import {IRole, IUser, IUserCreate, IUserUpdate} from '@drax/identity-share'
 import {IDraxCrudRepository} from "@drax/crud-share";
 
 interface IEmailVerificationClaim {
@@ -10,6 +10,8 @@ interface IEmailVerificationClaim {
 }
 
 interface IUserRepository extends IDraxCrudRepository<IUser, IUserCreate, IUserUpdate>{
+    findRoleById(id: string): Promise<IRole | null>;
+    hasUsersByRoleAndTenantPresence(role: string, assigned: boolean): Promise<boolean>;
     findRoleAndTenantIds(id: string): Promise<{role: string, tenant?: string | null} | null>;
     findById(id: string): Promise<IUser | null>;
     findByUsername(username: string): Promise<IUser | null>;

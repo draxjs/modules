@@ -1,3 +1,4 @@
+import {TenantPolicy} from '@drax/identity-share';
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import Fastify, {type FastifyInstance} from 'fastify';
 import sqlite from 'better-sqlite3';
@@ -454,6 +455,7 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
 
     describe('Persistent tenant assignment', () => {
         let restricted: string;
+        let required: string;
         let tenant: string;
         const headers = (roleId = elevatedRoleId, tenantId?: string, id = 'operator') => ({
             authorization: 'Bearer ' + AuthUtils.generateToken({id, username: 'operator', roleId, tenantId, session: 'crud'})
@@ -466,32 +468,90 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
         });
 
         beforeAll(async () => {
+            required = (await RoleServiceFactory().create({name: 'TenantMember', readonly: false,
+                permissions: [], tenantPolicy: TenantPolicy.Required}))._id;
             restricted = (await RoleServiceFactory().create({name: 'SessionOnly', readonly: false,
-                permissions: ['user:switchTenant'], allowPersistentTenant: false}))._id;
+                permissions: ['user:switchTenant'], tenantPolicy: TenantPolicy.Forbidden}))._id;
         });
         beforeEach(async () => {
             tenant = (await TenantServiceFactory().create({name: 'Active tenant'}))._id;
         });
 
-        it('exposes role defaults and preserves a restriction when an older client omits it', async () => {
+        it('exposes role defaults and preserves a restriction when an edit omits it', async () => {
             const role = {name: 'Configurable', permissions: []};
             const created = await app.inject({method: 'POST', url: '/api/roles', headers: headers(), payload: role});
-            expect(created.json().allowPersistentTenant).toBe(true);
+            expect(created.json().tenantPolicy).toBe('optional');
             const id = created.json()._id;
             const edit = (payload: Record<string, unknown>) => app.inject({
                 method: 'PUT', url: '/api/roles/' + id, headers: headers(), payload
             });
-            expect((await edit({...role, allowPersistentTenant: false})).json().allowPersistentTenant).toBe(false);
-            expect((await edit(role)).json().allowPersistentTenant).toBe(false);
+            expect((await edit({...role, tenantPolicy: 'invalid'})).statusCode).toBe(400);
+            expect((await edit({...role, tenantPolicy: 'forbidden'})).json().tenantPolicy).toBe('forbidden');
+            expect((await edit(role)).json().tenantPolicy).toBe('forbidden');
             const roles = await app.inject({method: 'GET', url: '/api/roles/all', headers: headers()});
-            expect(roles.json()).toContainEqual(expect.objectContaining({_id: id, allowPersistentTenant: false}));
+            expect(roles.json()).toContainEqual(expect.objectContaining({_id: id, tenantPolicy: 'forbidden'}));
+        });
+
+        it('requires a tenant on create, preserves it on partial edits and rejects clears', async () => {
+            const body = payload({role: required, active: true});
+            validation(await create(body), 'tenant', 'user.persistentTenantRequired');
+            validation(await create({...body, tenant: null}), 'tenant', 'user.persistentTenantRequired');
+            const created = await create({...body, tenant});
+            expect(created.statusCode).toBe(200);
+            const id = created.json()._id;
+            expect((await update(id, {name: 'Edited'})).statusCode).toBe(200);
+            for (const value of [null, '', '  ']) {
+                validation(await update(id, {tenant: value}), 'tenant', 'user.persistentTenantRequired');
+            }
+            expect(stored(body.email)).toMatchObject({role: required, tenant, name: 'Edited'});
+            expect((await update(id, {role: defaultRoleId})).statusCode).toBe(200);
+            expect(stored(body.email).tenant).toBe(tenant);
+            expect((await update(id, {tenant: null})).statusCode).toBe(200);
+            expect(stored(body.email).tenant).toBeNull();
+        });
+
+        it('allows an optional tenant and validates role changes against the resulting tenant', async () => {
+            const body = payload({role: defaultRoleId});
+            const created = await create(body);
+            expect(created.statusCode).toBe(200);
+            const id = created.json()._id;
+            validation(await update(id, {role: required}), 'tenant', 'user.persistentTenantRequired');
+            expect((await update(id, {role: restricted})).statusCode).toBe(200);
+            validation(await update(id, {role: required}), 'tenant', 'user.persistentTenantRequired');
+            expect((await update(id, {role: required, tenant})).statusCode).toBe(200);
+            expect(stored(body.email)).toMatchObject({role: required, tenant});
+            validation(await update(id, {role: restricted}), 'tenant', 'user.persistentTenantForbidden');
+            expect((await update(id, {role: restricted, tenant: null})).statusCode).toBe(200);
+            expect(stored(body.email)).toMatchObject({role: restricted, tenant: null});
+        });
+
+        it('rejects incompatible policy edits and permits them after users are reassigned', async () => {
+            const role = {name: 'ChangingPolicy', permissions: [], readonly: false};
+            const id = (await RoleServiceFactory().create({...role}))._id;
+            const edit = (tenantPolicy: string) => app.inject({method: 'PUT', url: '/api/roles/' + id,
+                headers: headers(), payload: {...role, tenantPolicy}});
+            const assigned = await create(payload({role: id, tenant}));
+            const unassigned = await create(payload({role: id}));
+            validation(await edit('forbidden'), 'tenantPolicy', 'role.usersWithTenant');
+            validation(await edit('required'), 'tenantPolicy', 'role.usersWithoutTenant');
+            expect((await RoleServiceFactory().findById(id)).tenantPolicy).toBe('optional');
+            expect((await update(unassigned.json()._id, {tenant})).statusCode).toBe(200);
+            expect((await edit('required')).json().tenantPolicy).toBe('required');
+            validation(await update(assigned.json()._id, {tenant: null}), 'tenant', 'user.persistentTenantRequired');
+            expect((await edit('optional')).statusCode).toBe(200);
+            for (const user of [assigned, unassigned]) {
+                expect((await update(user.json()._id, {tenant: null})).statusCode).toBe(200);
+            }
+            expect((await edit('forbidden')).json().tenantPolicy).toBe('forbidden');
+            await expect(RoleServiceFactory().updatePartial(id, {tenantPolicy: TenantPolicy.Required}))
+                .rejects.toMatchObject({errors: [{field: 'tenantPolicy', reason: 'role.usersWithoutTenant'}]});
         });
 
         it('checks the resulting references on partial edits and accepts an explicit clear', async () => {
             const body = payload({role: defaultRoleId, tenant, active: true});
             const response = await create(body);
             expect(response.statusCode).toBe(200);
-            expect(response.json().role.allowPersistentTenant).toBe(true);
+            expect(response.json().role.tenantPolicy).toBe('optional');
             const id = response.json()._id;
             expect((await update(id, {name: 'Edited'})).statusCode).toBe(200);
             expect(stored(body.email)).toMatchObject({name: 'Edited', tenant, active: 1});
@@ -514,7 +574,7 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
             expect(stored(body.email)).toBeUndefined();
             const created = await create(body, tenant);
             expect(created.statusCode).toBe(200);
-            expect(created.json().role.allowPersistentTenant).toBe(false);
+            expect(created.json().role.tenantPolicy).toBe('forbidden');
             const id = created.json()._id;
             const edited = await app.inject({method: 'PUT', url: '/api/users/' + id,
                 headers: headers(elevatedRoleId, tenant), payload: {name: 'Updated in session'}});

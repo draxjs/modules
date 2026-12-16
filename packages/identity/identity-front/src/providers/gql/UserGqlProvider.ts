@@ -20,7 +20,7 @@ class UserGqlProvider implements IUserProvider {
     }
 
     get gqlFields(){
-        return `id username name email phone active role{id name allowPersistentTenant} tenant{id name} createdAt updatedAt`
+        return `id username name email phone active role{id name tenantPolicy} tenant{id name} createdAt updatedAt`
     }
 
     async search(value: any): Promise<IUser[]> {

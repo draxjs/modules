@@ -97,6 +97,11 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
     }
 
 
+    async hasUsersByRoleAndTenantPresence(role: string, assigned: boolean) {
+        const condition = assigned ? 'IS NOT NULL' : 'IS NULL'
+        return !!this.db.prepare(`SELECT 1 FROM users WHERE role = ? AND NULLIF(tenant, '') ${condition} LIMIT 1`).get(role)
+    }
+
     async findRoleAndTenantIds(id: string) {
         return this.db.prepare('SELECT role, tenant FROM users WHERE _id = ?').get(id) ?? null
     }

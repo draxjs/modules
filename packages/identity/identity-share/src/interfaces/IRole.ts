@@ -1,3 +1,4 @@
+import type {TenantPolicy} from "../enums/TenantPolicy";
 
 type IRolePermissions = string[]
 
@@ -9,7 +10,7 @@ interface IRoleBase{
     color?: string
     permissions: string[]
     childRoles?: string[]
-    allowPersistentTenant?: boolean
+    tenantPolicy?: TenantPolicy
     readonly: boolean | number
     createdAt?: string
     updatedAt?: string
@@ -23,7 +24,7 @@ interface IRole{
     color?: string
     permissions: IRolePermissions
     childRoles?: IRole[]
-    allowPersistentTenant?: boolean
+    tenantPolicy?: TenantPolicy
     readonly: boolean | number
     createdAt?: string
     updatedAt?: string

@@ -1,7 +1,7 @@
 import {mongoose, MongooseSoftDelete} from '@drax/common-back';
 import uniqueValidator from 'mongoose-unique-validator';
 import mongoosePaginate from 'mongoose-paginate-v2'
-import {IRole} from '@drax/identity-share'
+import {type IRole, TenantPolicy} from '@drax/identity-share'
 const Schema = mongoose.Schema
 import {PaginateModel} from "mongoose";
 
@@ -18,7 +18,7 @@ const RoleMongoSchema = new Schema<IRole>({
         ref: 'Role',
         required: false,
     }],
-    allowPersistentTenant: {type: Boolean, default: true},
+    tenantPolicy: {type: String, enum: Object.values(TenantPolicy), default: TenantPolicy.Optional, required: true},
     readonly: {type: Boolean, required: false, default: false},
 }, {timestamps: true, toJSON: {  virtuals: true}, toObject: {virtuals: true} } );
 

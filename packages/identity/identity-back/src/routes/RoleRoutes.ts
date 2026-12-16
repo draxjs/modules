@@ -1,12 +1,12 @@
 import RoleController from "../controllers/RoleController.js";
 import {CrudSchemaBuilder} from "@drax/crud-back";
-import {RoleBaseSchema, RoleSchema} from "../schemas/RoleSchema.js";
+import {RoleBaseSchema, RoleCreateSchema, RoleSchema} from "../schemas/RoleSchema.js";
 import zod from "zod";
 
 async function RoleRoutes(fastify, options) {
 
     const controller: RoleController = new RoleController()
-    const schemas = new CrudSchemaBuilder(RoleSchema, RoleBaseSchema, RoleBaseSchema, 'role','openapi-3.0', ['Identity']);
+    const schemas = new CrudSchemaBuilder(RoleSchema, RoleCreateSchema, RoleBaseSchema, 'role','openapi-3.0', ['Identity']);
 
     fastify.get('/api/roles/search', {schema: schemas.searchSchema}, (req, rep) => controller.search(req, rep))
 

@@ -1,4 +1,5 @@
 import {DynamicEntityRecordPermissions} from "@drax/dynamic-back";
+import {TenantPolicy} from "@drax/identity-back";
 
 
 const role = {
@@ -14,7 +15,8 @@ const role = {
   ],
   childRoles: [
   ],
-  readonly: true
+  readonly: true,
+  tenantPolicy: TenantPolicy.Required,
 }
 
 export default role

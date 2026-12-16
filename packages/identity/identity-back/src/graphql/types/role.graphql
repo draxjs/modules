@@ -1,7 +1,13 @@
+enum TenantPolicy {
+    required
+    optional
+    forbidden
+}
+
 type Role {
     id: ID!
     name: String
-    allowPersistentTenant: Boolean
+    tenantPolicy: TenantPolicy
     readonly: Boolean
     childRoles: [Role]
     permissions: [String]
@@ -25,7 +31,7 @@ type Query{
 input RoleInput{
     name: String
     permissions: [String]
-    allowPersistentTenant: Boolean
+    tenantPolicy: TenantPolicy
     readonly: Boolean
     childRoles: [ID]
 }

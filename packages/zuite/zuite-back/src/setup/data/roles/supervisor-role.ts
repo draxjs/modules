@@ -1,4 +1,8 @@
-import {UserPermissions, TenantPermissions, RolePermissions} from "@drax/identity-back"
+import {
+    UserPermissions,
+    RolePermissions,
+    TenantPolicy
+} from "@drax/identity-back"
 import operatorRole from "./operator-role.js";
 
 const role = {
@@ -15,7 +19,8 @@ const role = {
     childRoles: [
         operatorRole.name
     ],
-    readonly: true
+    readonly: true,
+    tenantPolicy: TenantPolicy.Required,
 }
 
 export default role

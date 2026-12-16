@@ -1,10 +1,10 @@
-import {PermissionService} from "@drax/identity-back"
+import {PermissionService, TenantPolicy} from "@drax/identity-back"
 
 const role = {
   name: "SuperAdmin",
   permissions: PermissionService.getPermissions(),
   childRoles: [],
-  allowPersistentTenant: false,
+  tenantPolicy: TenantPolicy.Forbidden,
   readonly: true,
   icon: 'mdi-chess-king',
   color: 'indigo'
