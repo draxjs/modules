@@ -7,6 +7,7 @@ const RoleBaseSchema = object({
     permissions: array(string()).optional(),
     icon: string().optional(),
     color: string().optional(),
+    allowPersistentTenant: boolean().optional().default(true),
     childRoles: array(string()).optional(),
 })
 

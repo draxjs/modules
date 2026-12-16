@@ -66,9 +66,11 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
             userData.tenant = userData.tenant._id
         }
 
-        userData.active = userData.active ? 1 : 0
+        if (userData.active !== undefined) {
+            userData.active = userData.active ? 1 : 0
+        }
 
-        if (!await this.findRoleById(userData.role)) {
+        if (userData.role !== undefined && !await this.findRoleById(userData.role)) {
             throw new ValidationError([{field: 'role', reason: 'validation.notfound', value: userData.role}])
         }
     }
@@ -94,6 +96,10 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
         return this.update(id, userData)
     }
 
+
+    async findRoleAndTenantIds(id: string) {
+        return this.db.prepare('SELECT role, tenant FROM users WHERE _id = ?').get(id) ?? null
+    }
 
     async findByUsername(username: string): Promise<IUser> {
         const user = this.db.prepare('SELECT * FROM users WHERE username = ?').get(username);

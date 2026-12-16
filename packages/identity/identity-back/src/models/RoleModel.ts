@@ -18,6 +18,7 @@ const RoleMongoSchema = new Schema<IRole>({
         ref: 'Role',
         required: false,
     }],
+    allowPersistentTenant: {type: Boolean, default: true},
     readonly: {type: Boolean, required: false, default: false},
 }, {timestamps: true, toJSON: {  virtuals: true}, toObject: {virtuals: true} } );
 

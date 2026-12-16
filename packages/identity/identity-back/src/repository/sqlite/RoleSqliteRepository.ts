@@ -13,13 +13,14 @@ class RoleSqliteRepository extends AbstractSqliteRepository<IRole, IRoleBase, IR
     protected tableName: string = 'roles';
     protected dataBaseFile: string;
     protected searchFields: string[] = [];
-    protected booleanFields: string[] = [];
+    protected booleanFields: string[] = ['allowPersistentTenant'];
     protected identifier: string = '_id';
     protected populateFields = []
     protected tableFields: SqliteTableField[] = [
         {name: "name", type: "TEXT", unique: true, primary: false},
         {name: "permissions", type: "TEXT", unique: false, primary: false},
         {name: "childRoles", type: "TEXT", unique: false, primary: false},
+        {name: "allowPersistentTenant", type: "INTEGER", unique: false, primary: false, custom: "NOT NULL DEFAULT 1"},
         {name: "readonly", type: "INTEGER", unique: false, primary: false},
         {name: "icon", type: "TEXT", unique: false, primary: false},
         {name: "color", type: "TEXT", unique: false, primary: false},
@@ -36,6 +37,7 @@ class RoleSqliteRepository extends AbstractSqliteRepository<IRole, IRoleBase, IR
 
     async prepareData(roleData: any){
 
+        if (roleData.allowPersistentTenant === undefined) delete roleData.allowPersistentTenant
         roleData.readonly = roleData.readonly ? 1 : 0
 
         if(roleData.permissions && Array.isArray(roleData.permissions)){
@@ -81,6 +83,7 @@ class RoleSqliteRepository extends AbstractSqliteRepository<IRole, IRoleBase, IR
     async findWithoutPopulateById(id: string): Promise<IRole | null>{
         const role = this.db.prepare(`SELECT * FROM roles WHERE ${this.identifier} = ?`).get(id);
         if(role){
+            this.castToBoolean(role)
             return role
         }
         return undefined

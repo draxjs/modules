@@ -70,13 +70,15 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <header class="ma-3">
-    <h1 class="text-h5">{{ entity.metadata.label }}</h1>
-    <p v-if="entity.metadata.description?.trim()" class="mt-1 text-body-2 text-medium-emphasis text-pre-wrap text-break">
-      {{ entity.metadata.description }}
-    </p>
-  </header>
   <crud class="dynamic-record-crud" :entity="entity">
+    <template #toolbar-left>
+      <header class="record-heading px-4">
+        <h1 class="text-h5">{{ entity.metadata.label }}</h1>
+        <p v-if="entity.metadata.description?.trim()" class="text-body-2 text-pre-wrap">
+          {{ entity.metadata.description }}
+        </p>
+      </header>
+    </template>
     <template #toolbar>
       <dynamic-entity-api-dialog :tenant-slug="entity.metadata.tenantSlug" :identifier="entity.metadata.identifier" :label="entity.metadata.label"
                                  :fields="entity.metadata.fields" />
@@ -138,7 +140,33 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.dynamic-record-crud :deep(#crud-list-table-title) {
+.dynamic-record-crud :deep(#crud-list-table-title),
+.dynamic-record-crud :deep(#crud-list-table-title + .v-spacer) {
   display: none;
+}
+
+.dynamic-record-crud :deep(#crud-list-table-toolbar) {
+  container-type: inline-size;
+}
+
+.dynamic-record-crud :deep(#crud-list-table-toolbar .v-toolbar__content) {
+  height: auto !important;
+  min-height: 64px;
+  padding-block: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 8px;
+}
+
+.record-heading {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 44rem) {
+  .record-heading {
+    flex-basis: 100%;
+  }
 }
 </style>

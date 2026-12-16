@@ -21,7 +21,7 @@ const UserCreateSchema = UserBaseSchema.extend({
 });
 
 
-const UserUpdateSchema = UserBaseSchema.extend({});
+const UserUpdateSchema = UserBaseSchema.partial();
 
 const UserSchema = UserBaseSchema
     .extend({
@@ -32,6 +32,7 @@ const UserSchema = UserBaseSchema
             name: string(),
             icon: string().optional(),
             color: string().optional(),
+            allowPersistentTenant: boolean().optional(),
             permissions: array(string()),
             childRoles: array(object({_id: string(), name:string()})).optional()
         }).optional(),

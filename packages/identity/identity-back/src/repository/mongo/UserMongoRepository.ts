@@ -52,6 +52,11 @@ class UserMongoRepository extends AbstractMongoRepository<IUser,IUserCreate,IUse
 
     }
 
+    async findRoleAndTenantIds(id: string) {
+        const user = await UserModel.findById(id).select('role tenant').lean().exec()
+        return user ? {role: user.role.toString(), tenant: user.tenant?.toString()} : null
+    }
+
     async findByUsername(username: string): Promise<IUser> {
         const user = await UserModel
             .findOne({username: username})

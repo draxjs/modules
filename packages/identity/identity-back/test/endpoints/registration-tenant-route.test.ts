@@ -8,6 +8,7 @@ import {BadRequestError, COMMON, CommonConfig, DraxConfig} from '@drax/common-ba
 
 import IdentityConfig from '../../src/config/IdentityConfig.js';
 import PasswordPolicyConfig from '../../src/config/PasswordPolicyConfig.js';
+import RoleRoutes from '../../src/routes/RoleRoutes.js';
 import UserRoutes from '../../src/routes/UserRoutes.js';
 import UserServiceFactory from '../../src/factory/UserServiceFactory.js';
 import RoleServiceFactory from '../../src/factory/RoleServiceFactory.js';
@@ -78,7 +79,7 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
         for (const key of Object.values(PasswordPolicyConfig)) DraxConfig.set(key, undefined);
         const roles = RoleServiceFactory();
         defaultRoleId = (await roles.create({name: 'RegistrationMember', permissions: []}))._id.toString();
-        elevatedRoleId = (await roles.create({name: 'RegistrationAdmin', permissions: ['*', 'user:view', 'user:create', 'user:update']}))._id.toString();
+        elevatedRoleId = (await roles.create({name: 'RegistrationAdmin', permissions: ['*', 'user:view', 'user:create', 'user:update', 'role:view', 'role:create', 'role:update']}))._id.toString();
         DraxConfig.set(IdentityConfig.defaultRole, 'RegistrationMember');
         TenantServiceFactory();
         // Zod emits draft-2020 metadata; the registration schema uses keywords supported by Fastify's AJV.
@@ -87,6 +88,7 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
         app.addHook('onRequest', jwtMiddleware);
         app.addHook('onRequest', rbacMiddleware);
         app.register(UserRoutes);
+        app.register(RoleRoutes);
         await app.ready();
         db = new sqlite(file);
     });
@@ -448,6 +450,82 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
         const response = await resend('unknown@example.test', {headers: {authorization: 'Bearer invalid'}});
         expect(response.statusCode).toBe(401);
         expect(sendEmail).not.toHaveBeenCalled();
+    });
+
+    describe('Persistent tenant assignment', () => {
+        let restricted: string;
+        let tenant: string;
+        const headers = (roleId = elevatedRoleId, tenantId?: string, id = 'operator') => ({
+            authorization: 'Bearer ' + AuthUtils.generateToken({id, username: 'operator', roleId, tenantId, session: 'crud'})
+        });
+        const create = (body: Record<string, unknown>, tenantId?: string) => app.inject({
+            method: 'POST', url: '/api/users', headers: headers(elevatedRoleId, tenantId), payload: body
+        });
+        const update = (id: string, body: Record<string, unknown>) => app.inject({
+            method: 'PUT', url: '/api/users/' + id, headers: headers(), payload: body
+        });
+
+        beforeAll(async () => {
+            restricted = (await RoleServiceFactory().create({name: 'SessionOnly', readonly: false,
+                permissions: ['user:switchTenant'], allowPersistentTenant: false}))._id;
+        });
+        beforeEach(async () => {
+            tenant = (await TenantServiceFactory().create({name: 'Active tenant'}))._id;
+        });
+
+        it('exposes role defaults and preserves a restriction when an older client omits it', async () => {
+            const role = {name: 'Configurable', permissions: []};
+            const created = await app.inject({method: 'POST', url: '/api/roles', headers: headers(), payload: role});
+            expect(created.json().allowPersistentTenant).toBe(true);
+            const id = created.json()._id;
+            const edit = (payload: Record<string, unknown>) => app.inject({
+                method: 'PUT', url: '/api/roles/' + id, headers: headers(), payload
+            });
+            expect((await edit({...role, allowPersistentTenant: false})).json().allowPersistentTenant).toBe(false);
+            expect((await edit(role)).json().allowPersistentTenant).toBe(false);
+            const roles = await app.inject({method: 'GET', url: '/api/roles/all', headers: headers()});
+            expect(roles.json()).toContainEqual(expect.objectContaining({_id: id, allowPersistentTenant: false}));
+        });
+
+        it('checks the resulting references on partial edits and accepts an explicit clear', async () => {
+            const body = payload({role: defaultRoleId, tenant, active: true});
+            const response = await create(body);
+            expect(response.statusCode).toBe(200);
+            expect(response.json().role.allowPersistentTenant).toBe(true);
+            const id = response.json()._id;
+            expect((await update(id, {name: 'Edited'})).statusCode).toBe(200);
+            expect(stored(body.email)).toMatchObject({name: 'Edited', tenant, active: 1});
+            validation(await update(id, {role: restricted}), 'tenant', 'user.persistentTenantForbidden');
+            expect(stored(body.email).role).toBe(defaultRoleId);
+            expect((await update(id, {role: restricted, tenant: null})).statusCode).toBe(200);
+            expect((await update(id, {name: 'Session user'})).statusCode).toBe(200);
+            validation(await update(id, {tenant}), 'tenant', 'user.persistentTenantForbidden');
+            await expect(UserServiceFactory().updatePartial(id, {tenant})).rejects.toMatchObject({
+                errors: [{field: 'tenant', reason: 'user.persistentTenantForbidden'}]
+            });
+            expect(stored(body.email)).toMatchObject({role: restricted, tenant: null});
+            expect((await update(id, {role: defaultRoleId, tenant})).statusCode).toBe(200);
+            expect(stored(body.email).tenant).toBe(tenant);
+        });
+
+        it('rejects explicit assignment but keeps authorized session switching independent', async () => {
+            const body = payload({role: restricted, active: true});
+            validation(await create({...body, tenant}), 'tenant', 'user.persistentTenantForbidden');
+            expect(stored(body.email)).toBeUndefined();
+            const created = await create(body, tenant);
+            expect(created.statusCode).toBe(200);
+            expect(created.json().role.allowPersistentTenant).toBe(false);
+            const id = created.json()._id;
+            const edited = await app.inject({method: 'PUT', url: '/api/users/' + id,
+                headers: headers(elevatedRoleId, tenant), payload: {name: 'Updated in session'}});
+            expect(edited.statusCode).toBe(200);
+            expect(stored(body.email).tenant).toBeNull();
+            const switched = await app.inject({method: 'POST', url: '/api/auth/switch-tenant',
+                headers: headers(restricted, undefined, id), payload: {tenantId: tenant}});
+            expect(switched.statusCode).toBe(200);
+            expect(AuthUtils.verifyToken(switched.json().accessToken).tenantId).toBe(tenant);
+            expect(stored(body.email).tenant).toBeNull();
+        });
     });
 
     it('does not expose secrets through CRUD, me, registration or resend responses', async () => {

@@ -355,14 +355,10 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             request.rbac.assertPermission(UserPermissions.Create)
             const payload = request.body
 
-            if (request.rbac.getAuthUser.tenantId) {
-                payload.tenant = request.rbac.getAuthUser.tenantId
-            }
-
             payload.origin ??= 'Admin'
 
             const userService = UserServiceFactory()
-            let user = await userService.create(payload)
+            let user = await userService.create(payload, request.rbac.getAuthUser.tenantId)
             this.onCreated(request, user)
             return user
         } catch (e) {
@@ -376,13 +372,9 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             const id = request.params.id
             const payload = request.body
 
-            if (request.rbac.getAuthUser.tenantId) {
-                payload.tenant = request.rbac.getAuthUser.tenantId
-            }
-
             const userService = UserServiceFactory()
             let preUser = await userService.findById(id)
-            let user = await userService.update(id, payload)
+            let user = await userService.update(id, payload, request.rbac.getAuthUser.tenantId)
             this.onUpdated(request, preUser, user)
             return user
         } catch (e) {

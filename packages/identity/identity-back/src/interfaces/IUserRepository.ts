@@ -10,6 +10,7 @@ interface IEmailVerificationClaim {
 }
 
 interface IUserRepository extends IDraxCrudRepository<IUser, IUserCreate, IUserUpdate>{
+    findRoleAndTenantIds(id: string): Promise<{role: string, tenant?: string | null} | null>;
     findById(id: string): Promise<IUser | null>;
     findByUsername(username: string): Promise<IUser | null>;
     findByUsernameWithPassword(username: string): Promise<IUser | null>;

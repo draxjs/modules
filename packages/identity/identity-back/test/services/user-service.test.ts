@@ -36,6 +36,11 @@ class InMemoryUserRepository implements IUserRepository {
         return this.items.delete(id)
     }
 
+    async findRoleAndTenantIds(id: string) {
+        const user = this.items.get(id)
+        return user ? {role: String(user.role), tenant: user.tenant && String(user.tenant)} : null
+    }
+
     async findById(id: string): Promise<IUser | null> {
         const user = this.items.get(id)
         if (!user) {

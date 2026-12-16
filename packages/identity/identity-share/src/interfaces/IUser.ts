@@ -16,7 +16,7 @@ interface IUser{
     origin?: string
     createdAt?: string
     updatedAt?: string
-    tenant?: ITenant
+    tenant?: ITenant | null
     groups?: IUserGroup[]
     emailVerified?: boolean
     phoneVerified?: boolean
@@ -37,7 +37,7 @@ interface IUserEmailCreate {
     phone: string
     role: string
     origin?: string
-    tenant?: string
+    tenant?: string | null
     groups?: string[] | string
     createdAt?: string
 }
@@ -53,7 +53,7 @@ interface IUserCreate {
     phone: string
     role: string
     origin?: string
-    tenant?: string
+    tenant?: string | null
     groups?: string[] | string
     createdAt?: string
     emailVerified?: boolean
@@ -64,13 +64,13 @@ interface IUserCreate {
 
 interface IUserUpdate {
     id?: string
-    name: string
-    username: string
-    email: string
-    active: boolean
-    phone: string
-    role: string
-    tenant?: string
+    name?: string
+    username?: string
+    email?: string
+    active?: boolean
+    phone?: string
+    role?: string
+    tenant?: string | null
     groups?: string[] | string
     password?: string
     updatedAt?: string

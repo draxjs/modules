@@ -39,10 +39,10 @@ input UserCreateInput{
 
 input UserUpdateInput{
     name: String
-    username: String!
+    username: String
     role: ID
     tenant: ID
-    email: String!
+    email: String
     phone: String
     active: Boolean
 }

@@ -110,10 +110,7 @@ export default {
             try {
                 rbac.assertPermission(UserPermissions.Create)
                 let userService = UserServiceFactory()
-                if (rbac.getAuthUser.tenantId) {
-                    input.tenant = rbac.getAuthUser.tenantId
-                }
-                const user = await userService.create(input)
+                const user = await userService.create(input, rbac.getAuthUser.tenantId)
                 return user
             } catch (e) {
                 console.error("createUser", e)
@@ -130,10 +127,7 @@ export default {
             try {
                 rbac.assertPermission(UserPermissions.Update)
                 let userService = UserServiceFactory()
-                if (rbac.getAuthUser.tenantId) {
-                    input.tenant = rbac.getAuthUser.tenantId
-                }
-                const user = await userService.update(id, input)
+                const user = await userService.update(id, input, rbac.getAuthUser.tenantId)
                 return user
             } catch (e) {
                 if (e instanceof ValidationError) {

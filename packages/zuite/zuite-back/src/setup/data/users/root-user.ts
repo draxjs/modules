@@ -7,7 +7,7 @@ const user = {
   password: "root.123",
   email: "root@example.com",
   phone: "123456789",
-  role: "Admin"
+  role: "SuperAdmin"
 };
 
 export default user

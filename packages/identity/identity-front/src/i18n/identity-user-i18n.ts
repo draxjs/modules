@@ -1,6 +1,7 @@
 const messages = {
     en: {
         user: {
+            persistentTenantForbidden: "The selected role does not allow a persistent tenant.",
             entity: 'User',
             menu: 'Users',
             profile:'Profile',
@@ -69,6 +70,7 @@ const messages = {
     },
     es: {
         user:{
+            persistentTenantForbidden: "El rol seleccionado no permite asignar un tenant de forma permanente.",
             entity: 'Usuario',
             menu: 'Usuarios',
             profile:'Perfil',

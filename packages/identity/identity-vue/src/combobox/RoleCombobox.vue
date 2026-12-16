@@ -23,12 +23,14 @@ defineProps({
 })
 
 const model = defineModel<any>()
+const emit = defineEmits<{loaded: [roles: IRole[]]}>()
 
 const {fetchRole} = useRole()
-let items = ref<IRole[]|undefined>([])
+const items = ref<IRole[]>([])
 
 onMounted(async () => {
-  items.value = await fetchRole()
+  items.value = await fetchRole() ?? []
+  emit('loaded', items.value)
 })
 </script>
 

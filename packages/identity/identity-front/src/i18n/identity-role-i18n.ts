@@ -8,6 +8,7 @@ const messages = {
                 name: "Name",
                 permissions: "Username",
                 childRoles: "ChildRoles",
+                allowPersistentTenant: "Allow persistent tenant assignment",
                 readonly: "Read Only",
             }
         }
@@ -21,6 +22,7 @@ const messages = {
                 name: "Nombre",
                 permissions: "Permisos",
                 childRoles: "Roles gestionados",
+                allowPersistentTenant: "Permitir asignación permanente de tenant",
                 readonly: "Solo lectura",
             }
         }

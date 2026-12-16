@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {useFormUtils, useCrudStore} from "@drax/crud-vue";
-import {computed, ref} from "vue";
+import {computed, ref, watchEffect} from "vue";
+import type {IRole} from "@drax/identity-share";
 import {useI18nValidation} from "@drax/common-vue";
 import RoleCombobox from "../../combobox/RoleCombobox.vue";
 import TenantCombobox from "../../combobox/TenantCombobox.vue";
@@ -36,6 +37,20 @@ const creationTenant = computed(() => isTenantEnabled && store.operation === 'cr
     : undefined)
 
 
+const roles = ref<IRole[]>([])
+const tenantBlocked = computed(() => {
+  const role = valueModel.value?.role
+  const roleId = role?._id ?? role?.id ?? role
+  const selected = roles.value.find(item => (item._id ?? item.id) === roleId) ?? role
+  return selected?.allowPersistentTenant === false
+})
+
+watchEffect(() => {
+  if (tenantBlocked.value && (store.operation === 'create' || store.operation === 'edit')) {
+    valueModel.value.tenant = null
+  }
+})
+
 async function submit() {
   store.resetErrors()
 
@@ -46,8 +61,8 @@ async function submit() {
 
   await formRef.value.validate()
   if (valid.value) {
-    const tenant = creationTenant.value
-    emit('submit', tenant ? {...valueModel.value, tenant: tenant._id} : valueModel.value)
+    const tenant = tenantBlocked.value ? null : creationTenant.value?._id ?? valueModel.value.tenant
+    emit('submit', {...valueModel.value, tenant})
   } else {
     console.log('Invalid form')
   }
@@ -173,6 +188,7 @@ function confirmPasswordRule(value: string) {
           <v-col cols="12">
             <RoleCombobox
                 v-model="valueModel.role"
+                @loaded="roles = $event"
                 :label="t('user.field.role')"
                 :variant="variant"
                 :rules="[(v:any) => !!v || t('validation.required')]"
@@ -184,7 +200,8 @@ function confirmPasswordRule(value: string) {
           <v-col cols="12">
             <v-select
                 v-if="creationTenant"
-                :model-value="creationTenant._id"
+                :model-value="tenantBlocked ? null : creationTenant._id"
+                :disabled="tenantBlocked"
                 :items="[creationTenant]"
                 item-title="name"
                 item-value="_id"
@@ -196,6 +213,7 @@ function confirmPasswordRule(value: string) {
             <TenantCombobox
                 v-else-if="isTenantEnabled && hasPermission('tenant:manage')"
                 v-model="valueModel.tenant"
+                :disabled="tenantBlocked"
                 :label="t('user.field.tenant')"
                 :variant="variant"
                 :error-messages="$ta(store.inputErrors?.tenant)"

@@ -9,6 +9,7 @@ interface IRoleBase{
     color?: string
     permissions: string[]
     childRoles?: string[]
+    allowPersistentTenant?: boolean
     readonly: boolean | number
     createdAt?: string
     updatedAt?: string
@@ -22,6 +23,7 @@ interface IRole{
     color?: string
     permissions: IRolePermissions
     childRoles?: IRole[]
+    allowPersistentTenant?: boolean
     readonly: boolean | number
     createdAt?: string
     updatedAt?: string

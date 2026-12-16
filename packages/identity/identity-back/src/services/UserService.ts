@@ -18,6 +18,7 @@ import UserPasswordHistoryServiceFactory from "../factory/UserPasswordHistorySer
 
 import RefreshTokenService from "./RefreshTokenService.js";
 import RefreshTokenServiceFactory from "../factory/RefreshTokenServiceFactory.js";
+import RoleServiceFactory from "../factory/RoleServiceFactory.js";
 import TenantServiceFactory from "../factory/TenantServiceFactory.js";
 import UserVerificationService from './UserVerificationService.js';
 import {userSecretFields} from '../utils/UserSecrets.js';
@@ -312,14 +313,39 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
         }
     }
 
-    async create(userData: IUserCreate): Promise<IUser> {
+    private async preparePersistentTenant(data: IUserUpdate | IUserCreate, sessionTenantId?: string, id?: string) {
+        if (data.tenant === '') data.tenant = null
+
+        // Read the stored references directly. Population can hide a deleted tenant.
+        const current = id && (data.role === undefined || data.tenant === undefined)
+            ? await this._repository.findRoleAndTenantIds(id)
+            : null
+        const tenant = data.tenant === undefined ? current?.tenant : data.tenant
+        if (!tenant && !sessionTenantId) return
+
+        const roleId = data.role ?? current?.role
+        const role = roleId && await RoleServiceFactory().findById(roleId)
+        if (!role) {
+            throw new ValidationError([{field: 'role', reason: 'validation.notFound', value: roleId}])
+        }
+        if (role.allowPersistentTenant !== false) {
+            if (sessionTenantId) data.tenant = sessionTenantId
+            return
+        }
+        if (tenant) {
+            throw new ValidationError([{field: 'tenant', reason: 'user.persistentTenantForbidden'}])
+        }
+    }
+
+    async create(userData: IUserCreate, sessionTenantId?: string): Promise<IUser> {
         try {
             userData.name = userData?.name?.trim()
             userData.username = userData?.username.trim()
             userData.password = userData?.password.trim()
-            userData.tenant = userData.tenant === "" ? null : userData.tenant
+            userData.active ??= false
 
             await UserCreateSchema.parseAsync(userData)
+            await this.preparePersistentTenant(userData, sessionTenantId)
             await this.passwordPolicyService.validatePassword(userData.password)
 
             const passwordHash = AuthUtils.hashPassword(userData.password.trim())
@@ -337,18 +363,23 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
         }
     }
 
-    async update(id: string, userData: IUserUpdate) {
+    async updatePartial(id: string, userData: IUserUpdate) {
+        const data = await this.prepareUpdate(id, userData)
+        return super.updatePartial(id, data)
+    }
+
+    async update(id: string, userData: IUserUpdate, sessionTenantId?: string) {
+        const data = await this.prepareUpdate(id, userData, sessionTenantId)
+        return this._repository.update(id, data)
+    }
+
+    private async prepareUpdate(id: string, userData: IUserUpdate, sessionTenantId?: string) {
         try {
-            userData.name = userData?.name.trim()
-            userData.username = userData?.username.trim()
-            delete userData.password
-            userData.tenant = userData.tenant === "" ? null : userData.tenant
-
-            await UserUpdateSchema.parseAsync(userData)
-
-
-            const user: IUser = await this._repository.update(id, userData)
-            return user
+            if (typeof userData.name === 'string') userData.name = userData.name.trim()
+            if (typeof userData.username === 'string') userData.username = userData.username.trim()
+            const data = await UserUpdateSchema.parseAsync(userData)
+            await this.preparePersistentTenant(data, sessionTenantId, id)
+            return data
         } catch (e) {
             console.error("Error updating user")
             if (e instanceof ZodError) {

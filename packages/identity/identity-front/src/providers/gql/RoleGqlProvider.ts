@@ -21,7 +21,7 @@ class RoleGqlProvider implements IRoleProvider {
     }
 
     get gqlFields(){
-        return `id name permissions childRoles{id name} readonly`
+        return `id name permissions allowPersistentTenant childRoles{id name} readonly`
     }
 
     async search(value: any): Promise<any> {

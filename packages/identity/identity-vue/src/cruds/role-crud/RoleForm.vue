@@ -103,6 +103,15 @@ const {
               :variant="variant"
           ></RoleCombobox>
 
+          <v-switch
+              :model-value="valueModel.allowPersistentTenant !== false"
+              @update:model-value="valueModel.allowPersistentTenant = $event"
+              :label="t('role.field.allowPersistentTenant')"
+              :error-messages="$ta(store.inputErrors?.allowPersistentTenant)"
+              :readonly="readonly"
+              color="primary"
+          />
+
           <PermissionSelector
               v-model="valueModel.permissions"
               :readonly="readonly"
