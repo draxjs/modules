@@ -1,9 +1,10 @@
 import {AbstractService} from '@drax/crud-back';
 import {TenantServiceFactory} from '@drax/identity-back';
 import type {IDraxFieldFilter} from '@drax/crud-share';
-import {NotFoundError, UnauthorizedError, ValidationError} from '@drax/common-back';
+import {DraxConfig, NotFoundError, UnauthorizedError, ValidationError} from '@drax/common-back';
 import {dynamicFieldPaths, dynamicGlobalScope, dynamicScopedCollectionPrefix, normalizeDynamicTenantName} from '@drax/dynamic-share';
 import type {DynamicEntityInput, DynamicField} from '@drax/dynamic-share';
+import {DynamicConfig} from '../config/DynamicConfig.js';
 import type {StoredDynamicEntity} from '../interfaces/DynamicEntityRepository.js';
 import type {DynamicEntityMongoRepository} from '../repository/mongo/DynamicEntityMongoRepository.js';
 import {DynamicEntityInputSchema, DynamicPhysicalCollectionSchema, parseDynamicEntitySchema, PublishDynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
@@ -42,6 +43,9 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
     private async prepareDefinition(data: DynamicEntityInput, current?: StoredDynamicEntity) {
         const input = parseDynamicEntitySchema(DynamicEntityInputSchema, data);
         const tenant = input.tenant === undefined ? current?.tenant?.toString() ?? null : input.tenant;
+        if (tenant === null && !DraxConfig.getOrLoad(DynamicConfig.GlobalEntitiesEnabled, 'boolean', true)) {
+            throw new ValidationError([{field: 'tenant', reason: 'validation.required'}]);
+        }
         let tenantSlug: string = dynamicGlobalScope;
         if (tenant) {
             if (current?.tenant?.toString() === tenant) {

@@ -5,7 +5,7 @@ import multipart from '@fastify/multipart';
 import {COMMON, CommonConfig, DraxConfig, mongoose} from '@drax/common-back';
 import {Rbac, TenantPermissions} from '@drax/identity-back';
 import {
-    DynamicEntityPermissions, DynamicEntityRecordPermissions, DynamicEntityRoutes,
+    DynamicConfig, DynamicEntityPermissions, DynamicEntityRecordPermissions, DynamicEntityRoutes,
     DynamicEntityRecordRoutes, migrateDynamicForms,
 } from '../src/index.js';
 
@@ -74,6 +74,28 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal(response.statusCode, status, response.body);
         return response.json();
     }
+
+    it('requires a tenant on create and update when global entities are disabled', async t => {
+        const key = DynamicConfig.GlobalEntitiesEnabled;
+        const previous = DraxConfig.get(key);
+        t.after(() => { DraxConfig.set(key, previous); });
+        DraxConfig.set(key, 'false');
+
+        const required = [{field: 'tenant', reason: 'validation.required'}];
+        for (const tenant of [undefined, null]) {
+            const result = await request('POST', path, 'tenantManager', {...definition, tenant}, 422);
+            assert.deepEqual(result.inputErrors, required);
+        }
+
+        const draft = await request('POST', path, 'adminA', definition);
+        assert.equal(draft.tenant, tenantA.toHexString());
+        const url = path + '/' + draft._id;
+        const result = await request('PUT', url, 'tenantManager', {...definition, tenant: null}, 422);
+        assert.deepEqual(result.inputErrors, required);
+        const updated = await request('PUT', url, 'tenantManager', definition);
+        assert.equal(updated.tenant, draft.tenant);
+        await request('DELETE', url, 'adminA');
+    });
 
     it('returns translation keys for invalid entity definitions and nested fields', async () => {
         const invalidLabels = await request('POST', path, 'admin', {

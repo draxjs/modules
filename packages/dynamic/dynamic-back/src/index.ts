@@ -1,3 +1,4 @@
+export {DynamicConfig} from './config/DynamicConfig.js';
 export {DynamicEntityRoutes} from './routes/DynamicEntityRoutes.js';
 export {DynamicEntityRecordRoutes} from './routes/DynamicEntityRecordRoutes.js';
 export {DynamicEntityPermissions} from './permissions/DynamicEntityPermissions.js';

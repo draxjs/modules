@@ -197,7 +197,7 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
                       @update:model-value="setValue($event ?? null)" />
       <v-text-field v-else
                     :model-value="operation === 'create' && activeTenant?.tenantId ? (authStore.authUser?.tenant?.name ?? activeTenant.tenantId) : (modelValue ?? t('dynamicentity.sharedTenant'))"
-                    :label="t('dynamicentity.field.tenant')" readonly />
+                    :label="t('dynamicentity.field.tenant')" :error-messages="inputErrorsI18n('tenant')" readonly />
     </template>
     <template #field.fields="{form, modelValue, setValue}">
       <dynamic-field-editor :entity-name="entity.name" :model-value="modelValue ?? []"
