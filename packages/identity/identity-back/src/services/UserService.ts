@@ -4,7 +4,7 @@ import type {IUserRepository} from "../interfaces/IUserRepository";
 import {ZodError} from "zod";
 import {SecuritySensitiveError, ValidationError, ZodErrorToValidationError} from "@drax/common-back";
 import AuthUtils from "../utils/AuthUtils.js";
-import {UserCreateSchema, UserUpdateSchema, UserBaseSchema} from "../schemas/UserSchema.js";
+import {UserCreateSchema, UserProfileUpdateSchema, UserBaseSchema} from "../schemas/UserSchema.js";
 import BadCredentialsError from "../errors/BadCredentialsError.js";
 import {IDraxGroupByOptions, IDraxPaginateOptions, IDraxPaginateResult} from "@drax/crud-share";
 import {AbstractService} from "@drax/crud-back";
@@ -21,6 +21,10 @@ import RefreshTokenServiceFactory from "../factory/RefreshTokenServiceFactory.js
 import TenantServiceFactory from "../factory/TenantServiceFactory.js";
 import UserVerificationService from './UserVerificationService.js';
 import {userSecretFields} from '../utils/UserSecrets.js';
+import RoleServiceFactory from '../factory/RoleServiceFactory.js';
+import {getExternalAuthProvider, isExternalAuthOrigin} from './ExternalAuthProvider.js';
+import type {IExternalIdentity, ILoginContext} from './ExternalAuthProvider.js';
+import {auditLogin} from '../utils/AuditLogin.js';
 
 class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
 
@@ -49,35 +53,77 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
         await this.refreshTokens.logout(refreshToken);
     }
 
-    async auth(username: string, password: string, {userAgent, ip}, rememberMe: boolean = false) {
-        let user = null
-        user = await this.findByUsernameWithPassword(username)
-        if (user && user.active && user.tenant?.active !== false && AuthUtils.checkPassword(password, user.password)) {
-
-            const {sessionUUID, ...refresh} = await this.generateSession(user, userAgent, ip, rememberMe);
-
-            const tokenPayload: IAuthUser = {
-                id: user._id.toString(),
-                username: user.username,
-                roleId: user.role?._id?.toString(),
-                roleName: user.role?.name,
-                tenantId: user.tenant ? user.tenant?._id?.toString() : null,
-                tenantName: user.tenant ? user.tenant?.name : null,
-                session: sessionUUID
+    async auth(username: string, password: string, context: ILoginContext, rememberMe = false, providerName?: string) {
+        let user: IUser | null = null;
+        if (typeof username === 'string' && typeof password === 'string' && username.trim() && password.trim()) {
+            const existing = await this.findByUsernameWithPassword(username);
+            const provider = getExternalAuthProvider(providerName ?? existing?.authProvider ?? undefined);
+            if (provider && (!existing || (existing.active && existing.tenant?.active !== false && existing.authProvider === provider.name))) {
+                try {
+                    const identity = await provider.authenticate(username, password);
+                    user = await this.resolveExternalUser(provider.name, identity);
+                } catch (error) {
+                    if (!(error instanceof BadCredentialsError)) throw error;
+                }
+            } else if (!providerName && existing?.active && !existing.authProvider && existing.password &&
+                AuthUtils.checkPassword(password, existing.password)) {
+                user = existing;
             }
+        }
+        if (!user?.active || user.tenant?.active === false) {
+            await UserLoginFailServiceFactory().create({username, userAgent: context.userAgent, ip: context.ip});
+            throw new BadCredentialsError();
+        }
+        const {sessionUUID, ...refresh} = await this.generateSession(user, context.userAgent, context.ip, rememberMe);
+        const accessToken = AuthUtils.generateToken({
+            id: user._id.toString(),
+            username: user.username,
+            roleId: user.role?._id?.toString(),
+            roleName: user.role?.name,
+            tenantId: user.tenant?._id?.toString() ?? null,
+            tenantName: user.tenant?.name ?? null,
+            session: sessionUUID
+        });
+        auditLogin(user, sessionUUID, context);
+        delete user.password;
+        delete user.authSubject;
+        return {accessToken, user, session: sessionUUID, ...refresh};
+    }
 
-            const accessToken = AuthUtils.generateToken(tokenPayload)
-
-            delete user.password
-            return {accessToken: accessToken, user: user, session: sessionUUID, ...refresh}
-        } else {
-            const userLoginFailService = UserLoginFailServiceFactory()
-            await userLoginFailService.create({
-                username: username,
-                userAgent: userAgent,
-                ip: ip
-            })
-            throw new BadCredentialsError()
+    private async resolveExternalUser(providerName: string, identity: IExternalIdentity): Promise<IUser> {
+        if (!identity.subject) throw new BadCredentialsError();
+        const existing = await this.findByUsernameWithPassword(identity.username);
+        if (existing) {
+            if (existing.authProvider !== providerName || !existing.active || existing.authSubject !== identity.subject) {
+                throw new BadCredentialsError();
+            }
+            return existing;
+        }
+        if (!identity.initialRoleName) throw new BadCredentialsError();
+        const role = await RoleServiceFactory().findByName(identity.initialRoleName);
+        if (!role) throw new BadCredentialsError();
+        const data: IUserCreate = {
+            name: identity.name,
+            username: identity.username,
+            email: identity.email,
+            active: true,
+            role: role._id.toString(),
+            phone: '',
+            origin: providerName,
+            authProvider: providerName,
+            authSubject: identity.subject
+        };
+        if (!UserBaseSchema.safeParse(data).success) throw new BadCredentialsError();
+        try {
+            await this.preparePersistentTenant(data);
+            const created = await this._repository.create(data);
+            // Repositories hide the external subject in their public result.
+            return {...created, authSubject: identity.subject};
+        } catch (error) {
+            const concurrent = await this.findByUsernameWithPassword(identity.username);
+            if (concurrent?.authProvider === providerName && concurrent.active && concurrent.authSubject === identity.subject) return concurrent;
+            if (error instanceof ValidationError || (error as {code?: number})?.code === 11000) throw new BadCredentialsError();
+            throw error;
         }
     }
 
@@ -104,6 +150,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
     /** Server-only: call only after verifying a trusted external identity, never an unverified email. */
     async authByEmail(email: string, createIfNotFound: boolean = false, userData: IUserCreate, {userAgent, ip}, rememberMe: boolean = false) {
         let user = await this.findByEmail(email)
+        if (user?.authProvider) throw new BadCredentialsError();
 
         if (!user && createIfNotFound) {
             userData.password = userData.password ? userData.password : await this.passwordPolicyService.generateCompatiblePassword()
@@ -140,7 +187,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
 
     async changeUserPassword(userId: string, newPassword: string):Promise<IUser> {
         const user = await this._repository.findByIdWithPassword(userId)
-        if (user) {
+        if (user && !user.authProvider) {
             await this.passwordPolicyService.validatePassword(newPassword,  {
                 field: 'newPassword',
                 userId,
@@ -159,7 +206,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
 
     async changeOwnPassword(userId: string, currentPassword: string, newPassword: string): Promise<IUser> {
         const user = await this._repository.findByIdWithPassword(userId)
-        if (user && user.active) {
+        if (user && user.active && !user.authProvider) {
 
             if (currentPassword === newPassword) {
                 throw new ValidationError([{field: 'newPassword', reason: 'validation.password.currentDifferent'}])
@@ -199,7 +246,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
         try{
             const recoveryCode = randomUUID()
             const user = await this._repository.findByEmail(email)
-            if(user && user.active){
+            if(user && user.active && !user.authProvider){
                 await this._repository.updatePartial(user._id, {recoveryCode: recoveryCode})
                 return recoveryCode
             }else{
@@ -214,7 +261,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
     async changeUserPasswordByCode(recoveryCode: string, newPassword: string): Promise<IUser> {
         try {
             const user = await this._repository.findByRecoveryCode(recoveryCode)
-            if (user && user.active) {
+            if (user && user.active && !user.authProvider) {
                 await this.passwordPolicyService.validatePassword(newPassword, {
                     field: 'newPassword',
                     userId: user._id.toString(),
@@ -343,9 +390,12 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
 
     async create(userData: IUserCreate, sessionTenantId?: string): Promise<IUser> {
         try {
+            if (userData.authProvider !== undefined || userData.authSubject !== undefined || isExternalAuthOrigin(userData.origin)) {
+                throw new ValidationError([{field: 'authProvider', reason: 'validation.invalid'}]);
+            }
             userData.name = userData?.name?.trim()
             userData.username = userData?.username.trim()
-            userData.password = userData?.password.trim()
+            userData.password = userData?.password?.trim()
             userData.active ??= false
 
             await UserCreateSchema.parseAsync(userData)
@@ -367,7 +417,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
         }
     }
 
-    async updatePartial(id: string, userData: IUserUpdate) {
+    override async updatePartial(id: string, userData: IUserUpdate) {
         const data = await this.prepareUpdate(id, userData)
         return super.updatePartial(id, data)
     }
@@ -379,11 +429,17 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
 
     private async prepareUpdate(id: string, userData: IUserUpdate, sessionTenantId?: string) {
         try {
-            if (typeof userData.name === 'string') userData.name = userData.name.trim()
-            if (typeof userData.username === 'string') userData.username = userData.username.trim()
-            const data = await UserUpdateSchema.parseAsync(userData)
-            await this.preparePersistentTenant(data, sessionTenantId, id)
-            return data
+            const profile = {...userData};
+            const existing = await this.findById(id);
+            if (existing?.authProvider && profile.username !== undefined && profile.username !== existing.username) {
+                throw new ValidationError([{field: 'username', reason: 'validation.invalid'}]);
+            }
+            if (typeof profile.name === 'string') profile.name = profile.name.trim();
+            if (!existing?.authProvider && typeof profile.username === 'string') profile.username = profile.username.trim();
+            const data = await UserProfileUpdateSchema.parseAsync(profile);
+            if (existing?.authProvider || isExternalAuthOrigin(data.origin)) delete data.origin;
+            await this.preparePersistentTenant(data, sessionTenantId, id);
+            return data;
         } catch (e) {
             console.error("Error updating user")
             if (e instanceof ZodError) {

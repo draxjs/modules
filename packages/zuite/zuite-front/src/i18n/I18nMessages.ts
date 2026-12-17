@@ -1,5 +1,6 @@
 import {DynamicEntityI18n} from "@drax/dynamic-vue/i18n"
 import {IdentityI18nMessages} from "@drax/identity-front"
+import {LdapI18nMessages} from '@drax/ldap-front';
 import {CommonI18nMessages } from "@drax/common-front"
 import {SettingI18nMessages } from "@drax/settings-front"
 import {MediaI18nMessages } from "@drax/media-front"
@@ -21,6 +22,7 @@ const messages = merge.all([
   SettingI18nMessages,
   CommonI18nMessages,
   IdentityI18nMessages,
+  LdapI18nMessages,
   MediaI18nMessages,
   DashboardI18nMessages,
   AuditI18nMessages,

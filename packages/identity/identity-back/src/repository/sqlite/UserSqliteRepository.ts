@@ -34,6 +34,8 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
         {name: "groups", type: "TEXT", unique: false, primary: false},
         {name: "avatar", type: "TEXT", unique: false, primary: false},
         {name: "origin", type: "TEXT", unique: false, primary: false},
+        {name: "authProvider", type: "TEXT", unique: false, primary: false},
+        {name: "authSubject", type: "TEXT", unique: false, primary: false},
         {name: "createdAt", type: "TEXT", unique: false, primary: false},
         {name: "updatedAt", type: "TEXT", unique: false, primary: false},
         {name: "emailVerified", type: "INTEGER", unique: false, primary: false},
@@ -52,6 +54,11 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
         this.tenantRepository = new TenantSqliteRepository(dataBaseFile, verbose);
     }
 
+    async create(userData: IUserCreate): Promise<IUser> {
+        userData.active ??= 0;
+        userData.role ??= '';
+        return super.create(userData);
+    }
 
     async prepareData(userData: any) {
         if (userData.groups && Array.isArray(userData.groups)) {
@@ -120,9 +127,10 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
         if (!user) {
             return null
         }
-        const password = user.password
+        const {password, authSubject} = user
         await this.decorate(user)
         user.password = password
+        user.authSubject = authSubject
         return user
     }
 
@@ -131,9 +139,10 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
         if (!user) {
             return null
         }
-        const password = user.password
+        const {password, authSubject} = user
         await this.decorate(user)
         user.password = password
+        user.authSubject = authSubject
         return user
     }
 

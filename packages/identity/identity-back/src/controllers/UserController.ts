@@ -1,4 +1,4 @@
-import type {IUser, IUserUpdate, IUserCreate} from "@drax/identity-share";
+import type {IUser, IUserUpdate, IUserCreate, ILoginRequest} from "@drax/identity-share";
 import {AbstractFastifyController} from "@drax/crud-back";
 import RegistrationCompleteHtml from "../html/RegistrationCompleteHtml.js";
 import {
@@ -14,6 +14,8 @@ import RoleServiceFactory from "../factory/RoleServiceFactory.js";
 import UserService from "../services/UserService.js";
 import UserPermissions from "../permissions/UserPermissions.js";
 import BadCredentialsError from "../errors/BadCredentialsError.js";
+import ExternalAuthUnavailableError from '../errors/ExternalAuthUnavailableError.js';
+import type {ILoginContext} from '../services/ExternalAuthProvider.js';
 import {join} from "path";
 import {IdentityConfig} from "../config/IdentityConfig.js";
 import UserEmailService from "../services/UserEmailService.js";
@@ -45,56 +47,24 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
         this.entityName = 'User'
     }
 
-    async onUserLoggedIn(request: CustomRequest, user: IUser, session: string) {
-        const eventData: IDraxCrudEvent = {
-            action: 'loggedIn',
-            entity: this.entityName,
-            resourceId: user._id.toString(),
-            postItem: null,
-            preItem: null,
-            detail: `User ${user.username} logged in.`,
-            timestamp: new Date(),
-            ip: request.ip,
-            userAgent: request.headers['user-agent'],
-            requestId: request.id,
-            user: {
-                id: user._id.toString(),
-                username: user.username,
-                role:{
-                    id: user?.role?._id.toString(),
-                    name: user?.role?.name,
-                },
-                tenant: {
-                    id: user?.tenant?._id.toString(),
-                    name: user?.tenant?.name,
-                },
-                apiKey: {
-                    id: null,
-                    name: null,
-                },
-                session: session,
-            }
-        }
-        this.eventEmitter.emitCrudEvent(eventData)
+    protected authenticate(input: ILoginRequest, context: ILoginContext) {
+        return this.service.auth(input.username, input.password, context, input.rememberMe)
     }
 
     async auth(request, reply) {
         try {
             const parsed = LoginBodyRequestSchema.safeParse(request.body);
             if (!parsed.success) return reply.code(400).send({error: 'error.validation'});
-            const {username, password, rememberMe} = parsed.data;
-            const userAgent = request.headers['user-agent'];
-            const ip = request.ip;
-            const userService = UserServiceFactory()
-            const {user, session, ...tokens} = await userService.auth(username, password, {userAgent, ip}, rememberMe)
-            this.onUserLoggedIn(request, user, session)
+            const {user, session, ...tokens} = await this.authenticate(parsed.data, {
+                userAgent: request.headers['user-agent'], ip: request.ip, requestId: request.id
+            })
             return tokens
         } catch (e) {
-            console.error('/api/auth error', e)
-            if (e instanceof BadCredentialsError) {
+            if (e instanceof BadCredentialsError || e instanceof ExternalAuthUnavailableError) {
                 reply.code(e.statusCode)
                 return reply.send(e.body)
             }
+            console.error('/api/auth error', e)
             reply.code(500)
             reply.send({error: 'error.server'})
         }

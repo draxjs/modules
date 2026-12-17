@@ -58,8 +58,7 @@ class YogaFastifyServer extends FastifyServer {
                 const response = await this.yoga.handleNodeRequestAndResponse(req, reply, {
                     authUser: req.authUser,
                     rbac: req.rbac,
-                    //req,
-                    //reply
+                    req
                 })
                 response.headers.forEach((value, key) => {
                     reply.header(key, value)

@@ -1,4 +1,5 @@
 import UserServiceFactory from "../../factory/UserServiceFactory.js";
+import {graphQLLoginContext} from '../../utils/AuditLogin.js';
 import {GraphQLError} from "graphql";
 import {
     ValidationErrorToGraphQLError,
@@ -69,12 +70,10 @@ export default {
         }
     },
     Mutation: {
-        auth: async (_, {input}) => {
+        auth: async (_, {input}, context) => {
             try {
                 let userService = UserServiceFactory()
-                const userAgent = ''
-                const ip = ''
-                return await userService.auth(input.username, input.password,{userAgent, ip})
+                return await userService.auth(input.username, input.password, graphQLLoginContext(context))
             } catch (e) {
                 console.error("auth", e)
                 if (e instanceof BadCredentialsError) {
