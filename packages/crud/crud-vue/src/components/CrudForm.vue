@@ -211,11 +211,12 @@ const sectionInputErrors = computed(() => {
   }
 })
 
-const rules = computed(() => {
-  return (fieldName: string) => {
-    return entity.getRule(fieldName) as ValidationRule[] || undefined
-  }
-})
+function rules(fieldName: string): ValidationRule[] | undefined {
+  return entity.getRule(fieldName)?.map(rule => (value: unknown) => {
+    const result = rule(value)
+    return typeof result === "string" && te(result) ? t(result) : result
+  })
+}
 
 const onInput = computed(() => {
   return (fieldName: string) => {

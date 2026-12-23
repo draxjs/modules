@@ -1,6 +1,8 @@
 const messages = {
   en: {
     common: {
+      inactive: 'Inactive',
+      loading: 'Loading...',
       permission: 'Permission',
       identifier: 'Identifier',
       key: 'Key',
@@ -13,6 +15,8 @@ const messages = {
   },
   es: {
     common: {
+      inactive: 'Inactivo',
+      loading: 'Cargando...',
       permission: 'Permiso',
       identifier: 'Identificador',
       key: 'Clave',
