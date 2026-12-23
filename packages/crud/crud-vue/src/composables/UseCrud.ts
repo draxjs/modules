@@ -427,7 +427,8 @@ export function useCrud(entity: IEntityCrud) {
             store.showMessage(result?.message || "Import successful")
             return result
         } catch (e: any) {
-            store.setImportError(true)
+            const response = e.error
+            store.setImportError(true, response?.statusCode === 400 ? response.body?.message : '')
             store.setError(e.message || "An error occurred while importing")
             console.error("Error importing", e)
             return {status: 'error'}
@@ -704,6 +705,7 @@ export function useCrud(entity: IEntityCrud) {
         loading, itemsPerPage, page, sortBy, search, totalItems, items,
         prepareFilters, filters, clearFilters, applyFilters, prepareSort,
         exportFiles, importFiles, exportLoading, importLoading, exportListVisible, importListVisible, exportError, importError,
+        importErrorDetail: computed(() => store.importErrorDetail),
         cloneItem, cast, prepareEdit,
         isDynamicFiltersEnable
     }

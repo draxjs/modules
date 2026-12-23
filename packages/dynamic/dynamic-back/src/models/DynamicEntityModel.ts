@@ -9,6 +9,7 @@ const schema = new mongoose.Schema<StoredDynamicEntity>({
     label: {type: String, required: true},
     description: String,
     tags: [String],
+    strictImportHeaders: {type: Boolean, default: true},
     collection: {type: String, unique: true, sparse: true},
     tenant: {type: mongoose.Schema.Types.ObjectId, ref: 'Tenant', required: false, default: null, index: true},
     collectionSuffix: String,

@@ -31,6 +31,7 @@ export const DynamicEntityI18n = {
             publish: 'Publish',
             archive: 'Archive',
             reactivate: 'Reactivate',
+            recordCheckFailed: 'Could not check for records. Editing restrictions remain active.',
             requestError: 'The request could not be completed.',
             resourceUnavailable: 'The resource you’re looking for doesn’t exist or isn’t available in your current context.',
             csv: {
@@ -40,6 +41,7 @@ export const DynamicEntityI18n = {
             },
             importReport: 'Import report ({format})',
             downloadError: 'The file could not be downloaded.',
+            strictImportHeadersHint: 'When unchecked, CSV headers and JSON keys ignore case and accents.',
             tenantHint: 'Leave blank to share the definition across tenants.',
             tenantLoadError: 'The list of tenants could not be loaded.',
             sharedTenant: 'Shared across tenants',
@@ -117,6 +119,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Draft', published: 'Published', archived: 'Archived'},
             field: {
                 identifier: 'Identifier', label: 'Label', collection: 'MongoDB collection', fields: 'Fields',
+                strictImportHeaders: 'Require exact field names when importing',
                 description: 'Description', tags: 'Tags', createdAt: 'Created at', updatedAt: 'Updated at',
                 tenant: 'Tenant', status: 'Status', name: 'Field name', type: 'Type', dateFormat: 'Date format', indexed: 'Index', default: 'Default value (JSON)',
                 options: 'Allowed values', minLength: 'Minimum length', maxLength: 'Maximum length',
@@ -153,6 +156,7 @@ export const DynamicEntityI18n = {
             dynamic_fields_limit: 'You can add at most 100 fields per list.',
             dynamic_field_depth: 'You cannot add subfields at this level.',
             dynamic_unknown_fields: 'Remove unrecognized properties.',
+            dynamic_multiple_options_required: '{name}: enter at least one option in Allowed values',
             dynamic_field_option: 'The setting is incompatible with the field type',
             dynamic_tenant: 'Select an existing tenant.',
             dynamic_identifier_format: 'Start with a lowercase letter. Use only lowercase letters (a–z) and digits, with single hyphens between groups.',
@@ -193,6 +197,7 @@ export const DynamicEntityI18n = {
             publish: 'Publicar',
             archive: 'Archivar',
             reactivate: 'Reactivar',
+            recordCheckFailed: 'No se pudo verificar si hay registros. Se mantienen las restricciones de edición.',
             requestError: 'No se pudo completar la solicitud.',
             resourceUnavailable: 'El recurso que buscás no existe o no está disponible en tu contexto actual.',
             csv: {
@@ -202,6 +207,7 @@ export const DynamicEntityI18n = {
             },
             importReport: 'Reporte de importación ({format})',
             downloadError: 'No se pudo descargar el archivo.',
+            strictImportHeadersHint: 'Si está desactivado, se ignoran mayúsculas, minúsculas, tildes y diéresis en los encabezados CSV y las claves JSON.',
             tenantHint: 'Dejá este campo vacío para compartir la definición entre tenants.',
             tenantLoadError: 'No se pudo cargar la lista de tenants.',
             sharedTenant: 'Compartida entre tenants',
@@ -279,6 +285,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Borrador', published: 'Publicada', archived: 'Archivada'},
             field: {
                 identifier: 'Identificador', label: 'Nombre visible', collection: 'Colección MongoDB', fields: 'Campos',
+                strictImportHeaders: 'Exigir nombres de campo exactos al importar',
                 description: 'Descripción', tags: 'Etiquetas', createdAt: 'Fecha de creación', updatedAt: 'Fecha de actualización',
                 tenant: 'Tenant', status: 'Estado', name: 'Nombre del campo', type: 'Tipo', dateFormat: 'Formato de fecha', indexed: 'Indexar', default: 'Valor por defecto (JSON)',
                 options: 'Valores permitidos', minLength: 'Longitud mínima', maxLength: 'Longitud máxima',
@@ -315,6 +322,7 @@ export const DynamicEntityI18n = {
             dynamic_fields_limit: 'Podés agregar hasta 100 campos por lista.',
             dynamic_field_depth: 'No podés agregar subcampos en este nivel.',
             dynamic_unknown_fields: 'Quitá las propiedades que el esquema no reconoce.',
+            dynamic_multiple_options_required: '{name}: tenés que ingresar al menos una opción en Valores permitidos',
             dynamic_field_option: 'La opción es incompatible con el tipo del campo',
             dynamic_tenant: 'Seleccioná un tenant que exista.',
             dynamic_identifier_format: 'Empezá con una letra minúscula. Usá solo minúsculas (a–z) y números. Podés separar grupos con guiones simples.',

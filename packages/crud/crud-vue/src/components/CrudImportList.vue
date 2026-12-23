@@ -10,7 +10,7 @@ const {entity} = defineProps({
 })
 
 const {
-  importFiles, importListVisible, importLoading, importError
+  importFiles, importListVisible, importLoading, importError, importErrorDetail
 } = useCrud(entity);
 
 </script>
@@ -27,7 +27,7 @@ const {
     </v-card-title>
     <v-card-text id="crud-import-list-content" class="crud-import-list__content">
       <v-alert v-if="importError" id="crud-import-list-error" class="crud-import-list__error" type="error">
-        {{ t('error.crud.import') }}
+        {{ importErrorDetail || t('error.crud.import') }}
       </v-alert>
       <template v-else>
         <slot name="import-table" :importFiles="importFiles">

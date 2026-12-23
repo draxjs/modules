@@ -96,6 +96,17 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
         }
     }
 
+    async hasRecords(request: CustomRequest, reply: FastifyReply) {
+        try {
+            this.assertUpdatePermission(request);
+            const entity = await this.definitions.findById(request.params.id);
+            this.assertTenant(entity, request.rbac);
+            return {hasRecords: await this.definitions.hasRecords(entity)};
+        } catch (error) {
+            this.handleError(error, reply);
+        }
+    }
+
     async transition(action: 'publish' | 'archive', request: CustomRequest, reply: FastifyReply) {
         try {
             this.assertUpdatePermission(request);

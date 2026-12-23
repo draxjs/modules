@@ -116,7 +116,7 @@ function confirmPasswordRule(value: string) {
       <div class="crud-dialog__custom-form-body">
 
       <v-alert v-if="valueModel.readonly && store.operation != 'view'" type="warning">
-        {{ t('role.readonly') }}
+        {{ t('role.field.readonly') }}
       </v-alert>
 
       <v-card-subtitle v-if="valueModel.id">ID: {{ valueModel.id }}</v-card-subtitle>
@@ -267,7 +267,7 @@ function confirmPasswordRule(value: string) {
                 id="active-input"
                 v-model="valueModel.active"
                 color="primary"
-                label="Active"
+                :label="t('user.field.active')"
                 :true-value="true"
                 :false-value="false"
                 :readonly="readonly"
