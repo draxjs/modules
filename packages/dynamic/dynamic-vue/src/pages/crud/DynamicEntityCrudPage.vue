@@ -101,6 +101,25 @@ function collectionSuffix(value: string | null | undefined, scope?: string) {
   return value.startsWith(prefix) ? value.slice(prefix.length) : value
 }
 
+const publishedId = computed(() => dialog.value && operation.value === 'edit' && store.form.status === 'published'
+  ? store.form._id : undefined)
+const hasRecords = ref(true)
+const recordCheckFailed = ref(false)
+
+watch(publishedId, async (id, _, onCleanup) => {
+  hasRecords.value = true
+  recordCheckFailed.value = false
+  if (!id) return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const result = await entity.provider.hasRecords(id)
+    if (current) hasRecords.value = result
+  } catch {
+    if (current) recordCheckFailed.value = true
+  }
+})
+
 const collectionEdited = ref(false)
 watch(dialog, open => {
   if (!open) collectionEdited.value = false
@@ -227,7 +246,9 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
       </div>
     </template>
     <template #field.fields="{form, modelValue, setValue}">
+      <v-alert v-if="recordCheckFailed" type="warning" class="mb-3">{{ t('dynamicentity.recordCheckFailed') }}</v-alert>
       <dynamic-field-editor :entity-name="entity.name" :model-value="modelValue ?? []"
+                            :published="!!publishedId" :has-records="hasRecords"
                             :unique-locked="operation === 'edit' && form.status !== 'draft'"
                             :readonly="operation === 'view' || operation === 'delete'" @update:model-value="setValue" />
     </template>

@@ -31,6 +31,7 @@ export const DynamicEntityI18n = {
             publish: 'Publish',
             archive: 'Archive',
             reactivate: 'Reactivate',
+            recordCheckFailed: 'Could not check for records. Editing restrictions remain active.',
             requestError: 'The request could not be completed.',
             resourceUnavailable: 'The resource you’re looking for doesn’t exist or isn’t available in your current context.',
             csv: {
@@ -196,6 +197,7 @@ export const DynamicEntityI18n = {
             publish: 'Publicar',
             archive: 'Archivar',
             reactivate: 'Reactivar',
+            recordCheckFailed: 'No se pudo verificar si hay registros. Se mantienen las restricciones de edición.',
             requestError: 'No se pudo completar la solicitud.',
             resourceUnavailable: 'El recurso que buscás no existe o no está disponible en tu contexto actual.',
             csv: {

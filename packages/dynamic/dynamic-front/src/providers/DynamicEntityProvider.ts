@@ -19,6 +19,11 @@ export class DynamicEntityProvider extends AbstractCrudRestProvider<DynamicEntit
         return super.update(id, {...editable(data), tenant: this.canUpdateTenant() ? data.tenant : undefined});
     }
 
+    async hasRecords(id: string) {
+        const result = await this.httpClient.get(`${this.basePath}/${encodeURIComponent(id)}/has-records`) as {hasRecords: boolean};
+        return result.hasRecords;
+    }
+
     async transition(id: string, action: 'publish' | 'archive') {
         return await this.httpClient.post(`${this.basePath}/${encodeURIComponent(id)}/${action}`, {}) as DynamicEntity;
     }

@@ -328,12 +328,44 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal((await request('GET', records + '/' + recordA))._id, recordA);
     });
 
+    it('protects published fields according to records across all tenants', async () => {
+        const input = {...definition, identifier: 'checks', label: 'Checks', collection: 'checks'};
+        const created = await request('POST', path, 'admin', input);
+        const url = path + '/' + created._id;
+        await request('POST', url + '/publish', 'admin', {});
+        const check = url + '/has-records';
+        await request('GET', check, 'reader', undefined, 403);
+        assert.deepEqual(await request('GET', check, 'admin'), {hasRecords: false});
+        const save = (fields: object[], status = 200) => request('PUT', url, 'admin', {...input, fields}, status);
+        await save([config[0]], 409);
+        const extra = {name: 'code', label: 'Code', type: 'string', required: true};
+        const fields = [{...config[0], required: false}, {...config[1], required: true}, extra];
+        const edited = await save(fields);
+        assert.deepEqual(edited.fields.map((field: {required: boolean}) => field.required), [false, true, true]);
+
+        await request('POST', path + '/global/checks/records', 'a', {amount: 1, code: 'A'});
+        assert.deepEqual(await request('GET', check, 'admin'), {hasRecords: true});
+        await save([...fields, {...extra, name: 'other'}], 409);
+        await save([config[0], ...fields.slice(1)], 409);
+        await save([fields[0], config[1], extra], 409);
+        await save([{...fields[0], default: 'changed'}, ...fields.slice(1)], 409);
+        await save([...fields.slice(0, 2), {...extra, indexed: true}], 409);
+        await save([...fields.slice(0, 2), {...extra, unique: true}], 409);
+        const updated = await save([{...fields[0], label: 'Title', searchable: false, column: true},
+            ...fields.slice(1), {...extra, name: 'other', required: false}]);
+        assert.equal(updated.fields[0].searchable, false);
+        assert.equal(updated.fields[0].column, true);
+        assert.equal(updated.fields[0].label, 'Title');
+        assert.equal(updated.fields.length, 4);
+    });
+
     it('creates configured indexes and uses the selected date formats across records and CSV', async () => {
         const temporal = {
             identifier: 'calendar', label: 'Calendar', collection: 'calendar', fields: [
                 {name: 'day', label: 'Day', type: 'date', dateFormat: 'iso', indexed: true},
                 {name: 'startsAt', label: 'Start', type: 'datetime', dateFormat: 'dmy', indexed: true, filterable: true, groupable: true},
                 {name: 'endsAt', label: 'End', type: 'datetime', dateFormat: 'iso'},
+                {name: 'yearFirst', label: 'Year-first', type: 'datetime', dateFormat: 'ymd', filterable: true},
                 {name: 'yearFirstDay', label: 'Year-first day', type: 'date', dateFormat: 'ymd'},
                 {name: 'details', label: 'Details', type: 'object', fields: [
                     {name: 'due', label: 'Due', type: 'date', dateFormat: 'mdy', indexed: true, unique: true},
@@ -355,7 +387,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
 
         const url = path + '/global/calendar/records';
         const input = {
-            day: '2026-12-03T08:00:00Z', startsAt: '03/12/2026 08:30:20.125',
+            yearFirst: '2026/12/03 08:30:20.125', day: '2026-12-03T08:00:00Z', startsAt: '03/12/2026 08:30:20.125',
             endsAt: '2026-12-03T10:35:00+02:00', yearFirstDay: '2026/12/03', details: {due: '12/04/2026'}, tags: ['event'],
         };
         const record = await request('POST', url, 'a', input);
@@ -388,15 +420,15 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal(upload.json().identifiedHeaders, 5);
 
         const fields = temporal.fields.map(field => field.name === 'startsAt' ? {...field, dateFormat: 'ymd'} : field);
-        await request('PUT', definitionPath, 'admin', {...temporal, fields});
-        const startsAt = '2026/12/03 08:30:20.125';
-        assert.equal((await request('GET', url + '/' + record._id)).startsAt, startsAt);
-        const yearFirstFilter = new URLSearchParams({filters: `startsAt;eq;${encodeURIComponent(startsAt)}`});
-        assert.equal((await request('GET', url + '?' + yearFirstFilter)).items[0].startsAt, startsAt);
-        await request('PATCH', url + '/' + record._id, 'a', {startsAt: '2026/02/31 08:30:20'}, 422);
-        await request('PATCH', url + '/' + record._id, 'a', {startsAt: '2026/12/03'}, 422);
+        await request('PUT', definitionPath, 'admin', {...temporal, fields}, 409);
+        assert.equal((await request('GET', url + '/' + record._id)).startsAt, input.startsAt);
+
+        const yearFirstFilter = new URLSearchParams({filters: `yearFirst;eq;${encodeURIComponent(input.yearFirst)}`});
+        assert.equal((await request('GET', url + '?' + yearFirstFilter)).items[0].yearFirst, input.yearFirst);
+        await request('PATCH', url + '/' + record._id, 'a', {yearFirst: '2026/02/31 08:30:20'}, 422);
+        await request('PATCH', url + '/' + record._id, 'a', {yearFirst: '2026/12/03'}, 422);
         await request('PUT', definitionPath, 'admin', {
-            ...temporal, fields: fields.map(field => field.name === 'day' ? {...field, indexed: false} : field),
+            ...temporal, fields: temporal.fields.map(field => field.name === 'day' ? {...field, indexed: false} : field),
         }, 409);
     });
 

@@ -1,5 +1,5 @@
-import {describe, expect, it, vi} from 'vitest'
-import {flushPromises, mount} from '@vue/test-utils'
+import {afterEach, describe, expect, it, vi} from 'vitest'
+import {enableAutoUnmount, flushPromises, mount} from '@vue/test-utils'
 import {nextTick} from 'vue'
 import {createPinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -16,11 +16,13 @@ vi.mock('vue-router', () => ({useRouter: () => ({}), useRoute: () => ({query: {}
 vi.mock('@drax/identity-vue', () => ({useAuth: () => ({hasPermission: () => true})}))
 vi.mock('../../../src/composables/useAuth', () => ({useAuth: () => ({hasPermission: () => true})}))
 
+enableAutoUnmount(afterEach)
+afterEach(() => { vi.restoreAllMocks() })
+
 function createTestI18n() {
   return createI18n({legacy: false, locale: 'es', messages: merge(CommonI18nMessages, IdentityI18nMessages)})
 }
 
-const container = {template: '<div><slot /></div>'}
 const stubs = {
   VDataTableServer: {
     props: ['headers'],
@@ -31,9 +33,7 @@ const stubs = {
     </div>`
   },
   VDialog: {props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>'},
-  VContainer: container, VCard: container, VCardText: container, VRow: container, VCol: container,
-  VCardActions: container, VForm: container, VChip: container, VToolbar: true, VBtn: true, VSpacer: true,
-  VTextField: {name: 'VTextField', props: ['rules'], template: '<input />'},
+  VToolbar: true,
   VDateInput: {inheritAttrs: false, template: '<input />'}, RoleCombobox: true, TenantCombobox: true, PasswordPolicyInput: true,
   CrudNotify: true, CrudAi: true
 }
@@ -62,39 +62,31 @@ describe.each([['User', UserCrudPage], ['Tenant', TenantCrudPage]] as const)('%s
       expect(rule('')).toBe(required)
       expect(rule('Test')).toBe(true)
     }
-    wrapper.unmount()
   })
 })
 
 it('translates loading, retry and missing roles in the user dashboard', async () => {
   const i18n = createTestI18n()
-  const groupBy = vi.spyOn(UserSystemFactory.getInstance(), 'groupBy')
+  vi.spyOn(UserSystemFactory.getInstance(), 'groupBy')
     .mockRejectedValueOnce(new Error('Offline'))
     .mockResolvedValueOnce([{_id: 'none', count: 1}])
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-  try {
-    const wrapper = mount(IdentityUserGroupBy, {global: {
-      plugins: [i18n],
-      stubs: {...stubs, VProgressCircular: true, VIcon: true, VAlert: container, VBtn: {template: '<button><slot /></button>'}}
-    }})
-    await nextTick()
-    expect(wrapper.text()).toContain('Cargando...')
-    await flushPromises()
-    expect(wrapper.text()).toContain('Error al cargar los datos de usuarios')
-    expect(wrapper.get('button').text()).toBe('Reintentar')
-    i18n.global.locale.value = 'en'
-    await nextTick()
-    expect(wrapper.text()).toContain('Error loading user data')
-    expect(wrapper.get('button').text()).toBe('Retry')
-    await wrapper.get('button').trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toContain('No role')
-    i18n.global.locale.value = 'es'
-    await nextTick()
-    expect(wrapper.text()).toContain('Sin rol')
-    wrapper.unmount()
-  } finally {
-    groupBy.mockRestore()
-    log.mockRestore()
-  }
+  vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+  const wrapper = mount(IdentityUserGroupBy, {global: {
+    plugins: [i18n, createVuetify()], stubs: {VProgressCircular: true, VIcon: true, VAlert: {template: '<div><slot /></div>'}}
+  }})
+  await nextTick()
+  expect(wrapper.text()).toContain('Cargando...')
+  await flushPromises()
+  expect(wrapper.text()).toContain('Error al cargar los datos de usuarios')
+  expect(wrapper.get('button').text()).toBe('Reintentar')
+  i18n.global.locale.value = 'en'
+  await nextTick()
+  expect(wrapper.text()).toContain('Error loading user data')
+  expect(wrapper.get('button').text()).toBe('Retry')
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('No role')
+  i18n.global.locale.value = 'es'
+  await nextTick()
+  expect(wrapper.text()).toContain('Sin rol')
 })

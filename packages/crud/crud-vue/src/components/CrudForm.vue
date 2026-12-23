@@ -214,7 +214,7 @@ const sectionInputErrors = computed(() => {
 function rules(fieldName: string): ValidationRule[] | undefined {
   return entity.getRule(fieldName)?.map(rule => (value: unknown) => {
     const result = rule(value)
-    return typeof result === "string" && te(result) ? t(result) : result
+    return typeof result === 'string' && result.startsWith('validation.') && te(result) ? t(result) : result
   })
 }
 
