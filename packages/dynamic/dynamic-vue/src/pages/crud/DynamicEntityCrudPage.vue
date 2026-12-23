@@ -211,6 +211,21 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
                     :placeholder="operation !== 'create' || canCreateGlobal ? t('dynamicentity.sharedTenant') : undefined"
                     :label="t('dynamicentity.field.tenant')" :error-messages="inputErrorsI18n('tenant')" readonly />
     </template>
+    <template #field.strictImportHeaders="{modelValue, setValue}">
+      <div class="d-inline-flex align-center">
+        <v-switch :model-value="modelValue ?? true" :label="t('dynamicentity.field.strictImportHeaders')"
+                  inset color="primary" density="compact" hide-details="auto"
+                  :readonly="operation === 'view' || operation === 'delete'"
+                  :error-messages="inputErrorsI18n('strictImportHeaders')" @update:model-value="setValue" />
+        <v-tooltip location="top" max-width="360" :text="t('dynamicentity.strictImportHeadersHint')">
+          <template #activator="{props: tooltipProps}">
+            <span v-bind="tooltipProps" tabindex="0" class="d-inline-flex ms-2 text-medium-emphasis">
+              <v-icon icon="mdi-information-outline" size="small" />
+            </span>
+          </template>
+        </v-tooltip>
+      </div>
+    </template>
     <template #field.fields="{form, modelValue, setValue}">
       <dynamic-field-editor :entity-name="entity.name" :model-value="modelValue ?? []"
                             :unique-locked="operation === 'edit' && form.status !== 'draft'"

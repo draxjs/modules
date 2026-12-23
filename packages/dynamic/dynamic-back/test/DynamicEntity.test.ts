@@ -408,7 +408,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('GET', exported.url, 'b', undefined, 404);
         await request('GET', exported.url, 'create', undefined, 404);
 
-        const upload = await importOrders('label;amount\nCopied;3\nRejected;bad');
+        const upload = await importCsv('label;amount\nCopied;3\nRejected;bad');
         assert.equal(upload.successCount, 1);
         assert.equal(upload.errorCount, 1);
         assert.equal(upload.separator, ';');
@@ -426,21 +426,21 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('GET', imported.url, 'b', undefined, 404);
     });
 
-    async function importOrders(content: string, query = '') {
+    async function importCsv(content: string, query = '', url = records, status = 200) {
         const boundary = 'dynamic-test-attachment';
         const upload = await server.inject({
             method: 'POST',
-            url: records + '/import?format=CSV' + query,
+            url: url + '/import?format=CSV' + query,
             headers: {authorization: 'create', 'content-type': `multipart/form-data; boundary=${boundary}`},
             payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="orders.csv"\r\n` +
                 `Content-Type: text/csv\r\n\r\n${content}\r\n--${boundary}--\r\n`,
         });
-        assert.equal(upload.statusCode, 200, upload.body);
+        assert.equal(upload.statusCode, status, upload.body);
         return upload.json();
     }
 
     it('detects comma-separated columns, excludes system fields and preserves quoted data', async () => {
-        const result = await importOrders('\uFEFF"label", amount ,tenant\r\n"North, South; East",7,ignored');
+        const result = await importCsv('\uFEFF"label", amount ,tenant\r\n"North, South; East",7,ignored');
         assert.equal(result.separator, ',');
         assert.deepEqual(result.headers, ['label', 'amount', 'tenant']);
         assert.equal(result.totalHeaders, 3);
@@ -451,8 +451,127 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal(order.amount, 7);
     });
 
+    it('maps CSV headers to their original field paths and rejects conflicting columns before insertion', async () => {
+        const entity = await request('POST', path, 'admin', {
+            identifier: 'survey', label: 'Survey', collection: 'survey', strictImportHeaders: false,
+            fields: [
+                {name: 'opcion', label: 'Option', type: 'string'},
+                {name: 'antigüedad', label: 'Years', type: 'number'},
+                {name: 'datos', label: 'Data', type: 'object', fields: [
+                    {name: 'aeiou', label: 'Vowels', type: 'string'},
+                    {name: 'opción', label: 'Choice', type: 'string'},
+                ]},
+            ],
+        });
+        await request('POST', path + '/' + entity._id + '/publish', 'admin', {});
+        assert.equal(entity.strictImportHeaders, false);
+        const url = path + '/global/survey/records';
+        const conflict = await importCsv('opcion;Opción\nA;B', '', url, 400);
+        assert.match(conflict.message, /«opcion» y «Opción» apuntan al mismo campo «opcion»/);
+        const overlap = await importCsv('DATOS;datos.opcion\n{};B', '', url, 400);
+        assert.match(overlap.message, /superpuestos/);
+        assert.deepEqual(await request('GET', url + '/all'), []);
+
+        const headers = ['OPCIÓN', 'Antiguedad', 'DÁTOS.ÁÉÍÓÚ', 'Datos.opcion'];
+        const result = await importCsv(headers.join(';') + '\nSí;7;Éxito;Otra', '', url);
+        assert.deepEqual(result.headers, headers);
+        assert.deepEqual(result.unknownHeaders, []);
+        assert.equal(result.identifiedHeaders, 4);
+        assert.equal(result.successCount, 1);
+        const [row] = await request('GET', url + '/all');
+        assert.equal(row.opcion, 'Sí');
+        assert.equal(row.antigüedad, 7);
+        assert.deepEqual(row.datos, {aeiou: 'Éxito', opción: 'Otra'});
+
+        for (const header of ['opción', 'OPCION', 'Opcion', 'opcio\u0301n']) {
+            assert.equal((await importCsv(header + '\nValor', '', url)).successCount, 1);
+        }
+    });
+
+    it('matches only top-level JSON keys and reports conflicts per record', async () => {
+        const entity = await request('POST', path, 'admin', {
+            identifier: 'answers', label: 'Answers', collection: 'answers', strictImportHeaders: false,
+            fields: [
+                {name: 'opcion', label: 'Option', type: 'string'},
+                {name: 'antigüedad', label: 'Years', type: 'number'},
+                {name: 'datos', label: 'Data', type: 'object', fields: [
+                    {name: 'opción', label: 'Choice', type: 'string'},
+                ]},
+            ],
+        });
+        await request('POST', path + '/' + entity._id + '/publish', 'admin', {});
+        const url = path + '/global/answers/records';
+        const result = await request('POST', url + '/import', 'create', [
+            {OPCIÓN: 'Sí', antiguedad: 0, DÁTOS: {opción: 'Éxito'}},
+            {opcion: 'A', Opción: 'B'},
+            {Opcion: 'Otra', ANTIGÜEDAD: 5},
+            {datos: {opcion: 'Nested mismatch'}},
+            {desconocida: 'Unknown'},
+        ]);
+        assert.equal(result.successCount, 2);
+        assert.equal(result.errorCount, 3);
+        const report = await request('GET', result.url, 'create');
+        assert.deepEqual(report.map(item => item.status), ['success', 'error', 'success', 'error', 'error']);
+        assert.match(report[1].error, /Las claves «opcion» y «Opción» apuntan al mismo campo «opcion»/);
+        const rows = await request('GET', url + '/all');
+        assert.equal(rows.length, 2);
+        const first = rows.find(row => row.opcion === 'Sí');
+        assert.equal(first.antigüedad, 0);
+        assert.deepEqual(first.datos, {opción: 'Éxito'});
+        assert.equal(rows.find(row => row.opcion === 'Otra').antigüedad, 5);
+    });
+
+    it('applies strictImportHeaders to CSV and JSON and allows changing it after publication', async () => {
+        const input = {
+            identifier: 'strict', label: 'Strict', collection: 'strict',
+            fields: [{name: 'opción', label: 'Choice', type: 'string', required: true}],
+        };
+        await request('POST', path, 'admin', {...input, strictImportHeaders: 'false'}, 422);
+        const entity = await request('POST', path, 'admin', input);
+        assert.equal(entity.strictImportHeaders, true);
+        const definitionUrl = path + '/' + entity._id;
+        const url = path + '/global/strict/records';
+        const published = await request('POST', definitionUrl + '/publish', 'admin', {});
+        assert.equal(published.strictImportHeaders, true);
+        // Existing definitions may predate the import setting.
+        await mongoose.connection.db.collection('DynamicEntity').updateOne(
+            {_id: new mongoose.Types.ObjectId(entity._id)}, {$unset: {strictImportHeaders: 1}},
+        );
+        assert.equal((await request('GET', definitionUrl, 'admin')).strictImportHeaders, true);
+        const csv = await importCsv('OPCIÓN\nRejected', '', url);
+        assert.deepEqual(csv.unknownHeaders, ['OPCIÓN']);
+        assert.equal(csv.successCount, 0);
+        assert.equal((await importCsv('opción\nCSV', '', url)).successCount, 1);
+        const json = await request('POST', url + '/import', 'create', [{opcion: 'Rejected'}, {opción: 'JSON'}]);
+        assert.equal(json.successCount, 1);
+        assert.equal(json.errorCount, 1);
+        assert.deepEqual((await request('GET', url + '/all')).map(row => row.opción).sort(), ['CSV', 'JSON']);
+
+        await request('PUT', definitionUrl, 'admin', {...input, strictImportHeaders: false});
+        assert.equal((await request('GET', definitionUrl, 'admin')).strictImportHeaders, false);
+        assert.equal((await importCsv('OPCION\nFlexible', '', url)).successCount, 1);
+        assert.equal((await request('POST', url + '/import', 'create', [{Opcion: 'Flexible'}])).successCount, 1);
+    });
+
+    it('requires exact CSV headers when multiple entity fields normalize to the same name', async () => {
+        const entity = await request('POST', path, 'admin', {
+            identifier: 'variants', label: 'Variants', collection: 'variants', strictImportHeaders: false,
+            fields: [
+                {name: 'opcion', label: 'First', type: 'string'},
+                {name: 'opción', label: 'Second', type: 'string'},
+            ],
+        });
+        await request('POST', path + '/' + entity._id + '/publish', 'admin', {});
+        const url = path + '/global/variants/records';
+        assert.match((await importCsv('OPCION\nA', '', url, 400)).message, /varios campos/);
+        assert.equal((await importCsv('opcion;opción\nA;B', '', url)).successCount, 1);
+        const [row] = await request('GET', url + '/all');
+        assert.equal(row.opcion, 'A');
+        assert.equal(row.opción, 'B');
+    });
+
     it('reports unknown columns without creating partially mapped records', async () => {
-        const result = await importOrders('"am;ount",label\n5,Incomplete');
+        const result = await importCsv('"am;ount",label\n5,Incomplete');
         assert.equal(result.separator, ',');
         assert.equal(result.totalHeaders, 2);
         assert.equal(result.identifiedHeaders, 1);
@@ -462,13 +581,13 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.match((await request('GET', result.url + '?encoding=json', 'create')).content, /Encabezados desconocidos en el CSV/);
         assert.equal((await request('GET', records + '?search=Incomplete')).total, 0);
 
-        const unmatched = await importOrders('labl;amunt');
+        const unmatched = await importCsv('labl;amunt');
         assert.equal(unmatched.identifiedHeaders, 0);
         assert.equal(unmatched.message, 'Encabezados desconocidos en el CSV');
     });
 
     it('reports column counts and field validation errors in Spanish for CSV rows', async () => {
-        const result = await importOrders('label;amount\nMissing\nExtra;4;5\nInvalid;bad\n;3');
+        const result = await importCsv('label;amount\nMissing\nExtra;4;5\nInvalid;bad\n;3');
         assert.equal(result.errorCount, 4);
         const report = await request('GET', result.url + '?encoding=json', 'create');
         assert.match(report.content, /La fila tiene 1 y el encabezado tiene 2/);
@@ -478,12 +597,12 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
     });
 
     it('supports a single header and explicit custom separators', async () => {
-        const single = await importOrders('label\nOne, two');
+        const single = await importCsv('label\nOne, two');
         assert.equal(single.separator, null);
         assert.equal(single.totalHeaders, 1);
         assert.equal(single.identifiedHeaders, 1);
         assert.equal(single.successCount, 1);
-        const custom = await importOrders('label|amount\nCustom|2', '&separator=%7C');
+        const custom = await importCsv('label|amount\nCustom|2', '&separator=%7C');
         assert.equal(custom.separator, '|');
         assert.equal(custom.successCount, 1);
     });

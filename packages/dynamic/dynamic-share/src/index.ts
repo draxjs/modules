@@ -86,6 +86,7 @@ export interface DynamicEntityInput {
     label: string;
     description?: string;
     tags?: string[];
+    strictImportHeaders?: boolean;
     collection?: string;
     tenant?: string | null;
     fields: DynamicField[];

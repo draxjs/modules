@@ -40,6 +40,7 @@ export const DynamicEntityI18n = {
             },
             importReport: 'Import report ({format})',
             downloadError: 'The file could not be downloaded.',
+            strictImportHeadersHint: 'When unchecked, CSV headers and JSON keys ignore case and accents.',
             tenantHint: 'Leave blank to share the definition across tenants.',
             tenantLoadError: 'The list of tenants could not be loaded.',
             sharedTenant: 'Shared across tenants',
@@ -117,6 +118,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Draft', published: 'Published', archived: 'Archived'},
             field: {
                 identifier: 'Identifier', label: 'Label', collection: 'MongoDB collection', fields: 'Fields',
+                strictImportHeaders: 'Require exact field names when importing',
                 description: 'Description', tags: 'Tags', createdAt: 'Created at', updatedAt: 'Updated at',
                 tenant: 'Tenant', status: 'Status', name: 'Field name', type: 'Type', dateFormat: 'Date format', indexed: 'Index', default: 'Default value (JSON)',
                 options: 'Allowed values', minLength: 'Minimum length', maxLength: 'Maximum length',
@@ -203,6 +205,7 @@ export const DynamicEntityI18n = {
             },
             importReport: 'Reporte de importación ({format})',
             downloadError: 'No se pudo descargar el archivo.',
+            strictImportHeadersHint: 'Si está desactivado, se ignoran mayúsculas, minúsculas, tildes y diéresis en los encabezados CSV y las claves JSON.',
             tenantHint: 'Dejá este campo vacío para compartir la definición entre tenants.',
             tenantLoadError: 'No se pudo cargar la lista de tenants.',
             sharedTenant: 'Compartida entre tenants',
@@ -280,6 +283,7 @@ export const DynamicEntityI18n = {
             status: {draft: 'Borrador', published: 'Publicada', archived: 'Archivada'},
             field: {
                 identifier: 'Identificador', label: 'Nombre visible', collection: 'Colección MongoDB', fields: 'Campos',
+                strictImportHeaders: 'Exigir nombres de campo exactos al importar',
                 description: 'Descripción', tags: 'Etiquetas', createdAt: 'Fecha de creación', updatedAt: 'Fecha de actualización',
                 tenant: 'Tenant', status: 'Estado', name: 'Nombre del campo', type: 'Tipo', dateFormat: 'Formato de fecha', indexed: 'Indexar', default: 'Valor por defecto (JSON)',
                 options: 'Valores permitidos', minLength: 'Longitud mínima', maxLength: 'Longitud máxima',

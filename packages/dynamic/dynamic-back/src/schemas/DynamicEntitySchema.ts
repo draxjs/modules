@@ -112,6 +112,7 @@ export const DynamicEntitySchema = z.strictObject({
     label,
     description: z.string().optional(),
     tags: z.array(z.string()).optional(),
+    strictImportHeaders: z.boolean().optional(),
     collection: DynamicPhysicalCollectionSchema.optional(),
     fields: fieldsSchema(0),
 });

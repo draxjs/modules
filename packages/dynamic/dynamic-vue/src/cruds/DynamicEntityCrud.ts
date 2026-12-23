@@ -33,6 +33,7 @@ export class DynamicEntityCrud extends EntityCrud {
             {name: 'status', label: 'status', type: 'string', default: 'draft', readonly: true, md: 6},
             {name: 'tags', label: 'tags', type: 'array.string', default: [], md:6},
             {name: 'description', label: 'description', type: 'longString', default: '', rows: 4},
+            {name: 'strictImportHeaders', label: 'strictImportHeaders', type: 'boolean', default: true},
             {name: 'fields', label: 'fields', type: 'array.object', default: []},
         ];
     }
@@ -48,7 +49,7 @@ export class DynamicEntityCrud extends EntityCrud {
     }
 
     get selectedHeaders(): string[] {
-        return super.selectedHeaders.filter(key => !['tags', 'description', 'updatedAt'].includes(key));
+        return super.selectedHeaders.filter(key => !['tags', 'description', 'strictImportHeaders', 'updatedAt'].includes(key));
     }
 
     get filters() { return []; }
