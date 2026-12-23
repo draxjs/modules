@@ -695,7 +695,7 @@ const hasHideDetails = computed(() => {
         :persistent-hint="persistentHint ?? field.persistentHint"
         :placeholder="placeholder ?? field.placeholder"
         :persistent-placeholder="persistentPlaceholder ?? field.persistentPlaceholder"
-        v-model="valueModel"
+        :model-value="valueModel"
         :multiple="true"
         :chips="true"
         :readonly="readonly"
@@ -707,8 +707,10 @@ const hasHideDetails = computed(() => {
         :single-line="singleLine"
         :rules="rules"
         @update:modelValue="v => {
+          const normalized = normalizeFieldValue(field, v)
+          valueModel = normalized
           if(onInput && typeof onInput === 'function'){
-              onInput(v)
+              onInput(normalized)
           }
           $emit('updateValue')
         }"
