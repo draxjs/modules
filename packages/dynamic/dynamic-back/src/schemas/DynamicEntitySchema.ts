@@ -10,11 +10,12 @@ import {parseDynamicSchema} from './parseDynamicSchema.js';
 const reserved = new Set([
     ...Object.getOwnPropertyNames(Object.prototype),
     ...Object.keys((mongoose.Schema as typeof mongoose.Schema & {reserved: Record<string, unknown>}).reserved),
+    '_id', '__v', '__t', '_doc',
     'tenant', 'createdAt', 'updatedAt', 'id', 'schema', 'collection', 'db', 'errors',
     'isNew', 'save', 'model', 'init', 'validate', 'invalidate', 'get', 'set', 'toObject',
 ]);
 const fieldName = z.string().max(64, 'validation.dynamic_field_name_length')
-    .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, 'validation.dynamic_field_name')
+    .regex(/^[\p{L}_()#\/:-][\p{L}\p{M}0-9_()#\/:-]*$/u, 'validation.dynamic_field_name')
     .refine(value => !reserved.has(value), 'validation.dynamic_field_name');
 const label = z.string({error: issue => issue.input == null ? 'validation.required' : undefined})
     .trim().min(1, 'validation.required').max(160, 'validation.dynamic_label_length');

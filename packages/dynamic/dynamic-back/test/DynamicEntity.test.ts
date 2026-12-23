@@ -131,7 +131,7 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
 
         const invalid = await request('POST', path, 'admin', {
             ...definition, identifier: 'a'.repeat(65), label: 'A'.repeat(161), tags: [1], fields: [
-                {...config[0], name: 'invalid-name', minLength: -1, dateFormat: 'other'},
+                {...config[0], name: 'invalid.name', minLength: -1, dateFormat: 'other'},
             ],
         }, 422);
         assert.deepEqual(invalid.inputErrors, [
@@ -661,5 +661,28 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         const migrated = await request('GET', path + '/' + legacy.insertedId, 'admin');
         assert.equal(migrated.status, 'draft');
         assert.equal(migrated.fields[0].default, 0);
+    });
+
+    it('preserves accented letters and punctuation in record field names', async () => {
+        const values = {'Dirección': 'Centro', 'Teléfono': '123', 'Güemes': 'A', '#_Código-(á)/:': 'B'};
+        const fields = Object.keys(values).map(name => ({name, label: name, type: 'string'}));
+        const draft = await request('POST', path, 'admin', {
+            identifier: 'contacts', collection: 'contacts', label: 'Contacts', fields,
+        });
+        await request('POST', path + '/' + draft._id + '/publish', 'admin', {});
+        const url = path + '/global/contacts/records';
+        const created = await request('POST', url, 'a', values);
+        const saved = await request('GET', url + '/' + created._id);
+        for (const [name, value] of Object.entries(values)) assert.equal(saved[name], value);
+    });
+
+    it('rejects reserved keys and invalid field names', async () => {
+        const fields = ['_id', '__v', '__proto__', 'tenant', 'a.b', '$key', '1name'].map(name => ({
+            name, label: name, type: 'string',
+        }));
+        const result = await request('POST', path, 'admin', {...definition, fields}, 422);
+        assert.deepEqual(result.inputErrors, fields.map((_, index) => ({
+            field: `fields.${index}.name`, reason: 'validation.dynamic_field_name',
+        })));
     });
 });
