@@ -4,7 +4,9 @@ import {useI18n} from 'vue-i18n'
 import {formatDateTime} from '@drax/common-front'
 import {Crud, useCrud, useCrudStore, useInputErrorI18n} from '@drax/crud-vue'
 import {TenantCrud, useAuth, useAuthStore} from '@drax/identity-vue'
-import {dynamicGlobalScope, dynamicScopedCollectionPrefix, normalizeDynamicTenantName} from '@drax/dynamic-share'
+import {
+  dynamicGlobalScope, dynamicScopedCollectionPrefix, multipleOptionsRequired, normalizeDynamicTenantName,
+} from '@drax/dynamic-share'
 import type {DynamicEntity, DynamicEntityTenantOption} from '@drax/dynamic-share'
 import {DynamicEntityCrud} from '../../cruds/DynamicEntityCrud'
 import DynamicFieldEditor from '../../components/DynamicFieldEditor.vue'
@@ -64,7 +66,13 @@ watch(canChooseTenant, async (choose, _, onCleanup) => {
   }
 })
 
-const invalidFields = computed(() => Object.keys(store.inputErrors ?? {}))
+const invalidFields = computed(() => Object.keys(store.inputErrors ?? {}).map(path => {
+  const reasons: string[] = store.getFieldInputErrors(path)
+  if (!reasons.includes(multipleOptionsRequired)) return {path}
+  const field = path.split('.').slice(0, -1).reduce((item, key) => item?.[key], store.form)
+  const name = field?.name || fieldLabel(path)
+  return {path, message: reasons.map(reason => te(reason) ? t(reason, {name}) : reason).join(' · ')}
+}))
 
 function fieldLabel(path: string) {
   return path.split('.').filter(Boolean).map(segment => {
@@ -168,8 +176,9 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
     <template #tools>
       <v-alert v-if="invalidFields.length" type="error" class="ma-3 flex-0-0" :title="t('dynamicentity.validationTitle')">
         <ul class="ps-5 validation-errors">
-          <li v-for="path in invalidFields" :key="path">
-            <strong>{{ fieldLabel(path) }}</strong> · {{ inputErrorsI18n(path).join(' · ') }}
+          <li v-for="{path, message} in invalidFields" :key="path">
+            <template v-if="message">{{ message }}</template>
+            <template v-else><strong>{{ fieldLabel(path) }}</strong> · {{ inputErrorsI18n(path).join(' · ') }}</template>
           </li>
         </ul>
       </v-alert>

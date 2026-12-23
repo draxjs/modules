@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import {computed, nextTick, reactive, ref, useId, watch} from 'vue'
+import {computed, nextTick, reactive, ref, useId, watch, watchEffect} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useCrudStore} from '@drax/crud-vue'
-import {dynamicDateFormats, dynamicFieldTypes, isDynamicDate, supportsDynamicIndex, supportsDynamicUnique} from '@drax/dynamic-share'
+import {
+  dynamicDateFormats, dynamicFieldTypes, hasValidDynamicOption, isDynamicDate,
+  multipleOptionsRequired, supportsDynamicIndex, supportsDynamicUnique,
+} from '@drax/dynamic-share'
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share'
 
 const props = withDefaults(defineProps<{
@@ -56,6 +59,17 @@ watch(() => store.inputErrors, (errors, previous) => {
   const index = fields.value.findIndex((_, index) => hasServerError(index))
   if (index !== -1) selectedField.value = fields.value[index]
 }, {immediate: true})
+
+const optionsPath = computed(() => `${props.path}.${selectedIndex.value}.options`)
+const optionErrors = computed<string[]>(() => store.getFieldInputErrors(optionsPath.value))
+const missingOptions = computed(() => optionErrors.value.includes(multipleOptionsRequired))
+
+watchEffect(() => {
+  if (!missingOptions.value || (field.value?.type === 'array.enum' && !hasValidDynamicOption(field.value.options))) return
+  const remaining = optionErrors.value.filter(reason => reason !== multipleOptionsRequired)
+  if (remaining.length) store.setInputErrors({...store.inputErrors, [optionsPath.value]: remaining})
+  else store.clearFieldInputErrors(optionsPath.value)
+})
 
 async function add() {
   const added: DynamicField = {
@@ -245,7 +259,8 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
                           @update:model-value="field.dateFormat = $event" />
               </v-col>
               <v-col v-if="options(field)" cols="12" sm="6">
-                <v-combobox v-model="field.options" :readonly="props.readonly" :label="t('dynamicentity.field.options')" multiple chips />
+                <v-combobox v-model="field.options" :error="missingOptions" :readonly="props.readonly"
+                            :label="t('dynamicentity.field.options')" multiple chips />
               </v-col>
               <template v-if="length(field) || isNumber(field)">
                 <v-col v-for="bound in (length(field) ? ['minLength', 'maxLength'] as const : ['min', 'max'] as const)"

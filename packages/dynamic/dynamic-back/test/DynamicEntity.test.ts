@@ -118,6 +118,46 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         await request('DELETE', url, 'admin');
     });
 
+    it('reports each missing multiple choice list on create and edit until corrected', async () => {
+        const fields = ['colors', 'sizes', 'styles'].map((name, i) => ({
+            name, label: name, type: 'array.enum', options: [undefined, [], ['', '  ']][i],
+        }));
+        const valid = {...definition, fields: fields.map(field => ({...field, options: ['A']}))};
+        const expected = fields.map(({name}, i) => ({
+            field: `fields.${i}.options`, reason: 'validation.dynamic_multiple_options_required',
+            value: {message: name + ': tenés que ingresar al menos una opción en Valores permitidos'},
+        }));
+        const created = await request('POST', path, 'admin', {...definition, fields}, 422);
+        assert.deepEqual(created.inputErrors, expected);
+        const draft = await request('POST', path, 'admin', valid);
+        const url = path + '/' + draft._id;
+        const edited = await request('PUT', url, 'admin', {...definition, fields}, 422);
+        assert.deepEqual(edited.inputErrors, expected);
+        assert.equal(edited.message, expected.map(error => error.value.message).join(', '));
+        await request('PUT', url, 'admin', valid);
+        await request('DELETE', url, 'admin');
+    });
+
+    it('keeps other option errors when a nested multiple choice list is empty', async () => {
+        const fields = [
+            {name: 'colors', label: 'Colors', type: 'array.enum', options: ['  ']},
+            {name: 'sizes', label: 'Sizes', type: 'array.enum', options: ['A', 'A']},
+            {name: 'brands', label: 'Brands', type: 'array.enum', options: ['A', '']},
+            {name: 'style', label: 'Style', type: 'enum', options: []},
+        ];
+        const result = await request('POST', path, 'admin', {
+            ...definition, fields: [{name: 'details', label: 'Details', type: 'object', fields}],
+        }, 422);
+        assert.deepEqual(result.inputErrors, [
+            {field: 'fields.0.fields.0.options', reason: 'validation.dynamic_multiple_options_required',
+                value: {message: 'colors: tenés que ingresar al menos una opción en Valores permitidos'}},
+            {field: 'fields.0.fields.1.options', reason: 'validation.dynamic_field_option'},
+            {field: 'fields.0.fields.2.options.1', reason: 'validation.required'},
+            {field: 'fields.0.fields.3.options', reason: 'validation.required'},
+            {field: 'fields.0.fields.3.options', reason: 'validation.dynamic_field_option'},
+        ]);
+    });
+
     it('returns translation keys for invalid entity definitions and nested fields', async () => {
         const invalidLabels = await request('POST', path, 'admin', {
             ...definition, label: '   ', fields: [
