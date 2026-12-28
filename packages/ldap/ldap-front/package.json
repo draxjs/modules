@@ -1,6 +1,6 @@
 {
   "name": "@drax/ldap-front",
-  "version": "0.1.0",
+  "version": "3.79.0",
   "type": "module",
   "publishConfig": {
     "access": "public"
@@ -13,8 +13,8 @@
     "src"
   ],
   "dependencies": {
-    "@drax/ldap-share": "^0.1.0",
-    "@drax/common-front": "^3.68.0"
+    "@drax/common-front": "^3.79.0",
+    "@drax/ldap-share": "^3.79.0"
   },
   "scripts": {
     "type-check": "tsc --noEmit"
