@@ -32,5 +32,8 @@ echo "Dependencias back inicializadas."
 
 
 #Quinto paso y ultimo: Copiar .env.example a .env del zuite
-echo "Copiando .env.example a .env..."
-cd ./packages/zuite/zuite-back && cp .env.example .env
+cd ./packages/zuite/zuite-back || exit 1
+if [ ! -e .env ]; then
+  echo "Copiando .env.example a .env..."
+  cp .env.example .env
+fi

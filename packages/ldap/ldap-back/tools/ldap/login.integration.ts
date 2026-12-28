@@ -1,12 +1,12 @@
 import {UserRoutes, UserServiceFactory, RoleServiceFactory, jwtMiddleware, rbacMiddleware, IdentityConfig,
-    UserModel, identityResolvers, identityTypeDefs} from '@drax/identity-back';
+    UserModel, TenantServiceFactory, TenantPolicy, AuthUtils, identityResolvers, identityTypeDefs} from '@drax/identity-back';
 import {createSchema, createYoga} from 'graphql-yoga';
 import {mergeResolvers, mergeTypeDefs} from '@graphql-tools/merge';
 import {ldapResolvers, ldapTypeDefs, SetupLdap} from '@drax/ldap-back';
 import LdapServiceFactory from '../../src/factory/LdapServiceFactory.js';
 import LdapRoutes from '../../src/routes/LdapRoutes.js';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
-import Fastify, {type FastifyInstance} from 'fastify';
+import Fastify, {type FastifyInstance, type FastifyRequest} from 'fastify';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -41,7 +41,6 @@ describe(`Real LDAP login with ${process.env.LDAP_TEST_DB_ENGINE}`, () => {
         if (!process.env.LDAP_TEST_URL || !process.env.LDAP_TEST_TLS_URL || !['mongo', 'sqlite'].includes(engine)) {
             throw new Error('Run npm run testLdapIntegration to provision the isolated LDAP fixture');
         }
-        vi.spyOn(console, 'error').mockImplementation(() => {});
         directory = mkdtempSync(join(tmpdir(), 'drax-ldap-real-'));
         const file = join(directory, 'identity.sqlite');
         DraxConfig.set(CommonConfig.DbEngine, engine);
@@ -53,8 +52,8 @@ describe(`Real LDAP login with ${process.env.LDAP_TEST_DB_ENGINE}`, () => {
             mongo = await MongoMemoryServer.create();
             await mongoose.connect(mongo.getUri(), {dbName: 'drax-ldap-integration'});
         }
-        roleId = (await RoleServiceFactory().create({name: 'Implementaciones', permissions: []}))._id.toString();
-        defaultRoleId = (await RoleServiceFactory().create({name: 'Desarrollo', permissions: []}))._id.toString();
+        roleId = (await RoleServiceFactory().create({name: 'Implementaciones', permissions: [], readonly: false}))._id.toString();
+        defaultRoleId = (await RoleServiceFactory().create({name: 'Desarrollo', permissions: [], readonly: false}))._id.toString();
         UserServiceFactory();
         if (engine === 'mongo') await UserModel.init();
         else db = new sqlite(file);
@@ -64,11 +63,11 @@ describe(`Real LDAP login with ${process.env.LDAP_TEST_DB_ENGINE}`, () => {
         resetTransport();
         await SetupLdap();
         app = Fastify({logger: false, ajv: {customOptions: {validateSchema: false}}});
-        app.addHook('onRequest', jwtMiddleware);
+        app.addHook('onRequest', (req, reply, done) => { jwtMiddleware(req, reply, done); });
         app.addHook('onRequest', rbacMiddleware);
         app.register(UserRoutes);
         app.register(LdapRoutes);
-        const yoga = createYoga({schema: createSchema({
+        const yoga = createYoga<{req: FastifyRequest}>({schema: createSchema({
             typeDefs: mergeTypeDefs([commonTypeDefs, identityTypeDefs, ldapTypeDefs]),
             resolvers: mergeResolvers([commonResolvers, identityResolvers, ldapResolvers])
         })});
@@ -127,10 +126,10 @@ describe(`Real LDAP login with ${process.env.LDAP_TEST_DB_ENGINE}`, () => {
         await UserServiceFactory().create({name: 'Local Test', username: 'localtest',
             email: 'local@example.test', password, role: roleId, active: true, phone: ''});
         expect((await login('localtest', password)).status).toBe(200);
-        expect((await request('/api/ldap/login', {username: 'localtest', password})).status).toBe(401);
+        expect((await request('/api/ldap/login', {username: 'localtest', password})).status).toBe(200);
     });
 
-    it('preserves the local account when OpenLDAP authenticates the same username', async () => {
+    it('synchronizes a local account when OpenLDAP authenticates the same username', async () => {
         const username = 'namecollision';
         const localPassword = 'Local-Password-42!';
         const directoryPassword = 'Directory-Test-Only-42!';
@@ -140,12 +139,12 @@ describe(`Real LDAP login with ${process.env.LDAP_TEST_DB_ENGINE}`, () => {
         const before = await raw(username);
         expect(await LdapServiceFactory().authenticate(username, directoryPassword)).toMatchObject({username});
 
-        expect((await login(username, localPassword)).status).toBe(200);
-        expect((await login(username, directoryPassword)).status).toBe(401);
-        expect((await login(username.toUpperCase(), directoryPassword)).status).toBe(401);
-        expect((await request('/api/ldap/login', {username, password: directoryPassword})).status).toBe(401);
-
-        expect(await raw(username)).toEqual(before);
+        expect((await login(username, localPassword)).status).toBe(401);
+        expect((await login(username, directoryPassword)).status).toBe(200);
+        expect((await login(username.toUpperCase(), directoryPassword)).status).toBe(200);
+        expect((await request('/api/ldap/login', {username, password: directoryPassword})).status).toBe(200);
+        expect((await raw(username)).password).toBe(before.password);
+        expect((await raw(username)).role.toString()).toBe(roleId);
         expect((await raw(username))._id.toString()).toBe(local._id.toString());
     });
 
@@ -208,7 +207,7 @@ describe(`Real LDAP login with ${process.env.LDAP_TEST_DB_ENGINE}`, () => {
     it('does not provision with Desarrollo when the returned group has several names', async () => {
         const username = 'ambiguous-group';
         const password = 'Directory-Test-Only-42!';
-        expect((await LdapServiceFactory().authenticate(username, password)).initialRoleName).toBeUndefined();
+        await expect(LdapServiceFactory().authenticate(username, password)).rejects.toMatchObject({statusCode: 401});
         expect((await request('/api/ldap/login', {username, password})).status).toBe(401);
         expect(await raw(username)).toBeFalsy();
     });
@@ -241,16 +240,47 @@ describe(`Real LDAP login with ${process.env.LDAP_TEST_DB_ENGINE}`, () => {
         resetTransport();
     });
 
-    it('keeps administrator-assigned roles and refuses locally disabled users', async () => {
+    it('maps a privileged group and synchronizes a new tenant under concurrent logins', async () => {
+        const role = await RoleServiceFactory().create({name: 'Tenant operator', permissions: [], readonly: false,
+            tenantPolicy: TenantPolicy.Required});
+        const global = await RoleServiceFactory().create({name: 'Global', permissions: [], readonly: false,
+            tenantPolicy: TenantPolicy.Forbidden});
+        const current = await raw();
+        try {
+            DraxConfig.set('DRAX_LDAP_ROLE_MAPPING', '{" Implementaciones ":"tenant OPERATOR"}');
+            DraxConfig.set('DRAX_LDAP_DEFAULT_TENANT', ' Primary ');
+            const results = await Promise.all([login(), login(), login()]);
+            expect(results.map(r => r.status)).toEqual([200, 200, 200]);
+            const tenants = await TenantServiceFactory().fetchAll();
+            expect(tenants).toHaveLength(1);
+            const tenantId = tenants[0]._id.toString();
+            for (const response of results) {
+                expect(AuthUtils.verifyToken(response.body.accessToken)).toMatchObject({roleId: role._id.toString(), tenantId});
+            }
+            expect((await raw()).tenant.toString()).toBe(tenantId);
+            DraxConfig.set('DRAX_LDAP_ROLE_MAPPING', '{"Implementaciones":"Global"}');
+            expect((await login()).status).toBe(200);
+            const updated = await raw();
+            expect(updated._id.toString()).toBe(current._id.toString());
+            expect(updated.role.toString()).toBe(global._id.toString());
+            expect(updated.tenant).toBeNull();
+            expect(await TenantServiceFactory().findById(tenantId)).toBeTruthy();
+        } finally {
+            DraxConfig.set('DRAX_LDAP_ROLE_MAPPING', undefined);
+            DraxConfig.set('DRAX_LDAP_DEFAULT_TENANT', undefined);
+        }
+    });
+
+    it('restores directory roles and refuses locally disabled users', async () => {
         const user = await raw();
-        const role = await RoleServiceFactory().create({name: 'Restricted', permissions: []});
+        const role = await RoleServiceFactory().create({name: 'Restricted', permissions: [], readonly: false});
         const profile = {name: user.name, username: user.username, email: user.email, phone: '',
             active: true, role: role._id.toString(), origin: 'Admin', authProvider: 'Other', authSubject: 'cn=attacker'};
         await UserServiceFactory().update(user._id.toString(), {...profile});
         expect((await login()).status).toBe(200);
         const updated = await raw();
         expect(updated._id.toString()).toBe(user._id.toString());
-        expect(updated.role.toString()).toBe(role._id.toString());
+        expect(updated.role.toString()).toBe(roleId);
         expect(updated.origin).toBe('LDAP');
         expect(updated.authSubject).toBe(user.authSubject);
         await UserServiceFactory().update(user._id.toString(), {...profile, active: false});

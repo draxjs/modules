@@ -13,6 +13,8 @@ import RoleMongoRepository from "./RoleMongoRepository.js";
 import {IDraxFindOptions} from "@drax/crud-share";
 import {AbstractMongoRepository} from "@drax/crud-back";
 
+import type {ExternalAccount, ExternalUpdate} from '../../interfaces/IUserRepository.js';
+
 class UserMongoRepository extends AbstractMongoRepository<IUser,IUserCreate,IUserUpdate> implements IUserRepository {
     protected roleRepository: RoleMongoRepository;
 
@@ -58,6 +60,23 @@ class UserMongoRepository extends AbstractMongoRepository<IUser,IUserCreate,IUse
 
     async hasUsersByRoleAndTenantPresence(role: string, assigned: boolean) {
         return !!await UserModel.exists({role, deleted: {$ne: true}, tenant: assigned ? {$ne: null} : null})
+    }
+
+    async findExternalAccounts(username: string, subject: string, requestedUsername: string): Promise<ExternalAccount[]> {
+        const rows = await UserModel.find({$or: [{username: {$in: [username, requestedUsername]}}, {authSubject: subject}]})
+            .select('username active email tenant authProvider +authSubject').limit(2).lean().exec();
+        return rows.map(row => ({...row, _id: row._id.toString(), tenant: row.tenant?.toString()}));
+    }
+
+    async syncExternalAccount(current: ExternalAccount, update: ExternalUpdate): Promise<boolean> {
+        const result = await UserModel.updateOne({
+            _id: current._id, username: current.username, active: true, email: current.email,
+            authProvider: current.authProvider ?? null, authSubject: current.authSubject ?? null,
+            tenant: current.tenant ?? null
+        }, {$set: update.email === current.email ? update : {...update, emailVerified: false,
+            emailCode: null, emailCodeExpiresAt: null, emailVerificationLastAttemptAt: null, recoveryCode: null}},
+        {runValidators: true, context: 'query'}).exec();
+        return result.matchedCount === 1;
     }
 
     async findRoleAndTenantIds(id: string) {

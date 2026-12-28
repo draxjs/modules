@@ -95,11 +95,8 @@ test('opens an Identity session from the dedicated LdapLogin component', async (
     expect(session.refreshToken).toEqual(expect.any(String));
 });
 
-test('rejects a local account in the dedicated LDAP form', async ({page}) => {
-    const response = await submit(page, localCredentials, {form: dedicated});
-    expect(response.status()).toBe(401);
-    await expect(page.locator('.v-alert')).toBeVisible();
-    await expect(page).toHaveURL(/\/test\/ldap\/fixtures\/dedicated\.html$/);
+test('allows a local fallback when LDAP confirms absence in the dedicated form', async ({page}) => {
+    await expectLogin(page, localCredentials, 'SuperAdmin', {form: dedicated});
 });
 
 test('edits the LDAP user profile through Zuite while preserving server-managed fields', async ({request}) => {

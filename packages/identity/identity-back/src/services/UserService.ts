@@ -21,7 +21,9 @@ import RefreshTokenServiceFactory from "../factory/RefreshTokenServiceFactory.js
 import TenantServiceFactory from "../factory/TenantServiceFactory.js";
 import UserVerificationService from './UserVerificationService.js';
 import {userSecretFields} from '../utils/UserSecrets.js';
-import RoleServiceFactory from '../factory/RoleServiceFactory.js';
+import {syncExternalUser} from './ExternalUserSync.js';
+import ExternalAuthFallbackError from '../errors/ExternalAuthFallbackError.js';
+import ExternalAuthUnavailableError from '../errors/ExternalAuthUnavailableError.js';
 import {getExternalAuthProvider, isExternalAuthOrigin} from './ExternalAuthProvider.js';
 import type {IExternalIdentity, ILoginContext} from './ExternalAuthProvider.js';
 import {auditLogin} from '../utils/AuditLogin.js';
@@ -55,24 +57,46 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
 
     async auth(username: string, password: string, context: ILoginContext, rememberMe = false, providerName?: string) {
         let user: IUser | null = null;
+        let rejection: BadCredentialsError | ExternalAuthUnavailableError | undefined;
         if (typeof username === 'string' && typeof password === 'string' && username.trim() && password.trim()) {
-            const existing = await this.findByUsernameWithPassword(username);
-            const provider = getExternalAuthProvider(providerName ?? existing?.authProvider ?? undefined);
-            if (provider && (!existing || (existing.active && existing.tenant?.active !== false && existing.authProvider === provider.name))) {
+            const provider = getExternalAuthProvider(providerName);
+            const logger = provider?.createLogger?.(context.requestId, username, password);
+            let local = !provider && !providerName;
+            let identity: IExternalIdentity | undefined;
+            if (provider) {
                 try {
-                    const identity = await provider.authenticate(username, password);
-                    user = await this.resolveExternalUser(provider.name, identity);
+                    identity = await provider.authenticate(username, password, logger);
                 } catch (error) {
-                    if (!(error instanceof BadCredentialsError)) throw error;
+                    if (error instanceof ExternalAuthFallbackError) {
+                        local = true;
+                        rejection = error.failure;
+                        logger?.warn('Local fallback allowed', {stage: 'fallback', reason: error.reason, error});
+                    } else if (!(error instanceof BadCredentialsError)) {
+                        if (error instanceof ExternalAuthUnavailableError) throw error;
+                        logger?.error('Provider processing failed', {error, fallback: 'denied'});
+                        throw new ExternalAuthUnavailableError();
+                    }
                 }
-            } else if (!providerName && existing?.active && !existing.authProvider && existing.password &&
-                AuthUtils.checkPassword(password, existing.password)) {
-                user = existing;
+                if (identity) {
+                    try {
+                        user = await syncExternalUser(this._repository, provider.name, username, identity, logger);
+                    } catch (error) {
+                        if (!(error instanceof BadCredentialsError)) throw error;
+                    }
+                }
+            }
+            if (local) {
+                const existing = await this.findByUsernameWithPassword(username);
+                if (existing?.active && !existing.authProvider && existing.tenant?.active !== false && existing.password &&
+                    AuthUtils.checkPassword(password, existing.password)) user = existing;
+                if (provider && user) logger?.info('Local fallback succeeded');
+                if (provider && !user) logger?.warn('Local fallback rejected', {reason: existing?.authProvider
+                    ? 'External-only account' : 'Local credentials or account state rejected'});
             }
         }
         if (!user?.active || user.tenant?.active === false) {
             await UserLoginFailServiceFactory().create({username, userAgent: context.userAgent, ip: context.ip});
-            throw new BadCredentialsError();
+            throw rejection ?? new BadCredentialsError();
         }
         const {sessionUUID, ...refresh} = await this.generateSession(user, context.userAgent, context.ip, rememberMe);
         const accessToken = AuthUtils.generateToken({
@@ -88,43 +112,6 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
         delete user.password;
         delete user.authSubject;
         return {accessToken, user, session: sessionUUID, ...refresh};
-    }
-
-    private async resolveExternalUser(providerName: string, identity: IExternalIdentity): Promise<IUser> {
-        if (!identity.subject) throw new BadCredentialsError();
-        const existing = await this.findByUsernameWithPassword(identity.username);
-        if (existing) {
-            if (existing.authProvider !== providerName || !existing.active || existing.authSubject !== identity.subject) {
-                throw new BadCredentialsError();
-            }
-            return existing;
-        }
-        if (!identity.initialRoleName) throw new BadCredentialsError();
-        const role = await RoleServiceFactory().findByName(identity.initialRoleName);
-        if (!role) throw new BadCredentialsError();
-        const data: IUserCreate = {
-            name: identity.name,
-            username: identity.username,
-            email: identity.email,
-            active: true,
-            role: role._id.toString(),
-            phone: '',
-            origin: providerName,
-            authProvider: providerName,
-            authSubject: identity.subject
-        };
-        if (!UserBaseSchema.safeParse(data).success) throw new BadCredentialsError();
-        try {
-            await this.preparePersistentTenant(data);
-            const created = await this._repository.create(data);
-            // Repositories hide the external subject in their public result.
-            return {...created, authSubject: identity.subject};
-        } catch (error) {
-            const concurrent = await this.findByUsernameWithPassword(identity.username);
-            if (concurrent?.authProvider === providerName && concurrent.active && concurrent.authSubject === identity.subject) return concurrent;
-            if (error instanceof ValidationError || (error as {code?: number})?.code === 11000) throw new BadCredentialsError();
-            throw error;
-        }
     }
 
     private async generateSession(user, userAgent, ip, rememberMe: boolean = false) {

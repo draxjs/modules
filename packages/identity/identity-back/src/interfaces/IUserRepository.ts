@@ -9,7 +9,27 @@ interface IEmailVerificationClaim {
     code: string;
 }
 
+export interface ExternalAccount {
+    _id: string;
+    username: string;
+    active: boolean;
+    email: string;
+    authProvider?: string;
+    authSubject?: string;
+    tenant?: string | null;
+}
+
+export interface ExternalUpdate {
+    name: string;
+    email: string;
+    authSubject: string;
+    role: string;
+    tenant: string | null;
+}
+
 interface IUserRepository extends IDraxCrudRepository<IUser, IUserCreate, IUserUpdate>{
+    findExternalAccounts?(username: string, subject: string, requestedUsername: string): Promise<ExternalAccount[]>;
+    syncExternalAccount?(current: ExternalAccount, update: ExternalUpdate): Promise<boolean>;
     findRoleById(id: string): Promise<IRole | null>;
     hasUsersByRoleAndTenantPresence(role: string, assigned: boolean): Promise<boolean>;
     findRoleAndTenantIds(id: string): Promise<{role: string, tenant?: string | null} | null>;

@@ -12,6 +12,7 @@ export interface ILdapIdentity {
     username: string;
     name: string;
     email?: string;
-    // Null means a group was returned without a single unambiguous name.
+    groups: string[];
+    // Retained for consumers of the previous single-group response.
     groupName?: string | null;
 }

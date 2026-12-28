@@ -10,6 +10,8 @@ import TenantSqliteRepository from "./TenantSqliteRepository.js";
 import {AbstractSqliteRepository} from "@drax/crud-back";
 import {hideUserSecrets} from '../../utils/UserSecrets.js';
 
+import type {ExternalAccount, ExternalUpdate} from '../../interfaces/IUserRepository.js';
+
 class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, IUserUpdate> implements IUserRepository {
     private roleRepository: RoleSqliteRepository;
     private tenantRepository: TenantSqliteRepository;
@@ -107,6 +109,27 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
     async hasUsersByRoleAndTenantPresence(role: string, assigned: boolean) {
         const condition = assigned ? 'IS NOT NULL' : 'IS NULL'
         return !!this.db.prepare(`SELECT 1 FROM users WHERE role = ? AND NULLIF(tenant, '') ${condition} LIMIT 1`).get(role)
+    }
+
+    async findExternalAccounts(username: string, subject: string, requestedUsername: string): Promise<ExternalAccount[]> {
+        return this.db.prepare(`SELECT _id, username, active, email, tenant, authProvider, authSubject
+            FROM users WHERE username IN (?, ?) OR authSubject = ? LIMIT 2`).all(username, requestedUsername, subject);
+    }
+
+    async syncExternalAccount(current: ExternalAccount, update: ExternalUpdate): Promise<boolean> {
+        const resetEmail = current.email !== update.email;
+        const hasRecovery = resetEmail && this.db.prepare(
+            "SELECT 1 FROM pragma_table_info('users') WHERE name = 'recoveryCode'").get();
+        const result = this.db.prepare(`UPDATE users SET name = @name, email = @email, role = @role,
+            tenant = @tenant, authSubject = @authSubject, updatedAt = @now
+            ${resetEmail ? ', emailVerified = 0, emailCode = NULL, emailCodeExpiresAt = NULL, emailVerificationLastAttemptAt = NULL' : ''}
+            ${hasRecovery ? ', recoveryCode = NULL' : ''}
+            WHERE _id = @id AND username = @username AND active = 1 AND email = @previousEmail
+            AND authProvider IS @provider AND authSubject IS @previousSubject AND tenant IS @previousTenant`)
+            .run({...update, now: new Date().toISOString(), id: current._id, username: current.username,
+                previousEmail: current.email, provider: current.authProvider ?? null,
+                previousSubject: current.authSubject ?? null, previousTenant: current.tenant ?? null});
+        return result.changes === 1;
     }
 
     async findRoleAndTenantIds(id: string) {

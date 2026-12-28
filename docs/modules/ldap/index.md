@@ -29,8 +29,10 @@ Definí estas variables del lado del backend.
 
 ```dotenv
 DRAX_LDAP_ENABLED=true
+DRAX_LDAP_DEBUG=false
 DRAX_LDAP_URL=ldaps://ldap.example.test:636
 DRAX_LDAP_USERS_DN=ou=people,dc=example,dc=test
+DRAX_LDAP_RDN_ATTRIBUTE=cn
 DRAX_LDAP_GROUPS_DN=ou=group,dc=example,dc=test
 DRAX_LDAP_STARTTLS=false
 DRAX_LDAP_DEFAULT_ROLE=Desarrollo
@@ -40,13 +42,21 @@ En el primer ingreso, Drax busca un rol existente con el nombre exacto del grupo
 
 Con LDAP habilitado, las bases DN y una URL válida son obligatorias. Una aplicación también puede establecer las claves del enum `LdapConfig` mediante `DraxConfig`, como el resto de la configuración del framework.
 
+`DRAX_LDAP_RDN_ATTRIBUTE` define el atributo del DN de acceso y del username. Por defecto usa `cn`. Para entradas como `uid=jperez,ou=people,dc=example,dc=test`, usá `uid`. El nombre visible se obtiene de `cn` y, si falta, del username. Cambiar esta variable no migra el DN de cuentas ya vinculadas.
+
 Para StartTLS usar `DRAX_LDAP_URL=ldap://...` y `DRAX_LDAP_STARTTLS=true`. Para LDAPS usar `ldaps://...` y StartTLS deshabilitado. `ldap://` sin StartTLS conserva el transporte legacy solo si se configura explícitamente; transmite credenciales sin cifrado.
 
 Usar `NODE_EXTRA_CA_CERTS` al arrancar Node cuando se necesita confiar en una CA corporativa. La verificación del certificado se mantiene habilitada tanto en LDAPS como en StartTLS, incluso si otro componente utiliza el opt-out global de TLS. No hay una opción LDAP para omitirla. Cada conexión tiene timeout de conexión de 1500 ms y timeout por operación de 5000 ms; búsquedas limitadas y conexión cerrada al finalizar.
 
+## Diagnóstico del login
+
+El backend registra los errores de autenticación LDAP con `[LDAP]` incluso con `DRAX_LDAP_DEBUG=false`. En un rechazo del directorio, revisá la etapa, el servidor, el DN con el usuario oculto, el código y el diagnóstico filtrado. El código 49 durante el bind indica que LDAP rechazó las credenciales. Sin más detalle del servidor, no permite distinguir un DN incorrecto de una contraseña inválida.
+
+Para ver también las etapas exitosas, activá temporalmente `DRAX_LDAP_DEBUG=true` y reiniciá el backend. Buscá las líneas del mismo `reqId`. Si aparece `External authentication skipped`, revisá el proveedor y el estado de la cuenta local. Si aparece `Bind succeeded`, el directorio aceptó las credenciales. Revisá las líneas siguientes para identificar problemas de lectura, grupo, rol o alta. El registro incluye las bases DN y los nombres de grupos y roles. Desactivá la opción al terminar.
+
 ## Identidad y permisos
 
-El primer login válido crea un usuario con `authProvider: 'LDAP'`, `authSubject` con el DN canónico, sin password local y con el rol asignado. Mongo y SQLite persisten el mismo vínculo. Se usa el `cn` canónico del directorio, incluyendo cuando el usuario ingresó otra combinación de mayúsculas. DN y filtros se construyen con el escape de `ldapts`.
+El primer login válido crea un usuario con `authProvider: 'LDAP'`, `authSubject` con el DN canónico, sin password local y con el rol asignado. Mongo y SQLite persisten el mismo vínculo. Se usa el username canónico del directorio, incluyendo cuando el usuario ingresó otra combinación de mayúsculas. DN y filtros se construyen con el escape de `ldapts`.
 
 Un usuario existente conserva ID, rol, perfil y estado activo: LDAP verifica identidad, no sobrescribe las decisiones del administrador en cada ingreso. Puede ingresar aunque el directorio ya no publique `mail`; las altas nuevas requieren un email válido y no se inventa uno. Las ediciones de usuario no pueden alterar el proveedor o el identificador externo, cambiar password ni renombrar una cuenta LDAP. Tampoco puede autenticarse por email como alternativa al bind LDAP.
 

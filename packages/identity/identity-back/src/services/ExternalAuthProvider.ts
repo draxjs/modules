@@ -1,3 +1,5 @@
+import type {IRole} from '@drax/identity-share';
+
 export interface ILoginContext {
     ip?: string;
     userAgent?: string;
@@ -10,12 +12,22 @@ export interface IExternalIdentity {
     name: string;
     email?: string;
     initialRoleName?: string;
+    resolvedRole?: IRole;
+    defaultTenantName?: string;
+}
+
+export interface AuthLogger {
+    info(event: string, details?: Record<string, unknown>): void;
+    warn(event: string, details?: Record<string, unknown>): void;
+    debug(event: string, details?: Record<string, unknown>): void;
+    error(event: string, details?: Record<string, unknown>): void;
 }
 
 export interface IExternalAuthProvider {
     readonly name: string;
     enabled(): boolean;
-    authenticate(username: string, password: string): Promise<IExternalIdentity>;
+    createLogger?(requestId?: string, username?: string, password?: string): AuthLogger | undefined;
+    authenticate(username: string, password: string, logger?: AuthLogger): Promise<IExternalIdentity>;
 }
 
 let provider: IExternalAuthProvider | undefined;

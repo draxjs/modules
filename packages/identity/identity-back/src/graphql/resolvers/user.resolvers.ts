@@ -9,6 +9,7 @@ import {
     CommonConfig, BadRequestError
 } from "@drax/common-back";
 import {UnauthorizedError} from "@drax/common-back";
+import ExternalAuthUnavailableError from '../../errors/ExternalAuthUnavailableError.js';
 import BadCredentialsError from "../../errors/BadCredentialsError.js";
 import {join} from "path";
 import IdentityConfig from "../../config/IdentityConfig.js";
@@ -75,10 +76,10 @@ export default {
                 let userService = UserServiceFactory()
                 return await userService.auth(input.username, input.password, graphQLLoginContext(context))
             } catch (e) {
-                console.error("auth", e)
-                if (e instanceof BadCredentialsError) {
-                    throw new GraphQLError(e.message)
+                if (e instanceof BadCredentialsError || e instanceof ExternalAuthUnavailableError) {
+                    throw new GraphQLError(e.i18nMessage)
                 }
+                console.error("auth", e)
                 throw new GraphQLError('error.server')
             }
 

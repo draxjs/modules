@@ -251,8 +251,9 @@ export {
     SetProjectPasswordPolicy
 }
 
+export {default as ExternalAuthFallbackError} from './errors/ExternalAuthFallbackError.js';
 export {default as ExternalAuthUnavailableError} from './errors/ExternalAuthUnavailableError.js';
 export {registerExternalAuthProvider} from './services/ExternalAuthProvider.js';
-export type {IExternalAuthProvider, IExternalIdentity, ILoginContext} from './services/ExternalAuthProvider.js';
+export type {AuthLogger, IExternalAuthProvider, IExternalIdentity, ILoginContext} from './services/ExternalAuthProvider.js';
 export {LoginBodyRequestSchema, LoginBodyResponseSchema} from './schemas/LoginSchema.js';
 export {graphQLLoginContext} from './utils/AuditLogin.js';
