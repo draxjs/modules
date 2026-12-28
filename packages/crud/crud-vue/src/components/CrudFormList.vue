@@ -73,8 +73,16 @@ function setItemFieldValue(item: any, key: string, value: any, notify = true) {
 
 function addItem() {
   const item = newItem()
-  valueModel.value.push(item);
-  menuSelect(item, valueModel.value.length - 1)
+  const items = valueModel.value
+  const index = items?.length ?? 0
+
+  if (items == null) {
+    valueModel.value = [item]
+  } else {
+    items.push(item)
+  }
+
+  menuSelect(item, index)
   store.clearFieldInputErrors(field.name)
   emit('updateValue')
 }
