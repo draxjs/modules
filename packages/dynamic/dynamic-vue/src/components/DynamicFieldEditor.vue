@@ -144,7 +144,16 @@ function enabled(field: DynamicField, flag: typeof toggles[number]) {
   return true
 }
 function defaultText(field: DynamicField) {
-  return props.defaultInputs.get(field) ?? (field.default === undefined ? '' : JSON.stringify(field.default))
+  const draft = props.defaultInputs.get(field)
+  if (draft !== undefined) return draft
+  const value = field.default
+  if (value === undefined) return ''
+  if (field.type === 'string' && typeof value === 'string') {
+    const trimmed = value.trim()
+    // Keep values that could be mistaken for a quoted string or a cleared input editable.
+    if (trimmed && !trimmed.startsWith('"') && !/[\r\n]/.test(value)) return value
+  }
+  return JSON.stringify(value)
 }
 function updateDefault(field: DynamicField, value: string | null) {
   props.defaultInputs.set(field, value ?? '')
@@ -153,23 +162,25 @@ function updateDefault(field: DynamicField, value: string | null) {
     return
   }
   try {
-    field.default = JSON.parse(value)
+    const parsed = JSON.parse(value)
+    field.default = field.type === 'string' && typeof parsed !== 'string' ? value : parsed
   } catch {
-    // Keep the draft available when the user switches fields.
+    if (field.type === 'string') field.default = value
   }
 }
-function validJson(value?: string) {
-  if (!value?.trim()) return true
+function hasInvalidDefaultInput(field: DynamicField) {
+  const value = props.defaultInputs.get(field)
+  if (field.type === 'string' || !value?.trim()) return false
   try {
     JSON.parse(value)
-    return true
-  } catch {
     return false
+  } catch {
+    return true
   }
 }
 
 function hasInvalidDefault(field: DynamicField): boolean {
-  return !validJson(props.defaultInputs.get(field)) || Boolean(field.fields?.some(hasInvalidDefault))
+  return hasInvalidDefaultInput(field) || Boolean(field.fields?.some(hasInvalidDefault))
 }
 
 const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
@@ -260,8 +271,9 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
             <v-row dense>
               <v-col cols="12" sm="6">
                 <v-text-field :model-value="defaultText(field)" :readonly="props.readonly" :disabled="valuesLocked"
-                              :error-messages="validJson(defaultText(field)) ? [] : [t('dynamicentity.invalidJson')]"
-                              :label="t('dynamicentity.field.default')" @update:model-value="updateDefault(field, $event)" />
+                              :error-messages="hasInvalidDefaultInput(field) ? [t('dynamicentity.invalidJson')] : []"
+                              :label="t(field.type === 'string' ? 'dynamicentity.field.defaultText' : 'dynamicentity.field.default')"
+                              @update:model-value="updateDefault(field, $event)" />
               </v-col>
               <v-col v-if="isDynamicDate(field.type)" cols="12" sm="6">
                 <v-select :model-value="field.dateFormat"
