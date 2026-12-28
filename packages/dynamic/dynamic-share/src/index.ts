@@ -52,6 +52,13 @@ export function supportsDynamicIndex(type: DynamicFieldType) {
     return dynamicFieldTypes[type].operators.length > 0;
 }
 
+export const multipleOptionsRequired = 'validation.dynamic_multiple_options_required';
+export const dynamicOptionMaxLength = 200;
+
+export function hasValidDynamicOption(options?: string[]) {
+    return Boolean(options?.some(option => option.trim() && option.length <= dynamicOptionMaxLength));
+}
+
 export interface DynamicField {
     name: string;
     label: string;
@@ -79,6 +86,7 @@ export interface DynamicEntityInput {
     label: string;
     description?: string;
     tags?: string[];
+    strictImportHeaders?: boolean;
     collection?: string;
     tenant?: string | null;
     fields: DynamicField[];

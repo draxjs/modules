@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {AbstractService} from '@drax/crud-back';
 import {TenantServiceFactory} from '@drax/identity-back';
 import type {IDraxFieldFilter} from '@drax/crud-share';
@@ -9,12 +10,18 @@ import type {DynamicEntityMongoRepository} from '../repository/mongo/DynamicEnti
 import {DynamicEntityInputSchema, DynamicPhysicalCollectionSchema, parseDynamicEntitySchema, PublishDynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
 import {DynamicEntityConflict} from './DynamicEntityConflict.js';
 
-function assertCompatible(previous: DynamicField[], next: DynamicField[]) {
+function fieldConstraints({required, dateFormat, default: value, options, min, max, minLength, maxLength}: DynamicField) {
+    return {required, dateFormat, value, options, min, max, minLength, maxLength};
+}
+
+function assertCompatible(previous: DynamicField[], next: DynamicField[], state: 'archived' | 'empty' | 'populated') {
+    const remaining = new Map(next.map(field => [field.name, field]));
     for (const field of previous) {
-        const updated = next.find(candidate => candidate.name === field.name);
+        const updated = remaining.get(field.name);
         if (
             !updated || updated.type !== field.type ||
-            (!field.required && updated.required) ||
+            (state === 'populated' && !isDeepStrictEqual(fieldConstraints(field), fieldConstraints(updated))) ||
+            (state === 'archived' && !field.required && updated.required) ||
             (updated.min ?? -Infinity) > (field.min ?? -Infinity) ||
             (updated.max ?? Infinity) < (field.max ?? Infinity) ||
             (updated.minLength ?? 0) > (field.minLength ?? 0) ||
@@ -23,10 +30,13 @@ function assertCompatible(previous: DynamicField[], next: DynamicField[]) {
         ) {
             throw new DynamicEntityConflict(`Field ${field.name} requires a data migration.`);
         }
-        if (field.fields) assertCompatible(field.fields, updated.fields ?? []);
+        remaining.delete(field.name);
+        if (field.fields) assertCompatible(field.fields, updated.fields ?? [], state);
     }
-    if (next.some(field => field.required && !previous.some(existing => existing.name === field.name))) {
-        throw new DynamicEntityConflict('New fields must be optional.');
+    if (state === 'empty') return;
+    for (const field of remaining.values()) {
+        if (field.required) throw new DynamicEntityConflict('New fields must be optional.');
+        if (state === 'populated' && field.fields) assertCompatible([], field.fields, state);
     }
 }
 
@@ -84,6 +94,11 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
         return this.current(id);
     }
 
+    hasRecords(entity: StoredDynamicEntity) {
+        if (entity.status !== 'published') throw new NotFoundError();
+        return this.repository.hasRecords(entity);
+    }
+
     async update(id: string, input: DynamicEntityInput, tenantId?: string) {
         return this.updateDefinition(await this.current(id, tenantId), input);
     }
@@ -102,7 +117,8 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
             if (data.identifier !== current.identifier || data.collection !== current.collection) {
                 throw new DynamicEntityConflict('The identifier and collection are fixed after publication.');
             }
-            assertCompatible(current.fields, data.fields);
+            const state = current.status === 'archived' ? 'archived' : await this.hasRecords(current) ? 'populated' : 'empty';
+            assertCompatible(current.fields, data.fields, state);
             const indexes = (fields: DynamicField[]) => dynamicFieldPaths(fields)
                 .filter(([, field]) => field.unique || field.indexed)
                 .map(([path, field]) => [path, Boolean(field.unique)].join(':')).sort();

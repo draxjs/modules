@@ -1,20 +1,21 @@
-import {mongoose} from '@drax/common-back';
+import {mongoose, ValidationError} from '@drax/common-back';
 import {z} from 'zod';
 import {
-    collectionPattern, dynamicDateFormats, dynamicFieldTypes, dynamicValueSchema, identifierPattern, isDynamicDate,
-    objectIdPattern, supportsDynamicIndex, supportsDynamicUnique,
+    collectionPattern, dynamicDateFormats, dynamicFieldTypes, dynamicOptionMaxLength, dynamicValueSchema,
+    hasValidDynamicOption, identifierPattern, isDynamicDate, multipleOptionsRequired, objectIdPattern,
+    supportsDynamicIndex, supportsDynamicUnique,
 } from '@drax/dynamic-share';
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share';
-import {parseDynamicSchema} from './parseDynamicSchema.js';
 
 const reserved = new Set([
     ...Object.getOwnPropertyNames(Object.prototype),
     ...Object.keys((mongoose.Schema as typeof mongoose.Schema & {reserved: Record<string, unknown>}).reserved),
+    '_id', '__v', '__t', '_doc',
     'tenant', 'createdAt', 'updatedAt', 'id', 'schema', 'collection', 'db', 'errors',
     'isNew', 'save', 'model', 'init', 'validate', 'invalidate', 'get', 'set', 'toObject',
 ]);
 const fieldName = z.string().max(64, 'validation.dynamic_field_name_length')
-    .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, 'validation.dynamic_field_name')
+    .regex(/^[\p{L}_()#\/:-][\p{L}\p{M}0-9_()#\/:-]*$/u, 'validation.dynamic_field_name')
     .refine(value => !reserved.has(value), 'validation.dynamic_field_name');
 const label = z.string({error: issue => issue.input == null ? 'validation.required' : undefined})
     .trim().min(1, 'validation.required').max(160, 'validation.dynamic_label_length');
@@ -45,7 +46,7 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
         indexed: z.boolean().default(false),
         dateFormat: z.enum(dynamicDateFormats, 'validation.dynamic_date_format').optional(),
         default: z.json().optional(),
-        options: z.array(z.string().min(1, 'validation.required').max(200, 'validation.dynamic_option_length'))
+        options: z.array(z.string().min(1, 'validation.required').max(dynamicOptionMaxLength, 'validation.dynamic_option_length'))
             .min(1, 'validation.required').max(100, 'validation.dynamic_options_limit').optional(),
         fields: depth < 4 ? fieldsSchema(depth + 1).optional() : z.never('validation.dynamic_field_depth').optional(),
         minLength: fieldLength,
@@ -57,6 +58,14 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
         filterable: z.boolean().default(false),
         sortable: z.boolean().default(false),
         groupable: z.boolean().default(false),
+    }).superRefine(({type, name, options}, context) => {
+        if (type === 'array.enum' && !hasValidDynamicOption(options)) {
+            // Replace only the minimum-length errors for this field's empty list or entries.
+            context.issues = context.issues.filter(issue => issue.path?.[0] !== 'options' || issue.code !== 'too_small');
+            context.addIssue({code: 'custom', path: ['options'], message: multipleOptionsRequired, params: {name}});
+        } else if (type.endsWith('enum') !== Boolean(options?.length) || (options && new Set(options).size !== options.length)) {
+            context.addIssue({code: 'custom', path: ['options'], message: 'validation.dynamic_field_option'});
+        }
     })).max(100, 'validation.dynamic_fields_limit').superRefine((fields, context) => {
         const names = new Set<string>();
         fields.forEach((field, index) => {
@@ -65,9 +74,7 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
             if (names.has(field.name)) issue('name', 'validation.unique');
             names.add(field.name);
             const type = dynamicFieldTypes[field.type];
-            const isEnum = field.type.endsWith('enum');
             const isObject = type.storage === 'Object';
-            if (isEnum !== Boolean(field.options?.length) || (field.options && new Set(field.options).size !== field.options.length)) issue('options');
             if (isObject !== Boolean(field.fields?.length)) issue('fields');
             for (const key of ['minLength', 'maxLength'] as const) {
                 if (field[key] !== undefined && !['string', 'longString', 'array.string'].includes(field.type)) issue(key);
@@ -105,6 +112,7 @@ export const DynamicEntitySchema = z.strictObject({
     label,
     description: z.string().optional(),
     tags: z.array(z.string()).optional(),
+    strictImportHeaders: z.boolean().optional(),
     collection: DynamicPhysicalCollectionSchema.optional(),
     fields: fieldsSchema(0),
 });
@@ -124,8 +132,17 @@ export const PublishDynamicEntitySchema = DynamicEntitySchema.extend({
     fields: DynamicEntitySchema.shape.fields.refine(fields => fields.length > 0, 'validation.required'),
 });
 
+class DynamicEntityValidationError extends ValidationError {
+    get body() {
+        const body = super.body;
+        if (!this.errors.some(error => error.reason === multipleOptionsRequired)) return body;
+        const messages = this.errors.map(error => error.value?.message ?? `${error.field}: ${error.reason}`);
+        return {...body, message: messages.join(', ')};
+    }
+}
+
 export function parseDynamicEntitySchema<T>(schema: z.ZodType<T>, input: unknown): T {
-    return parseDynamicSchema(schema, input, {
+    const result = schema.safeParse(input, {
         error: issue => {
             if (issue.code === 'unrecognized_keys') return 'validation.dynamic_unknown_fields';
             if (issue.code === 'invalid_type' && issue.input === undefined) return 'validation.required';
@@ -133,4 +150,10 @@ export function parseDynamicEntitySchema<T>(schema: z.ZodType<T>, input: unknown
             return 'validation.invalid';
         },
     });
+    if (result.success) return result.data;
+    throw new DynamicEntityValidationError(result.error.issues.map(issue => {
+        const error = {field: issue.path.join('.'), reason: issue.message};
+        if (issue.code !== 'custom' || issue.message !== multipleOptionsRequired) return error;
+        return {...error, value: {message: issue.params.name + ': tenés que ingresar al menos una opción en Valores permitidos'}};
+    }));
 }

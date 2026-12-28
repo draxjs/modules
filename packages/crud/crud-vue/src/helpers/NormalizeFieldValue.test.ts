@@ -14,6 +14,10 @@ describe("normalizeFieldValue", () => {
     expect(normalizeFieldValue({type: "array.number"}, ["1", 2, "3"])).toEqual([1, 2, 3]);
   });
 
+  it("preserves zero, decimals and invalid entries for list validation", () => {
+    expect(normalizeFieldValue({type: "array.number"}, [2, "0", "-1.5", "bad"])).toEqual([2, 0, -1.5, "bad"]);
+  });
+
   it("leaves non-number fields unchanged", () => {
     expect(normalizeFieldValue({type: "string"}, "42")).toBe("42");
   });

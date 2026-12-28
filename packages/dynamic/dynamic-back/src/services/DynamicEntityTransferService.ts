@@ -51,6 +51,42 @@ function detectCsvSeparator(content: string): string | null {
     return null;
 }
 
+function importKey(name: string) {
+    return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+function createImportResolver(names: Iterable<string>, kind: 'CSV' | 'JSON', strict: boolean) {
+    if (strict) return (keys: string[]) => keys;
+
+    const fields = new Set(names);
+    // A null entry requires an exact match to distinguish fields such as "opcion" and "opción".
+    const byKey = new Map<string, string | null>();
+    for (const field of fields) {
+        const key = importKey(field);
+        byKey.set(key, byKey.has(key) ? null : field);
+    }
+
+    return (keys: string[]) => {
+        const assigned = new Map<string, string>();
+        return keys.map(key => {
+            if (systemFields.includes(key)) return key;
+            const field = fields.has(key) ? key : byKey.get(importKey(key));
+            if (field === null) {
+                const source = kind === 'CSV' ? 'El encabezado' : 'La clave';
+                throw new BadRequestError(`${source} «${key}» coincide con varios campos. Usá el nombre exacto del campo.`);
+            }
+            if (field === undefined) return key;
+            const previous = assigned.get(field);
+            if (previous !== undefined) {
+                const source = kind === 'CSV' ? 'columnas' : 'claves';
+                throw new BadRequestError(`Las ${source} «${previous}» y «${key}» apuntan al mismo campo «${field}».`);
+            }
+            assigned.set(field, key);
+            return field;
+        });
+    };
+}
+
 function csvValue(field: DynamicField, value: string): unknown {
     if (field.type === 'number') return value.trim() ? Number(value) : value;
     if (field.type === 'boolean') return value === 'true' ? true : value === 'false' ? false : value;
@@ -81,6 +117,7 @@ export class DynamicEntityTransferService {
         private service: DynamicEntityRecordService,
         private query: DynamicRecordQuery,
         private fields: DynamicField[],
+        private strictImportHeaders = true,
     ) {
         this.paths = new Map(dynamicFieldPaths(fields));
     }
@@ -155,19 +192,21 @@ export class DynamicEntityTransferService {
                 .on('end', () => resolve(result));
         }).catch(() => { throw new BadRequestError('El archivo CSV no es válido'); }) as string[][];
         const headers = (rows.shift() ?? []).map(header => header.trim());
-        const matched = headers.filter(path => this.paths.has(path));
+        const resolvePaths = createImportResolver(this.paths.keys(), 'CSV', this.strictImportHeaders);
+        const paths = resolvePaths(headers);
+        const matched = paths.filter(path => this.paths.has(path));
         if (new Set(headers).size !== headers.length ||
             matched.some(path => matched.some(other => other.startsWith(path + '.')))) {
             throw new BadRequestError('El CSV contiene encabezados repetidos o superpuestos');
         }
-        const unknownHeaders = headers.filter(path => !this.paths.has(path) && !systemFields.includes(path));
+        const unknownHeaders = paths.filter(path => !this.paths.has(path) && !systemFields.includes(path));
         const metadata = {
             separator: detected, headers, unknownHeaders,
             totalHeaders: headers.length, identifiedHeaders: matched.length,
         };
         const headerError = unknownHeaders.length ? 'Encabezados desconocidos en el CSV'
             : !matched.length ? 'Ningún encabezado del CSV coincide con los atributos de la entidad' : undefined;
-        return {headers, rows, delimiter, metadata, headerError};
+        return {paths, rows, delimiter, metadata, headerError};
     }
 
     async import(content: string, kind: 'CSV' | 'JSON', separator?: string) {
@@ -180,6 +219,9 @@ export class DynamicEntityTransferService {
         } catch {
             throw new BadRequestError('Expected a JSON array of records');
         }
+        const resolveJsonKeys = csv ? undefined : createImportResolver(
+            this.fields.map(field => field.name), 'JSON', this.strictImportHeaders,
+        );
         const results: {row: number; status: 'success' | 'error'; error?: string}[] = [];
         let successCount = 0;
         for (const [index, row] of rows.entries()) {
@@ -191,21 +233,23 @@ export class DynamicEntityTransferService {
                 let input: DynamicEntityRecordInput;
                 if (csv) {
                     const cells = row as string[];
-                    if (cells.length !== csv.headers.length) {
+                    if (cells.length !== csv.paths.length) {
                         throw new BadRequestError(
-                            `Cantidad de columnas incorrecta. La fila tiene ${cells.length} y el encabezado tiene ${csv.headers.length}.`,
+                            `Cantidad de columnas incorrecta. La fila tiene ${cells.length} y el encabezado tiene ${csv.paths.length}.`,
                         );
                     }
                     input = Object.create(null);
-                    csv.headers.forEach((path, column) => {
+                    csv.paths.forEach((path, column) => {
                         const field = this.paths.get(path);
                         const cell = cells[column];
                         if (field && cell !== '') setValue(input, path, csvValue(field, cell));
                     });
+                } else if (row != null && typeof row === 'object' && !Array.isArray(row)) {
+                    const keys = Object.keys(row).filter(key => !systemFields.includes(key));
+                    const fields = resolveJsonKeys(keys);
+                    input = Object.fromEntries(keys.map((key, index) => [fields[index], row[key]]));
                 } else {
-                    input = row != null && typeof row === 'object' && !Array.isArray(row)
-                        ? Object.fromEntries(Object.entries(row).filter(([key]) => !systemFields.includes(key)))
-                        : row as DynamicEntityRecordInput;
+                    input = row as DynamicEntityRecordInput;
                 }
                 await service.create(input);
                 successCount++;

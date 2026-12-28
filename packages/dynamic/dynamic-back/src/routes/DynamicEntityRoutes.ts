@@ -11,6 +11,7 @@ export async function DynamicEntityRoutes(fastify: FastifyInstance) {
     const output = DynamicEntitySchema.extend({
         _id: z.string(),
         tenantSlug: z.string(),
+        strictImportHeaders: z.boolean().default(true),
         tenant: DynamicEntityInputSchema.shape.tenant,
         tenantDetails: z.object({name: z.string()}).nullish(),
         status: z.enum(['draft', 'published', 'archived']),
@@ -31,6 +32,9 @@ export async function DynamicEntityRoutes(fastify: FastifyInstance) {
     fastify.get(path + '/tenants', {
         schema: {tags: ['DynamicEntity'], response: {200: z.toJSONSchema(z.array(z.object({_id: z.string(), name: z.string()})), schemaOptions)}},
     }, (request, reply) => controller.tenantOptions(request as CustomRequest, reply));
+    fastify.get(path + '/:id/has-records', {
+        schema: {tags: ['DynamicEntity'], params: builder.findByIdSchema.params, response: {200: z.toJSONSchema(z.object({hasRecords: z.boolean()}), schemaOptions)}},
+    }, (request, reply) => controller.hasRecords(request as CustomRequest, reply));
     fastify.get(path + '/:id', {schema: builder.findByIdSchema}, (request, reply) => controller.findById(request as CustomRequest, reply));
     fastify.post(path, {schema: {...builder.createSchema, body: createBody}}, (request, reply) => controller.create(request as CustomRequest, reply));
     fastify.put(path + '/:id', {schema: {...builder.updateSchema, body: createBody}}, (request, reply) => controller.update(request as CustomRequest, reply));

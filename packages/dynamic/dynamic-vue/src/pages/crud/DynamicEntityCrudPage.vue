@@ -4,7 +4,9 @@ import {useI18n} from 'vue-i18n'
 import {formatDateTime} from '@drax/common-front'
 import {Crud, useCrud, useCrudStore, useInputErrorI18n} from '@drax/crud-vue'
 import {TenantCrud, useAuth, useAuthStore} from '@drax/identity-vue'
-import {dynamicGlobalScope, dynamicScopedCollectionPrefix, normalizeDynamicTenantName} from '@drax/dynamic-share'
+import {
+  dynamicGlobalScope, dynamicScopedCollectionPrefix, multipleOptionsRequired, normalizeDynamicTenantName,
+} from '@drax/dynamic-share'
 import type {DynamicEntity, DynamicEntityTenantOption} from '@drax/dynamic-share'
 import {DynamicEntityCrud} from '../../cruds/DynamicEntityCrud'
 import DynamicFieldEditor from '../../components/DynamicFieldEditor.vue'
@@ -64,7 +66,13 @@ watch(canChooseTenant, async (choose, _, onCleanup) => {
   }
 })
 
-const invalidFields = computed(() => Object.keys(store.inputErrors ?? {}))
+const invalidFields = computed(() => Object.keys(store.inputErrors ?? {}).map(path => {
+  const reasons: string[] = store.getFieldInputErrors(path)
+  if (!reasons.includes(multipleOptionsRequired)) return {path}
+  const field = path.split('.').slice(0, -1).reduce((item, key) => item?.[key], store.form)
+  const name = field?.name || fieldLabel(path)
+  return {path, message: reasons.map(reason => te(reason) ? t(reason, {name}) : reason).join(' · ')}
+}))
 
 function fieldLabel(path: string) {
   return path.split('.').filter(Boolean).map(segment => {
@@ -92,6 +100,25 @@ function collectionSuffix(value: string | null | undefined, scope?: string) {
   const prefix = dynamicScopedCollectionPrefix(scope)
   return value.startsWith(prefix) ? value.slice(prefix.length) : value
 }
+
+const publishedId = computed(() => dialog.value && operation.value === 'edit' && store.form.status === 'published'
+  ? store.form._id : undefined)
+const hasRecords = ref(true)
+const recordCheckFailed = ref(false)
+
+watch(publishedId, async (id, _, onCleanup) => {
+  hasRecords.value = true
+  recordCheckFailed.value = false
+  if (!id) return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const result = await entity.provider.hasRecords(id)
+    if (current) hasRecords.value = result
+  } catch {
+    if (current) recordCheckFailed.value = true
+  }
+})
 
 const collectionEdited = ref(false)
 watch(dialog, open => {
@@ -168,8 +195,9 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
     <template #tools>
       <v-alert v-if="invalidFields.length" type="error" class="ma-3 flex-0-0" :title="t('dynamicentity.validationTitle')">
         <ul class="ps-5 validation-errors">
-          <li v-for="path in invalidFields" :key="path">
-            <strong>{{ fieldLabel(path) }}</strong> · {{ inputErrorsI18n(path).join(' · ') }}
+          <li v-for="{path, message} in invalidFields" :key="path">
+            <template v-if="message">{{ message }}</template>
+            <template v-else><strong>{{ fieldLabel(path) }}</strong> · {{ inputErrorsI18n(path).join(' · ') }}</template>
           </li>
         </ul>
       </v-alert>
@@ -202,8 +230,25 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
                     :placeholder="operation !== 'create' || canCreateGlobal ? t('dynamicentity.sharedTenant') : undefined"
                     :label="t('dynamicentity.field.tenant')" :error-messages="inputErrorsI18n('tenant')" readonly />
     </template>
+    <template #field.strictImportHeaders="{modelValue, setValue}">
+      <div class="d-inline-flex align-center">
+        <v-switch :model-value="modelValue ?? true" :label="t('dynamicentity.field.strictImportHeaders')"
+                  inset color="primary" density="compact" hide-details="auto"
+                  :readonly="operation === 'view' || operation === 'delete'"
+                  :error-messages="inputErrorsI18n('strictImportHeaders')" @update:model-value="setValue" />
+        <v-tooltip location="top" max-width="360" :text="t('dynamicentity.strictImportHeadersHint')">
+          <template #activator="{props: tooltipProps}">
+            <span v-bind="tooltipProps" tabindex="0" class="d-inline-flex ms-2 text-medium-emphasis">
+              <v-icon icon="mdi-information-outline" size="small" />
+            </span>
+          </template>
+        </v-tooltip>
+      </div>
+    </template>
     <template #field.fields="{form, modelValue, setValue}">
+      <v-alert v-if="recordCheckFailed" type="warning" class="mb-3">{{ t('dynamicentity.recordCheckFailed') }}</v-alert>
       <dynamic-field-editor :entity-name="entity.name" :model-value="modelValue ?? []"
+                            :published="!!publishedId" :has-records="hasRecords"
                             :unique-locked="operation === 'edit' && form.status !== 'draft'"
                             :readonly="operation === 'view' || operation === 'delete'" @update:model-value="setValue" />
     </template>

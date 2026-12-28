@@ -100,6 +100,11 @@ export class DynamicEntityMongoRepository extends AbstractMongoRepository<Stored
             .sort({label: 1, identifier: 1, tenantSlug: 1}).lean().exec();
     }
 
+    async hasRecords(entity: StoredDynamicEntity) {
+        const collection = this._model.db.db.collection(entity.collection);
+        return Boolean(await collection.findOne({}, {projection: {_id: 1}}));
+    }
+
     private collectionValidator(entity: StoredDynamicEntity) {
         return {$jsonSchema: {
             bsonType: 'object',

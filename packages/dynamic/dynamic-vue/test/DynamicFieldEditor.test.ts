@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import {expect, it, vi} from 'vitest'
+import {createPinia, setActivePinia} from 'pinia'
+import {useCrudStore} from '@drax/crud-vue'
+import {mount} from '@vue/test-utils'
+import {createI18n} from 'vue-i18n'
+import {reactive} from 'vue'
+import {multipleOptionsRequired} from '@drax/dynamic-share'
+import {DynamicEntityI18n} from '../src/i18n/DynamicEntity-i18n'
+import DynamicFieldEditor from '../src/components/DynamicFieldEditor.vue'
+
+vi.mock('@drax/crud-vue', () => import('@drax/crud-vue/src/stores/UseCrudStore'))
+
+it.each([
+  ['es', 'colors: tenés que ingresar al menos una opción en Valores permitidos'],
+  ['en', 'colors: enter at least one option in Allowed values'],
+])('translates the field name and error in %s', (locale, expected) => {
+  const i18n = createI18n({legacy: false, locale, messages: DynamicEntityI18n})
+  expect(i18n.global.t(multipleOptionsRequired, {name: 'colors'})).toBe(expected)
+})
+
+it('clears only the corrected nested multiple choice error', async () => {
+  const path = 'fields.0.fields'
+  setActivePinia(createPinia())
+  const store = useCrudStore('DynamicEntity')
+  store.setInputErrors({
+    [path + '.0.options']: [multipleOptionsRequired],
+    [path + '.1.options']: [multipleOptionsRequired],
+  })
+  const i18n = createI18n({legacy: false, locale: 'es', missingWarn: false, messages: DynamicEntityI18n})
+  const wrapper = mount(DynamicFieldEditor, {
+    props: {path, entityName: 'DynamicEntity', modelValue: reactive(['colors', 'sizes'].map(name =>
+      ({name, label: name, type: 'array.enum' as const, options: []})))},
+    global: {
+      plugins: [i18n],
+      config: {warnHandler: () => {}},
+      stubs: {
+        'v-combobox': {name: 'Options', props: ['error'], template: '<div />'},
+        'v-select': {name: 'FieldType', template: '<div />'},
+      },
+    },
+  })
+  const options = wrapper.findComponent({name: 'Options'})
+  expect(options.props('error')).toBe(true)
+  options.vm.$emit('update:modelValue', ['  '])
+  await wrapper.vm.$nextTick()
+  expect(options.props('error')).toBe(true)
+  store.setInputErrors({...store.inputErrors, [path + '.0.options']: [multipleOptionsRequired, 'validation.dynamic_options_limit']})
+  options.vm.$emit('update:modelValue', ['Blue'])
+  await wrapper.vm.$nextTick()
+  expect(options.props('error')).toBe(false)
+  expect(store.inputErrors).toEqual({
+    [path + '.0.options']: ['validation.dynamic_options_limit'],
+    [path + '.1.options']: [multipleOptionsRequired],
+  })
+  await wrapper.findAll('.field-editor__select')[1].trigger('click')
+  expect(wrapper.getComponent({name: 'Options'}).props('error')).toBe(true)
+  wrapper.getComponent({name: 'FieldType'}).vm.$emit('update:modelValue', 'string')
+  await wrapper.vm.$nextTick()
+  expect(store.inputErrors).toEqual({[path + '.0.options']: ['validation.dynamic_options_limit']})
+  wrapper.unmount()
+})
+
+it.each([true, false])('protects published fields with hasRecords=%s', async hasRecords => {
+  setActivePinia(createPinia())
+  const i18n = createI18n({legacy: false, locale: 'es', missingWarn: false, messages: DynamicEntityI18n})
+  const wrapper = mount(DynamicFieldEditor, {
+    props: {entityName: 'DynamicEntity', published: true, uniqueLocked: true, hasRecords,
+      modelValue: reactive([{name: 'code', label: 'Code', type: 'string', required: true}])},
+    global: {
+      plugins: [i18n],
+      config: {warnHandler: () => {}},
+      stubs: {
+        'v-btn': {template: '<button />'},
+        'v-checkbox': {template: '<input type="checkbox" />'},
+        'v-select': {template: '<input />'},
+        'v-switch': {template: '<input />'},
+        'v-text-field': {template: '<input />'},
+      },
+    },
+  })
+  const input = (label: string) => wrapper.get(`input[label="${label}"]`).element as HTMLInputElement
+  const values = () => wrapper.findAll<HTMLInputElement>('input[label="Valor por defecto (JSON)"], input[type="number"]')
+  const remove = wrapper.get('button[icon="mdi-trash-can-outline"]')
+  expect(remove.attributes('disabled')).toBeDefined()
+  await remove.trigger('click')
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  expect(input('Obligatorio').disabled).toBe(hasRecords)
+  for (const label of ['Nombre del campo', 'Tipo', 'Indexar', 'Único']) {
+    expect(input(label).disabled).toBe(true)
+  }
+  for (const label of ['Nombre visible', 'Búsqueda', 'Filtro', 'Mostrar como columna']) {
+    expect(input(label).disabled || input(label).readOnly).toBe(false)
+  }
+  expect(values().map(input => input.element.disabled)).toEqual([hasRecords, hasRecords, hasRecords])
+  await wrapper.get('button[prepend-icon="mdi-plus"]').trigger('click')
+  const [fields] = wrapper.emitted('update:modelValue')![0]
+  await wrapper.setProps({modelValue: reactive(fields)})
+  expect(input('Obligatorio').disabled).toBe(hasRecords)
+  expect(input('Nombre del campo').disabled).toBe(false)
+  expect(input('Tipo').disabled).toBe(false)
+  expect(values().every(input => !input.element.disabled)).toBe(true)
+  await wrapper.findAll('.field-editor__select')[0].trigger('click')
+  expect(input('Nombre del campo').disabled).toBe(true)
+  const buttons = wrapper.findAll<HTMLButtonElement>('button[icon="mdi-trash-can-outline"]')
+  expect(buttons.map(button => button.element.disabled)).toEqual([true, false])
+  await buttons[1].trigger('click')
+  expect(wrapper.emitted('update:modelValue')![1]).toEqual([[fields[0]]])
+  wrapper.unmount()
+})

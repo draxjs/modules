@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { ref, onMounted } from 'vue'
 import { UserSystemFactory } from '@drax/identity-front'
 
@@ -10,27 +11,28 @@ interface RoleGroup {
   color?: string
 }
 
+const {t} = useI18n()
 const userSystem = UserSystemFactory.getInstance()
 const roleGroups = ref<RoleGroup[]>([])
 const loading = ref(false)
-const error = ref<string | null>(null)
+const error = ref(false)
 
 const loadUsersByRole = async () => {
   loading.value = true
-  error.value = null
+  error.value = false
 
   try {
     const result = await userSystem.groupBy({fields: ['role']})
     roleGroups.value = result.map((group: any) => ({
       _id: group._id,
       count: group.count,
-      name: group?.role?.name || 'Sin rol',
+      name: group?.role?.name,
       icon: group?.role?.icon || 'mdi-account-group',
       color: group?.role?.color || 'primary'
     }))
   } catch (e) {
     console.error('Error loading users by role:', e)
-    error.value = 'Error al cargar los datos de usuarios'
+    error.value = true
   } finally {
     loading.value = false
   }
@@ -51,7 +53,7 @@ onMounted(() => {
             color="primary"
             size="48"
           ></v-progress-circular>
-          <p class="text-body-2 mt-2">Cargando...</p>
+          <p class="text-body-2 mt-2">{{ t('common.loading') }}</p>
         </v-col>
       </v-row>
 
@@ -62,9 +64,9 @@ onMounted(() => {
             variant="tonal"
             density="compact"
             closable
-            @click:close="error = null"
+            @click:close="error = false"
           >
-            {{ error }}
+            {{ t('user.loadError') }}
           </v-alert>
           <div class="text-center mt-2">
             <v-btn
@@ -73,7 +75,7 @@ onMounted(() => {
               size="small"
               @click="loadUsersByRole"
             >
-              Reintentar
+              {{ t('action.retry') }}
             </v-btn>
           </div>
         </v-col>
@@ -103,8 +105,8 @@ onMounted(() => {
                 >
                   {{ group.icon }}
                 </v-icon>
-                <div :class="`text-subtitle-1 font-weight-bold text-truncate text-${group.color}`" :title="group.name">
-                  {{ group.name }}
+                <div :class="`text-subtitle-1 font-weight-bold text-truncate text-${group.color}`" :title="group.name || t('user.noRole')">
+                  {{ group.name || t('user.noRole') }}
                 </div>
               </div>
               <div class="text-center">

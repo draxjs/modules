@@ -84,6 +84,24 @@ beforeEach(() => {
   clearFieldInputErrors.mockClear()
 })
 
+it('emits manually entered list items as numbers', () => {
+  const onInput = vi.fn()
+  const wrapper = mount(CrudFormField, {
+    props: {
+      entity,
+      field: {name: 'scores', type: 'array.number', label: 'Scores', default: []},
+      modelValue: [2],
+      onInput,
+    },
+    global,
+  })
+
+  wrapper.findComponent(SlotStub).vm.$emit('update:modelValue', [2, '0', '-1.5'])
+  expect(wrapper.emitted('update:modelValue')).toEqual([[[2, 0, -1.5]]])
+  expect(onInput).toHaveBeenCalledWith([2, 0, -1.5])
+  wrapper.unmount()
+})
+
 describe('CRUD date fields', () => {
   it.each([undefined, null, {}, false, 'invalid-date'])('passes an empty date to the picker for %s', (modelValue) => {
     const wrapper = mount(CrudFormField, {

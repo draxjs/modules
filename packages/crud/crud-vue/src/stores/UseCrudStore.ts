@@ -40,6 +40,7 @@ export const useCrudStore = (id: string = 'entity') => defineStore('CrudStore'+i
             importListVisible: false,
             exportError: false,
             importError: false,
+            importErrorDetail: '',
             visibleColumns: []
         }
     ),
@@ -245,8 +246,9 @@ export const useCrudStore = (id: string = 'entity') => defineStore('CrudStore'+i
         setExportError(error: boolean){
             this.exportError = error
         },
-        setImportError(error: boolean){
+        setImportError(error: boolean, detail = ''){
             this.importError = error
+            this.importErrorDetail = detail
         },
         setFilters(filters: IDraxFieldFilter[]) {
             this.filters = filters

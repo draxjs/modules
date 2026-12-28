@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useI18n} from "vue-i18n";
 import {ref} from "vue"
 import UserCrud from "../../cruds/user-crud/UserCrud";
 import {useAuth} from "../../composables/useAuth";
@@ -10,6 +11,7 @@ import type {IUser} from "@drax/identity-share";
 import {useIdentityCrudStore} from "../../stores/IdentityCrudStore"
 import IdentityUserGroupBy from "../../components/IdentityUserGroupBy/IdentityUserGroupBy.vue";
 
+const {t} = useI18n()
 const identityCrudStore = useIdentityCrudStore();
 
 const {onCancel, onSubmit, form } = useCrud(UserCrud.instance);
@@ -71,7 +73,7 @@ const roleDashboard = import.meta.env.VITE_DRAX_USER_ROLE_DASHBOARD === 'ENABLE'
 
       <template v-slot:item.active="{ value }" >
         <v-chip :color="value ? 'green':'red'" >
-          {{ value ? 'Active' : 'Inactive' }}
+          {{ t(value ? 'user.field.active' : 'common.inactive') }}
         </v-chip>
       </template>
     </crud>

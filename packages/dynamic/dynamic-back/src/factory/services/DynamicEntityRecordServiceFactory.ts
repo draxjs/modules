@@ -15,7 +15,7 @@ export class DynamicEntityRecordServiceFactory {
         const records = new DynamicEntityRecordMongoRepository(dynamicEntityRecordModel(connection, entity), tenant, query);
         const files = new DynamicEntityFileMongoRepository(connection, String(entity._id), tenant);
         const service = new DynamicEntityRecordService(records, entity.fields);
-        const transfer = new DynamicEntityTransferService(records, files, service, query, entity.fields);
+        const transfer = new DynamicEntityTransferService(records, files, service, query, entity.fields, entity.strictImportHeaders);
         return {records: service, transfer};
     }
 }
