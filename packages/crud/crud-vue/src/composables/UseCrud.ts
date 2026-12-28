@@ -2,6 +2,7 @@ import type {
     IDraxFieldFilter,
     IDraxPaginateResult,
     IEntityCrud,
+    IEntityCrudField,
     IEntityCrudFilter,
     IEntityCrudOperation
 } from "@drax/crud-share";
@@ -14,6 +15,17 @@ import {createCrudFilterValue, expandRangeFilters} from "../helpers/CrudRangeFil
 import {castDateValue} from "../helpers/CastDateValue";
 import {initializeFormDefaults} from "../helpers/CrudFormDefaults";
 
+
+export type FormJsonError = 'syntax' | 'arrayRoot' | 'objectRequired'
+
+function emptyRecord(fields: IEntityCrudField[]): Record<string, unknown> {
+    return Object.fromEntries(fields.filter(field => field.type !== 'id' && field.name !== '_id').map(field => {
+        if (field.type === 'object') return [field.name, emptyRecord(field.objectFields ?? [])]
+        if (field.type === 'record') return [field.name, {}]
+        if (field.type.startsWith('array.')) return [field.name, []]
+        return [field.name, null]
+    }))
+}
 
 export function useCrud(entity: IEntityCrud) {
 
@@ -482,15 +494,21 @@ export function useCrud(entity: IEntityCrud) {
         return JSON.stringify(item, null, 2)
     }
 
-    function applyFormJson(json: string): boolean {
+    function getFormJsonTemplate(): string {
+        return JSON.stringify(emptyRecord(entity.fields), null, 2)
+    }
+
+    function applyFormJson(json: string, onError?: (reason: FormJsonError) => void): boolean {
         let item: unknown
         try {
             item = JSON.parse(json)
         } catch {
+            onError?.('syntax')
             return false
         }
 
         if (!item || typeof item !== 'object' || Array.isArray(item)) {
+            onError?.(Array.isArray(item) ? 'arrayRoot' : 'objectRequired')
             return false
         }
 
@@ -699,7 +717,7 @@ export function useCrud(entity: IEntityCrud) {
         onView, onCreate, onEdit, onDelete, onCancel, onSubmit, resetCrudStore,
         onViewAt, onEditAt, onDeleteAt, navigateView, resolveViewIndex, openItemAt,
         dialog,  notify, error, paginationError, message, formValid,
-        form, getForm, setForm, getFormJson, applyFormJson,
+        form, getForm, setForm, getFormJson, getFormJsonTemplate, applyFormJson,
         operation, getOperation, setOperation,
         currentViewIndex, canNavigateItems, canNavigatePrev, canNavigateNext,
         loading, itemsPerPage, page, sortBy, search, totalItems, items,

@@ -2,7 +2,7 @@
 import {computed, mergeProps, ref, watch, type ComponentPublicInstance} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {IEntityCrud} from '@drax/crud-share'
-import {useCrud} from '../composables/UseCrud'
+import {useCrud, type FormJsonError} from '../composables/UseCrud'
 import {getCrudButtonConfig} from '../config/CrudButtonConfig'
 
 const {entity, operation} = defineProps<{
@@ -18,7 +18,12 @@ const {t} = useI18n({
       create: 'Create from JSON',
       view: 'View JSON',
       includeId: 'Include _id',
-      invalid: 'Enter a valid JSON object.',
+      instructions: 'Enter one record as a JSON object in braces {braces}. Use the entity’s field names as keys.',
+      syntax: 'Check the JSON syntax, including quotes, commas and brackets.',
+      arrayRoot: 'The JSON is valid, but [] represents a list. To create one record, paste only one object without the outer brackets.',
+      objectRequired: 'A single JSON object is required to create a record.',
+      insertTemplate: 'Insert template',
+      replace: 'Replace the current JSON with the empty template?',
       copy: 'Copy JSON',
       copied: 'JSON copied',
       copyFailed: 'Could not copy automatically. Copy the selected text manually.',
@@ -27,7 +32,12 @@ const {t} = useI18n({
       create: 'Crear desde JSON',
       view: 'Ver JSON',
       includeId: 'Incluir _id',
-      invalid: 'Ingresá un objeto JSON válido.',
+      instructions: 'Ingresá un solo registro como objeto JSON entre llaves {braces}. Usá los nombres de los campos de la entidad como claves.',
+      syntax: 'Revisá la sintaxis del JSON, incluidas las comillas, las comas y las llaves.',
+      arrayRoot: 'El JSON es válido, pero los corchetes [] indican una lista. Para crear un registro, pegá un solo objeto sin los corchetes exteriores.',
+      objectRequired: 'Para crear un registro se necesita un único objeto JSON.',
+      insertTemplate: 'Insertar plantilla',
+      replace: '¿Reemplazar el JSON actual por la plantilla vacía?',
       copy: 'Copiar JSON',
       copied: 'JSON copiado',
       copyFailed: 'No se pudo copiar automáticamente. Copiá el texto seleccionado manualmente.',
@@ -35,11 +45,11 @@ const {t} = useI18n({
   },
 })
 
-const {getFormJson, applyFormJson} = useCrud(entity)
+const {getFormJson, getFormJsonTemplate, applyFormJson} = useCrud(entity)
 const dialog = ref(false)
 const includeId = ref(false)
 const inputJson = ref('')
-const invalid = ref(false)
+const jsonError = ref<FormJsonError>()
 const copyStatus = ref<'copied' | 'copyFailed'>()
 const jsonField = ref<ComponentPublicInstance | null>(null)
 
@@ -52,7 +62,7 @@ watch(dialog, (open) => {
   if (open) {
     includeId.value = false
     inputJson.value = ''
-    invalid.value = false
+    jsonError.value = undefined
     copyStatus.value = undefined
   }
 })
@@ -61,11 +71,16 @@ watch(outputJson, () => {
   copyStatus.value = undefined
 })
 
+function insertTemplate() {
+  if (inputJson.value.trim() && !window.confirm(t('replace'))) return
+  inputJson.value = getFormJsonTemplate()
+  jsonError.value = undefined
+  jsonField.value?.$el.querySelector('textarea')?.focus()
+}
+
 function applyJson() {
-  if (applyFormJson(inputJson.value)) {
+  if (applyFormJson(inputJson.value, reason => { jsonError.value = reason })) {
     dialog.value = false
-  } else {
-    invalid.value = true
   }
 }
 
@@ -118,7 +133,8 @@ async function copyJson() {
     <v-card>
       <v-card-title>{{ title }}</v-card-title>
       <v-card-text>
-        <v-checkbox v-if="!isCreate" v-model="includeId" :label="t('includeId')" density="compact" hide-details />
+        <p v-if="isCreate" class="mb-4">{{ t('instructions', {braces: '{}'}) }}</p>
+        <v-checkbox v-else v-model="includeId" :label="t('includeId')" density="compact" hide-details />
         <v-textarea
             ref="jsonField"
             class="crud-record-json__textarea"
@@ -126,14 +142,17 @@ async function copyJson() {
             label="JSON"
             :readonly="!isCreate"
             :spellcheck="false"
-            :error-messages="invalid ? t('invalid') : undefined"
+            :error-messages="jsonError ? t(jsonError) : undefined"
             rows="16"
             variant="outlined"
-            @update:model-value="inputJson = $event; invalid = false"
+            @update:model-value="inputJson = $event; jsonError = undefined"
         />
         <p v-if="!isCreate" role="status">{{ copyStatus ? t(copyStatus) : '' }}</p>
       </v-card-text>
-      <v-card-actions>
+      <v-card-actions class="flex-wrap">
+        <v-btn v-if="isCreate" prepend-icon="mdi-code-json" @click="insertTemplate">
+          {{ t('insertTemplate') }}
+        </v-btn>
         <v-spacer />
         <v-btn @click="dialog = false">{{ translateAction(isCreate ? 'action.cancel' : 'action.close') }}</v-btn>
         <v-btn v-if="isCreate" color="primary" :disabled="!inputJson.trim()" @click="applyJson">

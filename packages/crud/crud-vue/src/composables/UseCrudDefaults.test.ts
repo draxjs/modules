@@ -316,12 +316,23 @@ describe('useCrud record JSON', () => {
     expect(create).toHaveBeenCalledWith(values)
   })
 
-  it.each(['{', '[]', 'null', '1', '"text"'])('keeps the create draft intact for %s', json => {
+  it('builds an empty template without IDs or configured defaults', () => {
+    const crud = setupCrud()
+    const details = {title: null, enabled: null, count: null, preferences: {theme: null, tags: []}}
+    expect(JSON.parse(crud.getFormJsonTemplate())).toEqual({
+      name: null, nullable: null, enabled: null, count: null, empty: null,
+      details, rows: [], defaultRows: [], partial: details, metadata: {}, scores: [],
+    })
+  })
+
+  it.each(['{', '[]', '[{"name":"Carlos"}]', 'null', '1', '"text"'])('keeps the create draft intact for %s', json => {
     const crud = setupCrud()
     crud.onCreate()
     const draft = crud.form.value
 
-    expect(crud.applyFormJson(json)).toBe(false)
+    const onError = vi.fn()
+    expect(crud.applyFormJson(json, onError)).toBe(false)
+    expect(onError).toHaveBeenCalledWith(json === '{' ? 'syntax' : json.startsWith('[') ? 'arrayRoot' : 'objectRequired')
     expect(crud.form.value).toBe(draft)
     expect(crud.dialog.value).toBe(true)
   })
