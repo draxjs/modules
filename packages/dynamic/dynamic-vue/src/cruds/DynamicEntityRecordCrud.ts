@@ -102,7 +102,7 @@ export class DynamicEntityRecordCrud extends EntityCrud {
             const config = componentField(field);
             const type = isDynamicDate(field.type) ? 'date' : field.type.replace(/^array\./, '') as IEntityCrudField['type'];
             const operator = field.type === 'string' || field.type === 'longString' || field.type === 'array.string' ? 'like'
-                : type === 'number' || type === 'date' ? 'range' : 'eq';
+                : type === 'date' ? 'range' : 'eq';
             return {...config, name, type: type === 'longString' ? 'string' : type, default: null, operator};
         });
     }
