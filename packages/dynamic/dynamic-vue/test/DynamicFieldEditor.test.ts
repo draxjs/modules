@@ -6,6 +6,7 @@ import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import {reactive} from 'vue'
 import {multipleOptionsRequired} from '@drax/dynamic-share'
+import type {DynamicField} from '@drax/dynamic-share'
 import {DynamicEntityI18n} from '../src/i18n/DynamicEntity-i18n'
 import DynamicFieldEditor from '../src/components/DynamicFieldEditor.vue'
 
@@ -80,7 +81,7 @@ it.each([true, false])('protects published fields with hasRecords=%s', async has
     },
   })
   const input = (label: string) => wrapper.get(`input[label="${label}"]`).element as HTMLInputElement
-  const values = () => wrapper.findAll<HTMLInputElement>('input[label="Valor por defecto (JSON)"], input[type="number"]')
+  const values = () => wrapper.findAll<HTMLInputElement>('input[label="Valor por defecto"], input[type="number"]')
   const remove = wrapper.get('button[icon="mdi-trash-can-outline"]')
   expect(remove.attributes('disabled')).toBeDefined()
   await remove.trigger('click')
@@ -106,5 +107,71 @@ it.each([true, false])('protects published fields with hasRecords=%s', async has
   expect(buttons.map(button => button.element.disabled)).toEqual([true, false])
   await buttons[1].trigger('click')
   expect(wrapper.emitted('update:modelValue')![1]).toEqual([[fields[0]]])
+  wrapper.unmount()
+})
+
+function mountDefaultEditor(field: DynamicField) {
+  setActivePinia(createPinia())
+  const i18n = createI18n({legacy: false, locale: 'es', missingWarn: false, messages: DynamicEntityI18n})
+  return mount(DynamicFieldEditor, {
+    props: {entityName: 'DynamicEntity', modelValue: [field]},
+    global: {
+      plugins: [i18n],
+      config: {warnHandler: () => {}},
+      stubs: {
+        'v-text-field': {
+          props: ['modelValue', 'errorMessages'],
+          emits: ['update:modelValue'],
+          template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+        },
+      },
+    },
+  })
+}
+
+it.each([
+  ['Maria', 'Maria', 'Maria'],
+  ['"Maria"', 'Maria', 'Maria'],
+  ['Ella dijo "hola"', 'Ella dijo "hola"', 'Ella dijo "hola"'],
+  ['null', 'null', 'null'],
+  ['42', '42', '42'],
+  ['""', '', '""'],
+  [JSON.stringify('"Maria"'), '"Maria"', JSON.stringify('"Maria"')],
+])('saves and reopens the text default %j', async (input, expected, display) => {
+  const field = reactive<DynamicField>({name: 'name', label: 'Nombre', type: 'string'})
+  const wrapper = mountDefaultEditor(field)
+  const selector = 'input[label="Valor por defecto"]'
+
+  await wrapper.get(selector).setValue(input)
+  expect(field.default).toBe(expected)
+  expect(wrapper.find('v-alert').exists()).toBe(false)
+  wrapper.unmount()
+
+  const reopened = mountDefaultEditor(field)
+  expect(reopened.get<HTMLInputElement>(selector).element.value).toBe(display)
+  reopened.unmount()
+})
+
+it('clears a previously saved text default when the input is erased', async () => {
+  const field = reactive<DynamicField>({name: 'name', label: 'Nombre', type: 'string', default: 'Maria'})
+  const wrapper = mountDefaultEditor(field)
+
+  await wrapper.get('input[label="Valor por defecto"]').setValue('')
+  expect(field.default).toBeUndefined()
+  wrapper.unmount()
+})
+
+it('still validates JSON defaults for non-text fields and clears the error when corrected', async () => {
+  const field = reactive<DynamicField>({name: 'age', label: 'Edad', type: 'number', default: 21})
+  const wrapper = mountDefaultEditor(field)
+  const input = wrapper.get('input[label="Valor por defecto (JSON)"]')
+
+  await input.setValue('Maria')
+  expect(field.default).toBe(21)
+  expect(wrapper.get('v-alert').text()).toContain('Revisá los valores JSON')
+
+  await input.setValue('42')
+  expect(field.default).toBe(42)
+  expect(wrapper.find('v-alert').exists()).toBe(false)
   wrapper.unmount()
 })
