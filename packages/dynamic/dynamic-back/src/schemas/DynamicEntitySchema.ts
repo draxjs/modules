@@ -59,7 +59,7 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
         sortable: z.boolean().default(false),
         groupable: z.boolean().default(false),
     }).superRefine(({type, name, options}, context) => {
-        if (type === 'array.enum' && !hasValidDynamicOption(options)) {
+        if (type.endsWith('enum') && !hasValidDynamicOption(options)) {
             // Replace only the minimum-length errors for this field's empty list or entries.
             context.issues = context.issues.filter(issue => issue.path?.[0] !== 'options' || issue.code !== 'too_small');
             context.addIssue({code: 'custom', path: ['options'], message: multipleOptionsRequired, params: {name}});
@@ -94,7 +94,8 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
             if (field.sortable && !type.sort) issue('sortable');
             if (field.groupable && (!type.group || (depth === 0 && field.name === 'count'))) issue('groupable');
             if (field.type === 'array.object' && field.fields?.some(hasPresentation)) issue('fields');
-            if (field.default !== undefined && !dynamicValueSchema(field).safeParse(field.default).success) {
+            if (field.default !== undefined && typeof field.default !== 'string' &&
+                !dynamicValueSchema(field).safeParse(field.default).success) {
                 issue('default', 'validation.dynamic_default');
             }
         });

@@ -230,12 +230,32 @@ export function dynamicValueSchema(field: DynamicField, defaults = false): z.Zod
     return field.required ? value : value.nullable();
 }
 
+export function resolveDynamicFieldDefault(field: DynamicField): unknown {
+    const value = field.default;
+    if (value === undefined) return undefined;
+    const schema = dynamicValueSchema(field);
+    if (schema.safeParse(value).success) return value;
+    if (typeof value !== 'string' || ['string', 'longString', 'enum', 'date', 'datetime'].includes(field.type)) {
+        return undefined;
+    }
+
+    // Interpret typed defaults here; the designer saves the original text as entered.
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(value);
+    } catch {
+        return undefined;
+    }
+    return schema.safeParse(parsed).success ? parsed : undefined;
+}
+
 export function dynamicRecordSchema(fields: DynamicField[], defaults = false, partial = false): z.ZodType<DynamicEntityRecordInput> {
     return z.strictObject(Object.fromEntries(fields.map(field => {
         let value = dynamicValueSchema(field, defaults);
-        if (defaults && field.default !== undefined) {
+        const defaultValue = defaults ? resolveDynamicFieldDefault(field) : undefined;
+        if (defaultValue !== undefined) {
             const schema = value;
-            value = z.preprocess(input => input === undefined ? field.default : input, schema);
+            value = z.preprocess(input => input === undefined ? defaultValue : input, schema);
         } else if (partial || !field.required) {
             value = value.optional();
         }

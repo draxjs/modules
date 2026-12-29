@@ -3,7 +3,7 @@ import {computed, ref, useId} from 'vue'
 import {HttpRestClientFactory} from '@drax/common-front'
 import {useCrudButtonConfig} from '@drax/crud-vue'
 import {useI18n} from 'vue-i18n'
-import {dynamicEntityApiPath, dynamicFieldPaths, isDynamicDate, dynamicFieldTypes} from '@drax/dynamic-share'
+import {dynamicEntityApiPath, dynamicFieldPaths, isDynamicDate, dynamicFieldTypes, resolveDynamicFieldDefault} from '@drax/dynamic-share'
 
 import type {DynamicField} from '@drax/dynamic-share'
 
@@ -52,7 +52,7 @@ async function copyText(value: string, event: MouseEvent) {
 
 function exampleObject(fields: DynamicField[], values: Record<string, unknown> = {}): Record<string, unknown> {
   return Object.fromEntries(fields.map(field => {
-    const value = Object.prototype.hasOwnProperty.call(values, field.name) ? values[field.name] : field.default
+    const value = Object.prototype.hasOwnProperty.call(values, field.name) ? values[field.name] : resolveDynamicFieldDefault(field)
     if (value === null) return [field.name, null]
     if (field.type === 'object') {
       return [field.name, exampleObject(field.fields ?? [], value as Record<string, unknown> | undefined)]
@@ -83,11 +83,12 @@ const filterRules = ['filterAnd', 'filterOr', 'groupAnd', 'filterList', 'filterE
 const sortRules = ['sortPath', 'sortDirection', 'sortDefault', 'sortRoutes', 'filterRoutes'] as const
 const bodyRules = ['bodyJson', 'bodyObject', 'bodyArray', 'bodyNull'] as const
 const entityPath = computed(() => dynamicEntityApiPath(props.tenantSlug, props.identifier))
-function bodyFields(fields: DynamicField[], prefix = ''): {path: string; field: DynamicField; nested: boolean}[] {
+function bodyFields(fields: DynamicField[], prefix = ''): {path: string; field: DynamicField; nested: boolean; defaultValue: unknown}[] {
   return fields.flatMap(field => {
     const path = prefix + field.name
     const childrenPrefix = path + (field.type === 'array.object' ? '[].' : '.')
-    return [{path, field, nested: Boolean(prefix)}, ...bodyFields(field.fields ?? [], childrenPrefix)]
+    return [{path, field, nested: Boolean(prefix), defaultValue: resolveDynamicFieldDefault(field)},
+      ...bodyFields(field.fields ?? [], childrenPrefix)]
   })
 }
 
@@ -285,7 +286,7 @@ const endpoints = [
                 <th>PATCH</th>
               </tr></thead>
               <tbody>
-                <tr v-for="{path, field, nested} in bodyRows" :key="path">
+                <tr v-for="{path, field, nested, defaultValue} in bodyRows" :key="path">
                   <td><code>{{ path }}</code><div class="text-medium-emphasis">{{ field.label }}</div></td>
                   <td>
                     <code>{{ field.type === 'longString' ? 'string' : field.type }}</code>
@@ -294,9 +295,9 @@ const endpoints = [
                     <div v-if="field.options?.length"><code>{{ field.options.map(option => JSON.stringify(option)).join(', ') }}</code></div>
                   </td>
                   <td>
-                    {{ t('dynamicentity.api.' + (field.default !== undefined ? 'optional' : field.required ? 'required' : 'optional')) }}
-                    <div v-if="field.default !== undefined">
-                      {{ t('dynamicentity.field.default') }} <code>{{ JSON.stringify(field.default) }}</code>
+                    {{ t('dynamicentity.api.' + (field.required && defaultValue === undefined ? 'required' : 'optional')) }}
+                    <div v-if="defaultValue !== undefined">
+                      {{ t('dynamicentity.field.default') }} <code>{{ JSON.stringify(defaultValue) }}</code>
                     </div>
                   </td>
                   <td>{{ t('dynamicentity.api.' + (field.required ? 'required' : 'optional')) }}</td>
