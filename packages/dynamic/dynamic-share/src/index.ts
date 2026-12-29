@@ -36,7 +36,7 @@ export const dynamicFieldTypes = {
     date: {storage: 'Date', operators: range, search: false, sort: true, group: true},
     datetime: {storage: 'Date', operators: range, search: false, sort: true, group: true},
     enum: {storage: 'String', operators: equality, search: false, sort: true, group: true},
-    'array.string': {storage: 'String', operators: equality, search: false, sort: false, group: false},
+    'array.string': {storage: 'String', operators: text, search: false, sort: false, group: false},
     'array.number': {storage: 'Number', operators: equality, search: false, sort: false, group: false},
     'array.enum': {storage: 'String', operators: equality, search: false, sort: false, group: false},
     object: {storage: 'Object', operators: none, search: false, sort: false, group: false},
