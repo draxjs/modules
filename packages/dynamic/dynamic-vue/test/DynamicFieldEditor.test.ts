@@ -166,3 +166,18 @@ it('displays previously saved typed defaults', () => {
   expect(wrapper.get<HTMLInputElement>('input[label="Valor por defecto"]').element.value).toBe('21')
   wrapper.unmount()
 })
+
+it('hides the default input for an object list but shows it for its subfield', () => {
+  const field: DynamicField = {
+    name: 'contacts', label: 'Contactos', type: 'array.object', required: false,
+    column: false, searchable: false, filterable: false, sortable: false, groupable: false,
+  }
+  const wrapper = mountDefaultEditor({
+    ...field,
+    default: [{name: 'Ana'}],
+    fields: [{...field, name: 'name', label: 'Nombre', type: 'string', default: 'María'}],
+  })
+  const inputs = wrapper.findAll<HTMLInputElement>('input[label="Valor por defecto"]')
+  expect(inputs.map(input => input.element.value)).toEqual(['María'])
+  wrapper.unmount()
+})

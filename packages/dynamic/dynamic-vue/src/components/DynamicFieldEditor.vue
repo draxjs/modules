@@ -222,33 +222,35 @@ function defaultText(field: DynamicField) {
                         :label="t('dynamicentity.field.column')" />
             </div>
 
-            <v-divider class="my-4" />
-            <h4 class="text-subtitle-2 mb-3">{{ t('dynamicentity.fieldEditor.values') }}</h4>
-            <v-row dense>
-              <v-col cols="12" sm="6">
-                <v-text-field :model-value="defaultText(field)" :readonly="props.readonly" :disabled="valuesLocked"
-                              :label="t('dynamicentity.field.default')"
-                              @update:model-value="field.default = $event || undefined" />
-              </v-col>
-              <v-col v-if="isDynamicDate(field.type)" cols="12" sm="6">
-                <v-select :model-value="field.dateFormat"
-                          :items="dynamicDateFormats.map(value => ({value, title: t('dynamicentity.dateFormats.' + value)}))"
-                          :readonly="props.readonly" :disabled="valuesLocked" :label="t('dynamicentity.field.dateFormat')"
-                          @update:model-value="field.dateFormat = $event" />
-              </v-col>
-              <v-col v-if="options(field)" cols="12" sm="6">
-                <v-combobox v-model="field.options" :error="missingOptions" :readonly="props.readonly" :disabled="valuesLocked"
-                            :label="t('dynamicentity.field.options')" multiple chips />
-              </v-col>
-              <template v-if="length(field) || isNumber(field)">
-                <v-col v-for="bound in (length(field) ? ['minLength', 'maxLength'] as const : ['min', 'max'] as const)"
-                       :key="bound" cols="12" sm="6" :md="length(field) ? 3 : undefined" xl="3">
-                  <v-text-field :model-value="field[bound]" :readonly="props.readonly" :disabled="valuesLocked" type="number"
-                                :label="t('dynamicentity.field.' + bound)"
-                                @update:model-value="field[bound] = $event === '' || $event == null ? undefined : Number($event)" />
+            <template v-if="field.type !== 'array.object'">
+              <v-divider class="my-4" />
+              <h4 class="text-subtitle-2 mb-3">{{ t('dynamicentity.fieldEditor.values') }}</h4>
+              <v-row dense>
+                <v-col cols="12" sm="6">
+                  <v-text-field :model-value="defaultText(field)" :readonly="props.readonly" :disabled="valuesLocked"
+                                :label="t('dynamicentity.field.default')"
+                                @update:model-value="field.default = $event || undefined" />
                 </v-col>
-              </template>
-            </v-row>
+                <v-col v-if="isDynamicDate(field.type)" cols="12" sm="6">
+                  <v-select :model-value="field.dateFormat"
+                            :items="dynamicDateFormats.map(value => ({value, title: t('dynamicentity.dateFormats.' + value)}))"
+                            :readonly="props.readonly" :disabled="valuesLocked" :label="t('dynamicentity.field.dateFormat')"
+                            @update:model-value="field.dateFormat = $event" />
+                </v-col>
+                <v-col v-if="options(field)" cols="12" sm="6">
+                  <v-combobox v-model="field.options" :error="missingOptions" :readonly="props.readonly" :disabled="valuesLocked"
+                              :label="t('dynamicentity.field.options')" multiple chips />
+                </v-col>
+                <template v-if="length(field) || isNumber(field)">
+                  <v-col v-for="bound in (length(field) ? ['minLength', 'maxLength'] as const : ['min', 'max'] as const)"
+                         :key="bound" cols="12" sm="6" :md="length(field) ? 3 : undefined" xl="3">
+                    <v-text-field :model-value="field[bound]" :readonly="props.readonly" :disabled="valuesLocked" type="number"
+                                  :label="t('dynamicentity.field.' + bound)"
+                                  @update:model-value="field[bound] = $event === '' || $event == null ? undefined : Number($event)" />
+                  </v-col>
+                </template>
+              </v-row>
+            </template>
 
             <template v-if="!underArray">
               <v-divider class="my-4" />
