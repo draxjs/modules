@@ -214,6 +214,29 @@ describe('nested CRUD field slots', () => {
     expect(wrapper.emitted('updateValue')).toHaveLength(1)
   })
 
+  it('emits the first item when adding to a null array.object field', async () => {
+    const wrapper = mount(CrudFormField, {
+      props: {
+        entity,
+        field: {
+          name: 'tasks',
+          type: 'array.object',
+          label: 'Tasks',
+          arrayObjectUI: 'accordion',
+          objectFields: [{name: 'type', type: 'string', label: 'Type', default: ''}],
+        },
+        modelValue: null,
+      },
+      global,
+    })
+
+    await wrapper.get('#crud-form-list-accordion-add-tasks').trigger('click')
+
+    expect(wrapper.emitted('update:modelValue')).toEqual([[[{type: ''}]]])
+    expect(wrapper.emitted('updateValue')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it('exposes each array.object child with its item and current index', async () => {
     const tasks = [
       {type: 'first'},
