@@ -94,7 +94,8 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
             if (field.sortable && !type.sort) issue('sortable');
             if (field.groupable && (!type.group || (depth === 0 && field.name === 'count'))) issue('groupable');
             if (field.type === 'array.object' && field.fields?.some(hasPresentation)) issue('fields');
-            if (field.default !== undefined && !dynamicValueSchema(field).safeParse(field.default).success) {
+            if (field.default !== undefined && typeof field.default !== 'string' &&
+                !dynamicValueSchema(field).safeParse(field.default).success) {
                 issue('default', 'validation.dynamic_default');
             }
         });

@@ -4,10 +4,12 @@ import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
 import {COMMON, CommonConfig, DraxConfig, mongoose} from '@drax/common-back';
 import {Rbac, TenantPermissions} from '@drax/identity-back';
+import {dynamicRecordSchema} from '@drax/dynamic-share';
 import {
     DynamicEntityPermissions, DynamicEntityRecordPermissions, DynamicEntityRoutes,
     DynamicEntityRecordRoutes, migrateDynamicForms,
 } from '../src/index.js';
+import {DynamicEntityInputSchema} from '../src/schemas/DynamicEntitySchema.js';
 
 const path = '/api/dynamic-entities';
 const records = path + '/global/orders/records';
@@ -20,6 +22,20 @@ const {View, Create, Update, Delete, DeleteAll} = DynamicEntityRecordPermissions
 const permissions = [View, Create, Update, Delete];
 const definitions = Object.values(DynamicEntityPermissions);
 const scopedDefinitions = definitions.filter(permission => permission !== DynamicEntityPermissions.CreateGlobal);
+
+it('saves plain-text defaults and only applies defaults that match the record field type', () => {
+    const fields = [
+        {name: 'label', label: 'Label', type: 'longString', default: 'Texto sin comillas'},
+        {name: 'amount', label: 'Amount', type: 'number', default: '42'},
+        {name: 'extra', label: 'Extra', type: 'number', default: 'Texto sin comillas'},
+        {name: 'legacy', label: 'Legacy', type: 'boolean', default: false},
+    ];
+    const input = DynamicEntityInputSchema.parse({...definition, fields});
+    assert.deepEqual(input.fields.map(field => field.default), fields.map(field => field.default));
+    const records = dynamicRecordSchema(input.fields, true);
+    assert.deepEqual(records.parse({}), {label: 'Texto sin comillas', amount: 42, legacy: false});
+    assert.equal(records.safeParse({extra: 'Texto sin comillas'}).success, false);
+});
 
 describe('DynamicEntity with Fastify and MongoDB', () => {
     const server = Fastify();

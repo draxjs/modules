@@ -18,12 +18,10 @@ const props = withDefaults(defineProps<{
   hasRecords?: boolean
   newFields?: WeakSet<DynamicField>
   path?: string
-  defaultInputs?: WeakMap<DynamicField, string>
 }>(), {
   depth: 0,
   newFields: () => reactive(new WeakSet<DynamicField>()),
   path: 'fields',
-  defaultInputs: () => reactive(new WeakMap<DynamicField, string>()),
 })
 const fields = defineModel<DynamicField[]>({required: true})
 const store = useCrudStore(props.entityName)
@@ -122,7 +120,6 @@ function changeType(field: DynamicField, type: DynamicFieldType) {
   if (!supportsDynamicIndex(type)) field.indexed = false
   field.dateFormat = isDynamicDate(type) ? 'iso' : undefined
   field.default = undefined
-  props.defaultInputs.delete(field)
   field.options = options(field) ? [] : undefined
   field.fields = nested(field) ? [] : undefined
   field.min = field.max = field.minLength = field.maxLength = undefined
@@ -144,46 +141,10 @@ function enabled(field: DynamicField, flag: typeof toggles[number]) {
   return true
 }
 function defaultText(field: DynamicField) {
-  const draft = props.defaultInputs.get(field)
-  if (draft !== undefined) return draft
   const value = field.default
   if (value === undefined) return ''
-  if (field.type === 'string' && typeof value === 'string') {
-    const trimmed = value.trim()
-    // Keep values that could be mistaken for a quoted string or a cleared input editable.
-    if (trimmed && !trimmed.startsWith('"') && !/[\r\n]/.test(value)) return value
-  }
-  return JSON.stringify(value)
+  return typeof value === 'string' ? value : JSON.stringify(value)
 }
-function updateDefault(field: DynamicField, value: string | null) {
-  props.defaultInputs.set(field, value ?? '')
-  if (!value?.trim()) {
-    field.default = undefined
-    return
-  }
-  try {
-    const parsed = JSON.parse(value)
-    field.default = field.type === 'string' && typeof parsed !== 'string' ? value : parsed
-  } catch {
-    if (field.type === 'string') field.default = value
-  }
-}
-function hasInvalidDefaultInput(field: DynamicField) {
-  const value = props.defaultInputs.get(field)
-  if (field.type === 'string' || !value?.trim()) return false
-  try {
-    JSON.parse(value)
-    return false
-  } catch {
-    return true
-  }
-}
-
-function hasInvalidDefault(field: DynamicField): boolean {
-  return hasInvalidDefaultInput(field) || Boolean(field.fields?.some(hasInvalidDefault))
-}
-
-const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
 </script>
 
 <template>
@@ -200,11 +161,6 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
     </div>
     <v-divider />
     <div class="pa-4">
-      <v-input v-if="depth === 0 && !props.readonly" :model-value="invalidDefault" hide-details
-               :rules="[invalid => !invalid || t('dynamicentity.invalidJson')]" />
-      <v-alert v-if="depth === 0 && !props.readonly && invalidDefault" class="mb-4" type="error" variant="tonal" density="compact">
-        {{ t('dynamicentity.fieldEditor.invalidDefaults') }}
-      </v-alert>
       <div v-if="field" class="field-editor__layout">
         <v-sheet tag="nav" border rounded="lg" class="field-editor__navigation" :aria-labelledby="`${editorId}-title`">
           <ol class="pa-1">
@@ -222,7 +178,7 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
                     {{ typeLabel(item.type) }}
                   </span>
                 </span>
-                <v-icon v-if="hasServerError(index) || hasInvalidDefault(item)" icon="mdi-alert-circle-outline"
+                <v-icon v-if="hasServerError(index)" icon="mdi-alert-circle-outline"
                         color="error" size="small" role="img" aria-hidden="false" :aria-label="t('dynamicentity.validationTitle')" />
               </button>
               <div v-if="!props.readonly" class="field-editor__actions">
@@ -271,9 +227,8 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
             <v-row dense>
               <v-col cols="12" sm="6">
                 <v-text-field :model-value="defaultText(field)" :readonly="props.readonly" :disabled="valuesLocked"
-                              :error-messages="hasInvalidDefaultInput(field) ? [t('dynamicentity.invalidJson')] : []"
-                              :label="t(field.type === 'string' ? 'dynamicentity.field.defaultText' : 'dynamicentity.field.default')"
-                              @update:model-value="updateDefault(field, $event)" />
+                              :label="t('dynamicentity.field.default')"
+                              @update:model-value="field.default = $event || undefined" />
               </v-col>
               <v-col v-if="isDynamicDate(field.type)" cols="12" sm="6">
                 <v-select :model-value="field.dateFormat"
@@ -306,7 +261,7 @@ const invalidDefault = computed(() => fields.value.some(hasInvalidDefault))
           </v-defaults-provider>
 
           <dynamic-field-editor v-if="nested(field) && field.fields" v-model="field.fields" class="mt-4"
-                                :entity-name="entityName" :path="`${path}.${selectedIndex}.fields`" :default-inputs="defaultInputs"
+                                :entity-name="entityName" :path="`${path}.${selectedIndex}.fields`"
                                 :published="published" :has-records="hasRecords" :new-fields="newFields"
                                 :depth="depth + 1" :readonly="props.readonly" :unique-locked="uniqueLocked"
                                 :under-array="underArray || field.type === 'array.object'" />

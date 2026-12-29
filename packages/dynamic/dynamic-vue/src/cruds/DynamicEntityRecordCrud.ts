@@ -1,6 +1,6 @@
 import {EntityCrud} from '@drax/crud-vue';
 import {DynamicEntityRecordProvider} from '@drax/dynamic-front';
-import {dynamicFieldPaths, isDynamicDate, dynamicValueSchema} from '@drax/dynamic-share';
+import {dynamicFieldPaths, isDynamicDate, dynamicValueSchema, resolveDynamicFieldDefault} from '@drax/dynamic-share';
 import type {DynamicEntityMetadata, DynamicEntityRecordInput, DynamicField} from '@drax/dynamic-share';
 import type {IEntityCrudField, IEntityCrudFilter, IEntityCrudHeader, IEntityCrudRules} from '@drax/crud-share';
 
@@ -38,8 +38,9 @@ function formInput(fields: DynamicField[], form: DynamicEntityRecordInput): Dyna
 
 function applyConfiguredDefaults(fields: DynamicField[], form: DynamicEntityRecordInput) {
     for (const field of fields) {
-        if (field.default !== undefined) {
-            form[field.name] = structuredClone(field.default);
+        const defaultValue = resolveDynamicFieldDefault(field);
+        if (defaultValue !== undefined) {
+            form[field.name] = structuredClone(defaultValue);
         } else if (field.type === 'object' && form[field.name]) {
             applyConfiguredDefaults(field.fields ?? [], form[field.name] as DynamicEntityRecordInput);
         }

@@ -120,7 +120,7 @@ function mountDefaultEditor(field: DynamicField) {
       config: {warnHandler: () => {}},
       stubs: {
         'v-text-field': {
-          props: ['modelValue', 'errorMessages'],
+          props: ['modelValue'],
           emits: ['update:modelValue'],
           template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
         },
@@ -129,26 +129,25 @@ function mountDefaultEditor(field: DynamicField) {
   })
 }
 
-it.each([
-  ['Maria', 'Maria', 'Maria'],
-  ['"Maria"', 'Maria', 'Maria'],
-  ['Ella dijo "hola"', 'Ella dijo "hola"', 'Ella dijo "hola"'],
-  ['null', 'null', 'null'],
-  ['42', '42', '42'],
-  ['""', '', '""'],
-  [JSON.stringify('"Maria"'), '"Maria"', JSON.stringify('"Maria"')],
-])('saves and reopens the text default %j', async (input, expected, display) => {
-  const field = reactive<DynamicField>({name: 'name', label: 'Nombre', type: 'string'})
+it.each<[DynamicField['type'], string]>([
+  ['string', '"Maria"'],
+  ['longString', 'Ella dijo "hola"'],
+  ['number', 'texto plano'],
+  ['number', '42'],
+  ['array.string', '[texto sin comillas]'],
+])('saves and reopens the %s default %j as literal text', async (type, input) => {
+  const field = reactive<DynamicField>({name: 'name', label: 'Nombre', type,
+    required: false, column: false, searchable: false, filterable: false, sortable: false, groupable: false})
   const wrapper = mountDefaultEditor(field)
   const selector = 'input[label="Valor por defecto"]'
 
   await wrapper.get(selector).setValue(input)
-  expect(field.default).toBe(expected)
+  expect(field.default).toBe(input)
   expect(wrapper.find('v-alert').exists()).toBe(false)
   wrapper.unmount()
 
   const reopened = mountDefaultEditor(field)
-  expect(reopened.get<HTMLInputElement>(selector).element.value).toBe(display)
+  expect(reopened.get<HTMLInputElement>(selector).element.value).toBe(input)
   reopened.unmount()
 })
 
@@ -161,17 +160,9 @@ it('clears a previously saved text default when the input is erased', async () =
   wrapper.unmount()
 })
 
-it('still validates JSON defaults for non-text fields and clears the error when corrected', async () => {
+it('displays previously saved typed defaults', () => {
   const field = reactive<DynamicField>({name: 'age', label: 'Edad', type: 'number', default: 21})
   const wrapper = mountDefaultEditor(field)
-  const input = wrapper.get('input[label="Valor por defecto (JSON)"]')
-
-  await input.setValue('Maria')
-  expect(field.default).toBe(21)
-  expect(wrapper.get('v-alert').text()).toContain('Revisá los valores JSON')
-
-  await input.setValue('42')
-  expect(field.default).toBe(42)
-  expect(wrapper.find('v-alert').exists()).toBe(false)
+  expect(wrapper.get<HTMLInputElement>('input[label="Valor por defecto"]').element.value).toBe('21')
   wrapper.unmount()
 })
