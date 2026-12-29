@@ -20,7 +20,7 @@ it.each([
   expect(i18n.global.t(multipleOptionsRequired, {name: 'colors'})).toBe(expected)
 })
 
-it('clears only the corrected nested multiple choice error', async () => {
+it.each(['enum', 'array.enum'] as const)('clears only the corrected nested %s options error', async type => {
   const path = 'fields.0.fields'
   setActivePinia(createPinia())
   const store = useCrudStore('DynamicEntity')
@@ -31,7 +31,7 @@ it('clears only the corrected nested multiple choice error', async () => {
   const i18n = createI18n({legacy: false, locale: 'es', missingWarn: false, messages: DynamicEntityI18n})
   const wrapper = mount(DynamicFieldEditor, {
     props: {path, entityName: 'DynamicEntity', modelValue: reactive(['colors', 'sizes'].map(name =>
-      ({name, label: name, type: 'array.enum' as const, options: []})))},
+       ({name, label: name, type, options: []})))},
     global: {
       plugins: [i18n],
       config: {warnHandler: () => {}},
@@ -164,6 +164,30 @@ it('displays previously saved typed defaults', () => {
   const field = reactive<DynamicField>({name: 'age', label: 'Edad', type: 'number', default: 21})
   const wrapper = mountDefaultEditor(field)
   expect(wrapper.get<HTMLInputElement>('input[label="Valor por defecto"]').element.value).toBe('21')
+  wrapper.unmount()
+})
+
+it('highlights the name and label errors independently', async () => {
+  const field = reactive<DynamicField>({
+    name: '', label: '', type: 'string', required: false,
+    column: true, searchable: false, filterable: false, sortable: false, groupable: false,
+  })
+  const wrapper = mountDefaultEditor(field)
+  useCrudStore('DynamicEntity').setInputErrors({
+    'fields.0.name': ['validation.dynamic_field_name'],
+    'fields.0.label': ['validation.required'],
+  })
+  await wrapper.vm.$nextTick()
+  const name = wrapper.get('input[label="Nombre del campo"]')
+  const label = wrapper.get('input[label="Nombre visible"]')
+  expect(name.attributes('error')).toBe('true')
+  expect(label.attributes('error')).toBe('true')
+
+  await name.setValue('contacto')
+  expect(name.attributes('error')).toBe('false')
+  expect(label.attributes('error')).toBe('true')
+  await label.setValue('Contacto')
+  expect(label.attributes('error')).toBe('false')
   wrapper.unmount()
 })
 

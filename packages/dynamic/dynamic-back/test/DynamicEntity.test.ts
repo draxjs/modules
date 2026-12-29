@@ -169,8 +169,8 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
                 value: {message: 'colors: tenés que ingresar al menos una opción en Valores permitidos'}},
             {field: 'fields.0.fields.1.options', reason: 'validation.dynamic_field_option'},
             {field: 'fields.0.fields.2.options.1', reason: 'validation.required'},
-            {field: 'fields.0.fields.3.options', reason: 'validation.required'},
-            {field: 'fields.0.fields.3.options', reason: 'validation.dynamic_field_option'},
+            {field: 'fields.0.fields.3.options', reason: 'validation.dynamic_multiple_options_required',
+                value: {message: 'style: tenés que ingresar al menos una opción en Valores permitidos'}},
         ]);
     });
 

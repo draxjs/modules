@@ -65,12 +65,13 @@ watch(() => store.inputErrors, (errors, previous) => {
   if (index !== -1) selectedField.value = fields.value[index]
 }, {immediate: true})
 
-const optionsPath = computed(() => `${props.path}.${selectedIndex.value}.options`)
+const fieldPath = computed(() => `${props.path}.${selectedIndex.value}`)
+const optionsPath = computed(() => `${fieldPath.value}.options`)
 const optionErrors = computed<string[]>(() => store.getFieldInputErrors(optionsPath.value))
 const missingOptions = computed(() => optionErrors.value.includes(multipleOptionsRequired))
 
 watchEffect(() => {
-  if (!missingOptions.value || (field.value?.type === 'array.enum' && !hasValidDynamicOption(field.value.options))) return
+  if (!missingOptions.value || (field.value && options(field.value) && !hasValidDynamicOption(field.value.options))) return
   const remaining = optionErrors.value.filter(reason => reason !== multipleOptionsRequired)
   if (remaining.length) store.setInputErrors({...store.inputErrors, [optionsPath.value]: remaining})
   else store.clearFieldInputErrors(optionsPath.value)
@@ -211,8 +212,11 @@ function defaultText(field: DynamicField) {
           }">
             <div class="field-editor__inputs">
               <v-text-field :id="`${editorId}-name`" v-model="field.name" :readonly="props.readonly" :disabled="existing"
-                            :label="t('dynamicentity.field.name')" />
-              <v-text-field v-model="field.label" :readonly="props.readonly" :label="t('dynamicentity.field.label')" />
+                            :label="t('dynamicentity.field.name')" :error="store.getFieldInputErrors(`${fieldPath}.name`).length > 0"
+                            @update:model-value="store.clearFieldInputErrors(`${fieldPath}.name`)" />
+              <v-text-field v-model="field.label" :readonly="props.readonly" :label="t('dynamicentity.field.label')"
+                            :error="store.getFieldInputErrors(`${fieldPath}.label`).length > 0"
+                            @update:model-value="store.clearFieldInputErrors(`${fieldPath}.label`)" />
               <v-select :model-value="field.type" :items="types" :readonly="props.readonly" :disabled="existing"
                         :label="t('dynamicentity.field.type')" @update:model-value="changeType(field, $event as DynamicFieldType)" />
             </div>
