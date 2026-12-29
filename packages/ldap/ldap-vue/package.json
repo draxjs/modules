@@ -1,6 +1,6 @@
 {
   "name": "@drax/ldap-vue",
-  "version": "3.79.1",
+  "version": "3.79.2",
   "type": "module",
   "publishConfig": {
     "access": "public"
@@ -13,7 +13,7 @@
     "src"
   ],
   "dependencies": {
-    "@drax/identity-vue": "^3.79.1",
+    "@drax/identity-vue": "^3.79.2",
     "@drax/ldap-front": "^3.79.1"
   },
   "scripts": {
