@@ -165,9 +165,9 @@ class UserMongoRepository extends AbstractMongoRepository<IUser,IUserCreate,IUse
         return user as IUser
     }
 
-    async findByRecoveryCode(code: string): Promise<IUser> {
+    async findByRecoveryCode(code: string, now: number): Promise<IUser> {
         const user = await UserModel
-            .findOne({recoveryCode: {$eq: code}, active: {$eq: true} })
+            .findOne({recoveryCode: {$eq: code}, recoveryCodeExpiresAt: {$gt: now}, active: {$eq: true} })
             .populate(['role','tenant'])
             .lean(this._lean)
             .exec()

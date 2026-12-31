@@ -13,10 +13,10 @@ class CovenantSqliteRepository extends AbstractSqliteRepository<ICovenant, ICove
     protected booleanFields: string[] = [];
     protected identifier: string = '_id';
     protected populateFields = [
-        { field: 'group', table: 'group', identifier: '_id' },
-{ field: 'createdBy', table: 'createdBy', identifier: '_id' },
-{ field: 'updatedBy', table: 'updatedBy', identifier: '_id' },
-{ field: 'refuseBy', table: 'refuseBy', identifier: '_id' }
+        { field: 'group', table: 'GroupZone', identifier: '_id' },
+{ field: 'createdBy', table: 'users', identifier: '_id' },
+{ field: 'updatedBy', table: 'users', identifier: '_id' },
+{ field: 'refuseBy', table: 'users', identifier: '_id' }
     ]
     protected verbose: boolean = false;
     protected tableFields: SqliteTableField[] = [
@@ -30,7 +30,6 @@ class CovenantSqliteRepository extends AbstractSqliteRepository<ICovenant, ICove
 {name: "locality", type: "TEXT", unique: undefined, primary: false},
 {name: "address", type: "TEXT", unique: undefined, primary: false},
 {name: "amount", type: "NUMERIC", unique: undefined, primary: false},
-{name: "amount", type: "TEXT", unique: undefined, primary: false},
 {name: "comment", type: "TEXT", unique: undefined, primary: false},
 {name: "group", type: "TEXT", unique: undefined, primary: false},
 {name: "createdBy", type: "TEXT", unique: undefined, primary: false},

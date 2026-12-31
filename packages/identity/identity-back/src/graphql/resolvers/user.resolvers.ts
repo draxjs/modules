@@ -5,17 +5,18 @@ import {
     ValidationErrorToGraphQLError,
     ValidationError,
     StoreManager,
-    DraxConfig,
-    CommonConfig, BadRequestError
+    BadRequestError,
+    ForbiddenError
 } from "@drax/common-back";
 import {UnauthorizedError} from "@drax/common-back";
 import ExternalAuthUnavailableError from '../../errors/ExternalAuthUnavailableError.js';
 import BadCredentialsError from "../../errors/BadCredentialsError.js";
-import {join} from "path";
-import IdentityConfig from "../../config/IdentityConfig.js";
 import {IDraxPaginateOptions} from "@drax/crud-share";
 import UserPermissions from "../../permissions/UserPermissions.js";
 import TenantServiceFactory from "../../factory/TenantServiceFactory.js";
+import {assertUserInSessionTenant} from "../../utils/AssertUserInSessionTenant.js";
+import {assertManageableRole} from "../../utils/AssertManageableRole.js";
+import {avatarDir, avatarUrl} from "../../utils/AvatarStorage.js";
 
 export default {
     Query: {
@@ -39,10 +40,11 @@ export default {
                 rbac.assertPermission(UserPermissions.View)
                 let userService = UserServiceFactory()
                 let user =  await userService.findById(id)
+                assertUserInSessionTenant(user, rbac)
                 user.password = undefined
                 return user
             } catch (e) {
-                if (e instanceof UnauthorizedError) {
+                if (e instanceof UnauthorizedError || e instanceof ForbiddenError) {
                     throw new GraphQLError(e.message)
                 }
                 throw new GraphQLError('error.server')
@@ -63,7 +65,7 @@ export default {
                 }
                 return await userService.paginate(options)
             } catch (e) {
-                if (e instanceof UnauthorizedError) {
+                if (e instanceof UnauthorizedError || e instanceof ForbiddenError) {
                     throw new GraphQLError(e.message)
                 }
                 throw new GraphQLError('error.server')
@@ -109,6 +111,7 @@ export default {
         createUser: async (_, {input}, {rbac}) => {
             try {
                 rbac.assertPermission(UserPermissions.Create)
+                if (input.role !== undefined) assertManageableRole(input.role, rbac)
                 let userService = UserServiceFactory()
                 const user = await userService.create(input, rbac.getAuthUser.tenantId)
                 return user
@@ -116,7 +119,7 @@ export default {
                 console.error("createUser", e)
                 if (e instanceof ValidationError) {
                     throw ValidationErrorToGraphQLError(e)
-                } else if (e instanceof UnauthorizedError) {
+                } else if (e instanceof UnauthorizedError || e instanceof ForbiddenError) {
                     throw new GraphQLError(e.message)
                 }
                 throw new GraphQLError('error.server')
@@ -127,12 +130,16 @@ export default {
             try {
                 rbac.assertPermission(UserPermissions.Update)
                 let userService = UserServiceFactory()
+                const preUser = await userService.findById(id)
+                assertUserInSessionTenant(preUser, rbac)
+                assertManageableRole(preUser?.role, rbac)
+                if (input.role !== undefined) assertManageableRole(input.role, rbac)
                 const user = await userService.update(id, input, rbac.getAuthUser.tenantId)
                 return user
             } catch (e) {
                 if (e instanceof ValidationError) {
                     throw ValidationErrorToGraphQLError(e)
-                } else if (e instanceof UnauthorizedError) {
+                } else if (e instanceof UnauthorizedError || e instanceof ForbiddenError) {
                     throw new GraphQLError(e.message)
                 }
                 throw new GraphQLError('error.server')
@@ -142,12 +149,15 @@ export default {
             try {
                 rbac.assertPermission(UserPermissions.Delete)
                 let userService = UserServiceFactory()
+                const preUser = await userService.findById(id)
+                assertUserInSessionTenant(preUser, rbac)
+                assertManageableRole(preUser?.role, rbac)
                 return await userService.delete(id)
             } catch (e) {
                 console.error("deleteUser", e)
                 if (e instanceof ValidationError) {
                     throw ValidationErrorToGraphQLError(e)
-                } else if (e instanceof UnauthorizedError) {
+                } else if (e instanceof UnauthorizedError || e instanceof ForbiddenError) {
                     throw new GraphQLError(e.message)
                 }
                 throw new GraphQLError('error.server')
@@ -160,11 +170,11 @@ export default {
                 }
                 let userId = authUser.id
                 let userService = UserServiceFactory()
-                return await userService.changeOwnPassword(userId, currentPassword, newPassword)
+                return !!await userService.changeOwnPassword(userId, currentPassword, newPassword)
             } catch (e) {
                 if (e instanceof ValidationError) {
                     throw ValidationErrorToGraphQLError(e)
-                } else if (e instanceof UnauthorizedError) {
+                } else if (e instanceof UnauthorizedError || e instanceof ForbiddenError) {
                     throw new GraphQLError(e.message)
                 }
                 throw new GraphQLError('error.server')
@@ -172,13 +182,16 @@ export default {
         },
         changeUserPassword: async (_, {userId, newPassword}, {rbac}) => {
             try {
-                rbac.assertPermission(UserPermissions.Update)
+                rbac.assertPermission(UserPermissions.ChangePassword)
                 let userService = UserServiceFactory()
-                return await userService.changeUserPassword(userId, newPassword)
+                const preUser = await userService.findById(userId)
+                assertUserInSessionTenant(preUser, rbac)
+                assertManageableRole(preUser?.role, rbac)
+                return !!await userService.changeUserPassword(userId, newPassword)
             } catch (e) {
                 if (e instanceof ValidationError) {
                     throw ValidationErrorToGraphQLError(e)
-                } else if (e instanceof UnauthorizedError) {
+                } else if (e instanceof UnauthorizedError || e instanceof ForbiddenError) {
                     throw new GraphQLError(e.message)
                 }
                 throw new GraphQLError('error.server')
@@ -188,9 +201,6 @@ export default {
             try {
                 rbac.assertAuthenticated()
                 const userId = authUser.id
-
-                const FILE_DIR = DraxConfig.getOrLoad(IdentityConfig.AvatarDir) || 'avatars';
-                const BASE_URL = DraxConfig.getOrLoad(CommonConfig.BaseUrl) ? DraxConfig.get(CommonConfig.BaseUrl).replace(/\/$/, '') : ''
 
                 //console.log("FILE:", file)
 
@@ -207,17 +217,16 @@ export default {
                 }
 
 
-                const destinationPath = join(FILE_DIR)
-                const storedFile = await StoreManager.saveFile(preFile, destinationPath)
-                const urlFile = BASE_URL + '/api/user/avatar/' + storedFile.filename
+                const storedFile = await StoreManager.saveFile(preFile, avatarDir())
+                const urlFile = avatarUrl(storedFile.filename)
 
                 let userService = UserServiceFactory()
-                return await userService.changeAvatar(userId, urlFile)
+                return !!await userService.changeAvatar(userId, urlFile)
             } catch (e) {
                 console.error("changeAvatar", e)
                 if (e instanceof ValidationError) {
                     throw ValidationErrorToGraphQLError(e)
-                } else if (e instanceof UnauthorizedError) {
+                } else if (e instanceof UnauthorizedError || e instanceof ForbiddenError) {
                     throw new GraphQLError(e.message)
                 }
                 throw new GraphQLError('error.server')

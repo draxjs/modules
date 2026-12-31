@@ -138,12 +138,23 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
         return item
     }
 
+    //Un limite 0 significa sin limite, igual que en Mongo
+    protected toSqlLimit(limit: number): number {
+        return limit > 0 ? limit : -1
+    }
+
     async execPopulate(item: any) {
         for (const field of this.populateFields) {
-            if (item[field.field]) {
-                item[field.field] = this.db.prepare(`SELECT *
-                                                     FROM ${field.table}
-                                                     WHERE ${field.identifier} = ?`).get(item[field.field]);
+            const value = item[field.field]
+            if (value) {
+                const statement = this.db.prepare(`SELECT *
+                                                   FROM ${field.table}
+                                                   WHERE ${field.identifier} = ?`)
+                //Las referencias multiples (array.ref) se guardan como un array JSON de ids
+                const ids = this.parseJsonValue(value)
+                item[field.field] = Array.isArray(ids)
+                    ? ids.map(id => statement.get(id)).filter(Boolean)
+                    : statement.get(value)
             }
         }
         return item
@@ -159,6 +170,9 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
     }
 
     async decorate(item: any) {
+        if (!item) {
+            return
+        }
         await this.execPopulate(item)
         this.deserializeSqliteData(item)
         this.castToBoolean(item)
@@ -248,8 +262,7 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
         const stmt = this.db.prepare(`DELETE
                                       FROM ${this.tableName}
                                       WHERE ${this.identifier} = ?`);
-        stmt.run(id);
-        return true
+        return stmt.run(id).changes > 0
     }
 
     async deleteAll(): Promise<boolean> {
@@ -322,7 +335,7 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
     }
 
     async find({
-                   limit = 5,
+                   limit = 0,
                    orderBy = '',
                    order = 'desc',
                    search = '',
@@ -357,7 +370,7 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
 
         const items = this.db
             .prepare(`SELECT * FROM ${this.tableName} ${where} ${sort} LIMIT ?`)
-            .all([...params, limit]) as T[]
+            .all([...params, this.toSqlLimit(limit)]) as T[]
 
         for (const item of items) {
             await this.decorate(item)
@@ -433,6 +446,12 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
             params.push(...this.searchFields.map(() => `%${value}%`))
         }
 
+        if (filters.length > 0) {
+            const result = SqlQueryFilter.applyFilters(where, filters)
+            where = result.where
+            params.push(...result.params)
+        }
+
         const items = this.db
             .prepare(`SELECT * FROM ${this.tableName} ${where} LIMIT ?`)
             .all([...params, limit]) as T[]
@@ -460,8 +479,8 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
 
         const inPlaceholders = ids.map(() => '?').join(',')
 
-        let where = `WHERE ID IN(${inPlaceholders})`
-        let params: any[] = [ids]
+        let where = `WHERE ${this.identifier} IN (${inPlaceholders})`
+        let params: any[] = [...ids]
 
         if (filters.length > 0) {
             const result = SqlQueryFilter.applyFilters(where, filters)
@@ -494,7 +513,7 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
 
         const items = this.db
             .prepare(`SELECT * FROM ${this.tableName} ${where}  LIMIT ?`)
-            .all([...params, limit]) as T[]
+            .all([...params, this.toSqlLimit(limit)]) as T[]
 
         for (const item of items) {
             await this.decorate(item)

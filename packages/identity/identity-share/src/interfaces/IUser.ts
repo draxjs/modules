@@ -27,6 +27,7 @@ interface IUser{
     emailVerificationLastAttemptAt?: number
     phoneCode?: string
     recoveryCode?: string
+    recoveryCodeExpiresAt?: number
 }
 
 interface IUserEmailCreate {

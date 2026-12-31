@@ -14,8 +14,8 @@ class AILogSqliteRepository extends AbstractSqliteRepository<IAILog, IAILogBase,
     protected jsonFields: string[] = ['inputImages', 'inputFiles'];
     protected identifier: string = '_id';
     protected populateFields = [
-        { field: 'tenant', table: 'tenant', identifier: '_id' },
-{ field: 'user', table: 'user', identifier: '_id' }
+        { field: 'tenant', table: 'tenants', identifier: '_id' },
+{ field: 'user', table: 'users', identifier: '_id' }
     ]
     protected verbose: boolean = false;
     protected tableFields: SqliteTableField[] = [
@@ -29,11 +29,8 @@ class AILogSqliteRepository extends AbstractSqliteRepository<IAILog, IAILogBase,
 {name: "inputImages", type: "TEXT", unique: false, primary: false},
 {name: "inputFiles", type: "TEXT", unique: false, primary: false},
 {name: "inputTokens", type: "INTEGER", unique: false, primary: false},
-{name: "inputTokens", type: "TEXT", unique: false, primary: false},
 {name: "outputTokens", type: "INTEGER", unique: false, primary: false},
-{name: "outputTokens", type: "TEXT", unique: false, primary: false},
 {name: "tokens", type: "INTEGER", unique: false, primary: false},
-{name: "tokens", type: "TEXT", unique: false, primary: false},
 {name: "startedAt", type: "TEXT", unique: false, primary: false},
 {name: "endedAt", type: "TEXT", unique: false, primary: false},
 {name: "responseTime", type: "TEXT", unique: false, primary: false},
@@ -41,7 +38,6 @@ class AILogSqliteRepository extends AbstractSqliteRepository<IAILog, IAILogBase,
 {name: "output", type: "TEXT", unique: false, primary: false},
 {name: "success", type: "TEXT", unique: false, primary: false},
 {name: "statusCode", type: "INTEGER", unique: false, primary: false},
-{name: "statusCode", type: "TEXT", unique: false, primary: false},
 {name: "errorMessage", type: "TEXT", unique: false, primary: false},
 {name: "tenant", type: "TEXT", unique: false, primary: false},
 {name: "user", type: "TEXT", unique: false, primary: false}

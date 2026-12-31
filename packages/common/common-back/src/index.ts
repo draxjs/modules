@@ -65,6 +65,7 @@ import {setNestedValue} from "./utils/setNestedValue.js";
 import {StoreManager} from "./store/StoreManager.js";
 import {StreamFileStore} from "./store/StreamFileStore.js";
 import {StreamSizeValidator} from "./store/StreamSizeValidator.js";
+import {DEFAULT_MAX_UPLOAD_SIZE, maxUploadSize, multipartUploadOptions} from "./store/MaxUploadSize.js";
 
 
 //GQL
@@ -116,6 +117,9 @@ export {
     StoreManager,
     StreamFileStore,
     StreamSizeValidator,
+    DEFAULT_MAX_UPLOAD_SIZE,
+    maxUploadSize,
+    multipartUploadOptions,
     SqliteTableBuilder,
 
     //Adapters

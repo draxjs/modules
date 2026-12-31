@@ -1,9 +1,10 @@
 import { Readable } from 'stream';
 import { pipeline } from 'stream/promises'
 import {StreamSizeValidator} from './StreamSizeValidator.js';
+import {DEFAULT_MAX_UPLOAD_SIZE} from './MaxUploadSize.js';
 import fs from "fs";
 
-async function StreamFileStore(fileStream: Readable, maxSize:number = 5, destination: string): Promise<{bytesWritten: number}>  {
+async function StreamFileStore(fileStream: Readable, maxSize:number = DEFAULT_MAX_UPLOAD_SIZE, destination: string): Promise<{bytesWritten: number}>  {
 
     try{
         const writable = fs.createWriteStream(destination)

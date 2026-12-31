@@ -1,4 +1,4 @@
-import {describe, test, expect, beforeAll, afterAll} from 'vitest'
+import {describe, test, expect, beforeAll, afterAll, vi} from 'vitest'
 import {OpenAiProvider, OpenAiProviderFactory} from "../src";
 import z from "zod";
 import {IPromptMemory, IPromptMessage, IPromptTool} from "../src/interfaces/IAIProvider";
@@ -47,6 +47,9 @@ function loadEnvFile(){
 
 loadEnvFile()
 
+// These tests call the real OpenAI API: they only run with credentials in the environment or in .env
+const hasOpenAiCredentials = !!process.env.OPENAI_API_KEY && !!process.env.OPENAI_MODEL
+const liveTest = test.skipIf(!hasOpenAiCredentials)
 
 describe('OpenAi Test', () => {
 
@@ -57,6 +60,7 @@ describe('OpenAi Test', () => {
     })
 
     afterAll(async () => {
+        vi.unstubAllEnvs()
         await testSetup.dropAndClose()
         return
     })
@@ -241,11 +245,15 @@ describe('OpenAi Test', () => {
     })
 
     test('OpenAi Factory', () => {
+        if (!hasOpenAiCredentials) {
+            vi.stubEnv('OPENAI_API_KEY', 'test-key')
+            vi.stubEnv('OPENAI_MODEL', 'test-model')
+        }
         const openAi = OpenAiProviderFactory.instance()
         expect(openAi).toBeInstanceOf(OpenAiProvider)
     })
 
-    test('OpenAi prompt', async () => {
+    liveTest('OpenAi prompt', async () => {
         const openAi = OpenAiProviderFactory.instance()
         expect(openAi).toBeInstanceOf(OpenAiProvider)
 
@@ -257,7 +265,7 @@ describe('OpenAi Test', () => {
         expect(/Buenos Aires/i.test(r.output)).toBeTruthy()
     })
 
-    test('OpenAi prompt jsonSchema', async () => {
+    liveTest('OpenAi prompt jsonSchema', async () => {
         const openAi = OpenAiProviderFactory.instance()
         expect(openAi).toBeInstanceOf(OpenAiProvider)
 
@@ -296,7 +304,7 @@ describe('OpenAi Test', () => {
         expect(pokemon.name).toBe("Pikachu")
     })
 
-    test('OpenAi prompt zodSchema', async () => {
+    liveTest('OpenAi prompt zodSchema', async () => {
         const openAi = OpenAiProviderFactory.instance()
         expect(openAi).toBeInstanceOf(OpenAiProvider)
 
@@ -315,7 +323,7 @@ describe('OpenAi Test', () => {
         expect(pokemon.name).toBe("Pikachu")
     })
 
-    test('OpenAi prompt zodSchema and Knowledge base', async () => {
+    liveTest('OpenAi prompt zodSchema and Knowledge base', async () => {
         const openAi = OpenAiProviderFactory.instance()
         expect(openAi).toBeInstanceOf(OpenAiProvider)
 
@@ -335,7 +343,7 @@ describe('OpenAi Test', () => {
         expect(pokemon.name).toBe("Charmander")
     })
 
-    test('OpenAi prompt zodSchema, Knowledge base and history', async () => {
+    liveTest('OpenAi prompt zodSchema, Knowledge base and history', async () => {
         const openAi = OpenAiProviderFactory.instance()
         expect(openAi).toBeInstanceOf(OpenAiProvider)
 
@@ -375,7 +383,7 @@ describe('OpenAi Test', () => {
         expect(pokemons.favorite.type).toBeOneOf(["water", "Water"]) //Lie in this test, but it's a part of the schema and history for demonstration purposes.'
     })
 
-    test('OpenAi prompt zodSchema, Knowledge base and memory', async () => {
+    liveTest('OpenAi prompt zodSchema, Knowledge base and memory', async () => {
         const openAi = OpenAiProviderFactory.instance()
         expect(openAi).toBeInstanceOf(OpenAiProvider)
 

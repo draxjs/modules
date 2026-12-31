@@ -4,6 +4,7 @@ import {ValidationError, ValidationErrorToGraphQLError, UnauthorizedError} from 
 import {GraphQLError} from "graphql";
 import {PermissionService} from "../../services/PermissionService.js";
 import {IDraxPaginateOptions} from "@drax/crud-share";
+import {canManageRole} from "../../utils/AssertManageableRole.js";
 
 
 export default {
@@ -37,12 +38,7 @@ export default {
                 rbac.assertPermission(RolePermissions.View)
                 const roleService = RoleServiceFactory()
                 const roles = await roleService.fetchAll()
-                if(rbac.getRole?.childRoles?.length > 0) {
-                    return roles.filter(role => rbac.getRole.childRoles.some(childRole => childRole._id === role._id));
-                }else{
-                    return roles
-                }
-
+                return roles.filter(role => canManageRole(role, rbac))
             } catch (e) {
                 console.error("fetchRole",e)
                 if (e instanceof UnauthorizedError) {

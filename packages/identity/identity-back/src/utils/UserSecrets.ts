@@ -1,5 +1,5 @@
 export const userSecretFields = [
-    'password', 'authSubject', 'emailCode', 'emailCodeExpiresAt', 'emailVerificationLastAttemptAt', 'phoneCode', 'recoveryCode',
+    'password', 'authSubject', 'emailCode', 'emailCodeExpiresAt', 'emailVerificationLastAttemptAt', 'phoneCode', 'recoveryCode', 'recoveryCodeExpiresAt',
 ] as const;
 
 export function hideUserSecrets(user: any) {

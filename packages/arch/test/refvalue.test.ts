@@ -195,7 +195,7 @@ test('SQLite uses TEXT without a relation and keeps nested values in JSON contai
     assert.equal(instance.populateFields.length, 0);
     assert.equal(instance.jsonFields.join(','), 'details,rows');
     const mixed = TemplateSqliteRepository(entity({...schema, relation: {type: 'ref', ref: 'Category'}}));
-    assert.match(mixed, /\{ field: 'relation', table: 'relation', identifier: '_id' \}/);
+    assert.match(mixed, /\{ field: 'relation', table: 'Category', identifier: '_id' \}/);
     assert.doesNotMatch(mixed, /\{ field: 'value'/);
 });
 
@@ -239,8 +239,8 @@ test('SQLite persists array.refvalue as JSON arrays without relations', () => {
         relation: {type: 'ref', ref: 'Category'},
         relations: {type: 'array.ref', ref: 'Category'},
     }));
-    assert.match(mixed, /\{ field: 'relation', table: 'relation', identifier: '_id' \}/);
-    assert.match(mixed, /\{ field: 'relations', table: 'relations', identifier: '_id' \}/);
+    assert.match(mixed, /\{ field: 'relation', table: 'Category', identifier: '_id' \}/);
+    assert.match(mixed, /\{ field: 'relations', table: 'Category', identifier: '_id' \}/);
     assert.doesNotMatch(mixed, /\{ field: '(values|details|rows)'/);
 });
 
@@ -260,7 +260,7 @@ test('array.refvalue uses string arrays in Zod schemas and both entity interface
     assert.match(source, /emptyValues: z.array\(z.string\(\)\).optional\(\).default\(\[\]\)/);
     assert.match(source, /nestedValues: z.array\(z.string\(\)\).optional\(\)/);
     assert.match(source, /rowValues: z.array\(z.string\(\)\).default\(\["row"\]\)/);
-    assert.match(source, /const ExampleSchema = ExampleBaseSchema\s+\.extend\(\{\s+_id: z.coerce.string\(\),\s+\}\)/);
+    assert.match(source, /const ExampleSchema = ExampleBaseSchema\s+\.extend\(\{\s+_id: z.coerce.string\(\),[\s\S]+createdAt: [^\n]+\s+updatedAt: [^\n]+\s+\}\)/);
     assert.doesNotMatch(source, /CategorySchema|z.object\(\{_id|z.array\(z.coerce.string/);
     const interfaces = TemplateEntityInterface(entity(schema));
     for (const declaration of [
@@ -290,7 +290,7 @@ test('array.refvalue table slots render stored strings like array.string, not po
     for (const field of ['values', 'strings']) {
         assert.ok(source.includes(`<template v-slot:item.${field}="{value}"><v-chip v-for="v in value">{{v}}</v-chip></template>`));
     }
-    assert.match(source, /value.map\(v => v.title\).join/);
+    assert.match(source, /value\?\.map\(v => v.title\).join/);
 });
 
 test('Zod base and output schemas and both interfaces retain singular strings, including nested values', () => {
@@ -305,8 +305,10 @@ test('Zod base and output schemas and both interfaces retain singular strings, i
     assert.match(source, /optionalValue: z.string\(\).optional\(\).default\('initial'\)/);
     assert.match(source, /nestedValue: z.string\(\).optional\(\)/);
     assert.match(source, /rowValue: z.string\(\).min\(1,'validation.required'\)/);
-    // The output schema inherits refvalue unchanged; only relational refs are overridden.
-    assert.match(source, /const ExampleSchema = ExampleBaseSchema\s+\.extend\(\{\s+_id: z.coerce.string\(\),\s+\}\)/);
+    // The output schema keeps refvalue as a string, nullable when optional; only relational refs are overridden.
+    assert.ok(source.includes('optionalValue: ExampleBaseSchema.shape.optionalValue.nullable()'));
+    assert.doesNotMatch(source, /shape\.requiredValue/);
+    assert.match(source, /const ExampleSchema = ExampleBaseSchema\s+\.extend\(\{\s+_id: z.coerce.string\(\),[\s\S]+createdAt: [^\n]+\s+updatedAt: [^\n]+\s+\}\)/);
     assert.doesNotMatch(source, /refDisplay|CategorySchema|z.object\(\{_id/);
     const interfaces = TemplateEntityInterface(entity(schema));
     for (const declaration of ['requiredValue: string', 'optionalValue?: string', 'nestedValue?: string', 'rowValue: string']) {

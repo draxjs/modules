@@ -13,7 +13,7 @@ class CountrySqliteRepository extends AbstractSqliteRepository<ICountry, ICountr
     protected jsonFields: string[] = ['metadata'];
     protected identifier: string = '_id';
     protected populateFields = [
-        {field: 'tenant', table: 'tenant', identifier: '_id'},
+        {field: 'tenant', table: 'tenants', identifier: '_id'},
         {field: 'createdBy', table: 'users', identifier: '_id'}
     ]
     protected verbose: boolean = false;

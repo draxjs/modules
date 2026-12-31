@@ -4,6 +4,8 @@ enum IdentityConfig {
     EmailVerificationTTLSeconds = "DRAX_EMAIL_VERIFICATION_TTL_SECONDS",
     EmailVerificationResendCooldownSeconds = "DRAX_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS",
 
+    PasswordRecoveryTTLSeconds = "DRAX_PASSWORD_RECOVERY_TTL_SECONDS",
+
     RememberMeEnabled = "DRAX_REMEMBER_ME_ENABLED",
     RefreshTokenTTLSeconds = "DRAX_REFRESH_TOKEN_TTL_SECONDS",
 

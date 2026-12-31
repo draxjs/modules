@@ -22,7 +22,7 @@ const buttonConfig = useCrudButtonConfig("filter")
 </script>
 
 <template>
-  <div v-if="entity.dynamicFiltersEnable" id="crud-filter-button-wrapper" class="crud-filter-button-wrapper">
+  <div v-if="entity.isFilterable && entity.dynamicFiltersEnable" id="crud-filter-button-wrapper" class="crud-filter-button-wrapper">
     <v-tooltip id="crud-filter-button-tooltip" class="crud-filter-button__tooltip" location="top">
       <template v-slot:activator="{ props }">
         <v-btn

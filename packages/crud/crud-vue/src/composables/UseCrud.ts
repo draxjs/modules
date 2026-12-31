@@ -39,7 +39,7 @@ export function useCrud(entity: IEntityCrud) {
     const {t: $t, te: $te} = useI18n()
 
     const isDynamicFiltersEnable = computed(() => {
-        return entity.dynamicFiltersEnable && store.dynamicFiltersEnable
+        return entity.isFilterable && entity.dynamicFiltersEnable && store.dynamicFiltersEnable
     })
 
     const exportError = computed({
@@ -627,6 +627,9 @@ export function useCrud(entity: IEntityCrud) {
                 await doPaginate()
                 closeDialog()
                 store.showMessage("Entity updated successfully!")
+                if(entity.redirectOnUpdate){
+                    router.push(entity.redirectOnUpdate(item))
+                }
                 return {status: 'updated', item: item}
             }
             throw new Error("provider.update not implemented")
@@ -654,6 +657,9 @@ export function useCrud(entity: IEntityCrud) {
                 await doPaginate()
                 closeDialog()
                 store.showMessage("Entity deleted successfully!")
+                if(entity.redirectOnDelete){
+                    router.push(entity.redirectOnDelete(formData))
+                }
                 return {status: 'deleted'}
             }
             throw new Error("provider.delete not implemented")

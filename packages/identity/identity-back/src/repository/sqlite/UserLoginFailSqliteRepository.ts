@@ -12,7 +12,7 @@ class UserLoginFailSqliteRepository extends AbstractSqliteRepository<IUserLoginF
     protected searchFields: string[] = [];
     protected booleanFields: string[] = [];
     protected identifier: string = '_id';
-    protected populateFields = [{field: 'user', table: 'users', identifier: '_id'}]
+    protected populateFields = []
     protected tableFields: SqliteTableField[] = [
         {name: "uuid", type: "TEXT", unique: false, primary: false},
         {name: "username", type: "TEXT", unique: false, primary: false},

@@ -51,7 +51,7 @@ type CustomRequest = FastifyRequest<{
         separator?: string
         pretty?: boolean | string
         fileName?: string
-        fields?: string
+        fields?: string | string[]
         dateFormat?: 'year' | 'month' | 'week' | 'day' | 'hour' | 'minute' | 'second'
     }
 }>
@@ -351,17 +351,15 @@ class AbstractFastifyController<T, C, U> extends CommonController {
         try {
             this.assertUpdatePermission(request)
             if (!request.params.id) {
-                reply.statusCode = 400
-                reply.send({error: 'BAD REQUEST'})
+                throw new BadRequestError()
             }
             const id = request.params.id
-            const payload = request.body
+            let payload: any = request.body
 
             let preItem = await this.service.findById(id)
 
             if (!preItem) {
-                reply.statusCode = 404
-                reply.send({error: 'NOT_FOUND'})
+                throw new NotFoundError()
             }
 
             if (!request.rbac.hasSomePermission([this.permission.All, this.permission.UpdateAll])) {
@@ -381,7 +379,8 @@ class AbstractFastifyController<T, C, U> extends CommonController {
                 delete payload[this.userField]
             }
 
-            await this.preUpdate(request, payload)
+            //Si el interceptor no devuelve nada, se usa el payload que pudo haber mutado
+            payload = await this.preUpdate(request, payload) ?? payload
             let item = await this.service.update(id, payload as U)
 
             if (!item) {
@@ -446,17 +445,15 @@ class AbstractFastifyController<T, C, U> extends CommonController {
         try {
             this.assertUpdatePermission(request)
             if (!request.params.id) {
-                reply.statusCode = 400
-                reply.send({error: 'BAD REQUEST'})
+                throw new BadRequestError()
             }
             const id = request.params.id
-            const payload = request.body
+            let payload: any = request.body
 
             let preItem = await this.service.findById(id)
 
             if (!preItem) {
-                reply.statusCode = 404
-                reply.send({error: 'NOT_FOUND'})
+                throw new NotFoundError()
             }
 
             if (!request.rbac.hasSomePermission([this.permission.All, this.permission.UpdateAll])) {
@@ -477,7 +474,8 @@ class AbstractFastifyController<T, C, U> extends CommonController {
                 delete payload[this.userField]
             }
 
-            await this.preUpdatePartial(request, payload)
+            //Si el interceptor no devuelve nada, se usa el payload que pudo haber mutado
+            payload = await this.preUpdatePartial(request, payload) ?? payload
             let item = await this.service.updatePartial(id, payload as U)
             if (!item) {
                 throw new NotFoundError()
@@ -505,8 +503,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
         try {
             this.assertDeletePermission(request)
             if (!request.params.id) {
-                reply.statusCode = 400
-                reply.send({error: 'BAD REQUEST'})
+                throw new BadRequestError()
             }
 
             const id = request.params.id
@@ -514,8 +511,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
             let item = await this.service.findById(id)
 
             if (!item) {
-                reply.statusCode = 404
-                reply.send({error: 'NOT_FOUND'})
+                throw new NotFoundError()
             }
 
             if (!request.rbac.hasSomePermission([this.permission.All, this.permission.DeleteAll])) {
@@ -547,8 +543,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
         try {
             this.assertReadPermission(request)
             if (!request.params.id) {
-                reply.statusCode = 400
-                reply.send({error: 'BAD REQUEST'})
+                throw new BadRequestError()
             }
 
 
@@ -577,11 +572,15 @@ class AbstractFastifyController<T, C, U> extends CommonController {
         try {
             this.assertReadPermission(request)
             if (!request.params.ids) {
-                reply.statusCode = 400
-                reply.send({error: 'BAD REQUEST'})
+                throw new BadRequestError()
             }
             const ids = request.params.ids.split(",")
-            let items = await this.service.findByIds(ids)
+
+            let filters: IDraxFieldFilter[] = []
+            this.applyUserAndTenantFilters(filters, request.rbac)
+            filters = await this.preRead(request, filters)
+
+            let items = await this.service.findByIds(ids, filters)
 
             if (!items || items.length === 0) {
                 throw new NotFoundError()
@@ -645,8 +644,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
         try {
             this.assertReadPermission(request)
             if (!request.params.field || !request.params.value) {
-                reply.statusCode = 400
-                reply.send({error: 'BAD REQUEST'})
+                throw new BadRequestError()
             }
 
             const limit = this.defaultLimit
@@ -672,8 +670,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
         try {
             this.assertReadPermission(request)
             if (!request.params.field || !request.params.value) {
-                reply.statusCode = 400
-                reply.send({error: 'BAD REQUEST'})
+                throw new BadRequestError()
             }
 
             const field = request.params.field
@@ -909,9 +906,11 @@ class AbstractFastifyController<T, C, U> extends CommonController {
         try {
             this.assertReadPermission(request)
 
-            const fields: string[] = request.query.fields ?
-                request.query.fields.split(',').map(f => f.trim()).filter(f => f.length > 0) :
-                []
+            //Con la validacion de Fastify activa, fields llega como array
+            const fields: string[] = [request.query.fields ?? []].flat()
+                .flatMap(value => value.split(','))
+                .map(f => f.trim())
+                .filter(f => f.length > 0)
 
             const dateFormat = request.query.dateFormat ? request.query.dateFormat : 'day'
 

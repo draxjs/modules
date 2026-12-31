@@ -9,6 +9,8 @@ function LoadIdentityConfigFromEnv() {
         process.env[IdentityConfig.EmailVerificationTTLSeconds], 86400, IdentityConfig.EmailVerificationTTLSeconds))
     DraxConfig.set(IdentityConfig.EmailVerificationResendCooldownSeconds, positiveVerificationSeconds(
         process.env[IdentityConfig.EmailVerificationResendCooldownSeconds], 60, IdentityConfig.EmailVerificationResendCooldownSeconds))
+    DraxConfig.set(IdentityConfig.PasswordRecoveryTTLSeconds, positiveVerificationSeconds(
+        process.env[IdentityConfig.PasswordRecoveryTTLSeconds], 3600, IdentityConfig.PasswordRecoveryTTLSeconds))
     DraxConfig.set(IdentityConfig.RegistrationTenantEnabled, process.env[IdentityConfig.RegistrationTenantEnabled])
     DraxConfig.set(IdentityConfig.RememberMeEnabled, process.env[IdentityConfig.RememberMeEnabled])
     DraxConfig.set(IdentityConfig.RefreshTokenTTLSeconds, process.env[IdentityConfig.RefreshTokenTTLSeconds])

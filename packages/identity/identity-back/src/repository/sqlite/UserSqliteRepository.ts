@@ -46,6 +46,8 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
         {name: "emailCodeExpiresAt", type: "INTEGER", unique: false, primary: false},
         {name: "emailVerificationLastAttemptAt", type: "INTEGER", unique: false, primary: false},
         {name: "phoneCode", type: "TEXT", unique: false, primary: false},
+        {name: "recoveryCode", type: "TEXT", unique: false, primary: false},
+        {name: "recoveryCodeExpiresAt", type: "INTEGER", unique: false, primary: false},
     ]
     protected verbose: boolean;
 
@@ -207,8 +209,8 @@ class UserSqliteRepository extends AbstractSqliteRepository<IUser, IUserCreate, 
         return user
     }
 
-    async findByRecoveryCode(code: string): Promise<IUser> {
-        const user = this.db.prepare('SELECT * FROM users WHERE recoveryCode = ? AND active = 1').get(code);
+    async findByRecoveryCode(code: string, now: number): Promise<IUser> {
+        const user = this.db.prepare('SELECT * FROM users WHERE recoveryCode = ? AND recoveryCodeExpiresAt > ? AND active = 1').get(code, now);
         if (!user) {
             return null
         }

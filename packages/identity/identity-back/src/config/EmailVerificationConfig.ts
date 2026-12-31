@@ -19,3 +19,8 @@ export function emailVerificationConfig() {
             60, IdentityConfig.EmailVerificationResendCooldownSeconds),
     };
 }
+
+export function passwordRecoveryTTL(): number {
+    return positiveVerificationSeconds(DraxConfig.get(IdentityConfig.PasswordRecoveryTTLSeconds) ?? process.env[IdentityConfig.PasswordRecoveryTTLSeconds],
+        3600, IdentityConfig.PasswordRecoveryTTLSeconds);
+}

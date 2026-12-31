@@ -14,8 +14,8 @@ class AgentSessionSqliteRepository extends AbstractSqliteRepository<IAgentSessio
     protected jsonFields: string[] = ['messages'];
     protected identifier: string = '_id';
     protected populateFields = [
-        { field: 'tenant', table: 'tenant', identifier: '_id' },
-{ field: 'user', table: 'user', identifier: '_id' }
+        { field: 'tenant', table: 'tenants', identifier: '_id' },
+{ field: 'user', table: 'users', identifier: '_id' }
     ]
     protected verbose: boolean = false;
     protected tableFields: SqliteTableField[] = [

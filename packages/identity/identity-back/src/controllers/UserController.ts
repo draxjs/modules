@@ -2,9 +2,9 @@ import type {IUser, IUserUpdate, IUserCreate, ILoginRequest} from "@drax/identit
 import {AbstractFastifyController} from "@drax/crud-back";
 import RegistrationCompleteHtml from "../html/RegistrationCompleteHtml.js";
 import {
-    CommonConfig,
     DraxConfig,
     StoreManager,
+    multipartUploadOptions,
     ValidationError,
     UnauthorizedError, SecuritySensitiveError, BadRequestError, ZodErrorToValidationError,
 } from "@drax/common-back";
@@ -16,7 +16,6 @@ import UserPermissions from "../permissions/UserPermissions.js";
 import BadCredentialsError from "../errors/BadCredentialsError.js";
 import ExternalAuthUnavailableError from '../errors/ExternalAuthUnavailableError.js';
 import type {ILoginContext} from '../services/ExternalAuthProvider.js';
-import {join} from "path";
 import {IdentityConfig} from "../config/IdentityConfig.js";
 import UserEmailService from "../services/UserEmailService.js";
 import {IDraxCrudEvent, IDraxFieldFilter} from "@drax/crud-share";
@@ -27,12 +26,10 @@ import {LoginBodyRequestSchema, RefreshTokenBodyRequestSchema} from "../schemas/
 import {RegisterBodyRequestSchema} from "../schemas/RegisterSchema.js";
 import UserVerificationServiceFactory from '../factory/UserVerificationServiceFactory.js';
 import VerificationResendRateLimiter from '../middleware/VerificationResendRateLimiter.js';
+import {assertUserInSessionTenant} from '../utils/AssertUserInSessionTenant.js';
+import {assertManageableRole} from '../utils/AssertManageableRole.js';
+import {avatarDir, avatarUrl} from '../utils/AvatarStorage.js';
 import {z} from 'zod';
-
-
-const BASE_FILE_DIR = DraxConfig.getOrLoad(CommonConfig.FileDir) || 'files';
-const AVATAR_DIR = DraxConfig.getOrLoad(IdentityConfig.AvatarDir) || 'avatar';
-const BASE_URL = DraxConfig.getOrLoad(CommonConfig.BaseUrl) ? DraxConfig.get(CommonConfig.BaseUrl).replace(/\/$/, '') : ''
 
 
 class UserController extends AbstractFastifyController<IUser, IUserCreate, IUserUpdate> {
@@ -324,6 +321,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
         try {
             request.rbac.assertPermission(UserPermissions.Create)
             const payload = request.body
+            if (payload.role !== undefined) assertManageableRole(payload.role, request.rbac)
 
             payload.origin ??= 'Admin'
 
@@ -344,6 +342,9 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
 
             const userService = UserServiceFactory()
             let preUser = await userService.findById(id)
+            assertUserInSessionTenant(preUser, request.rbac)
+            assertManageableRole(preUser?.role, request.rbac)
+            if (payload.role !== undefined) assertManageableRole(payload.role, request.rbac)
             let user = await userService.update(id, payload, request.rbac.getAuthUser.tenantId)
             this.onUpdated(request, preUser, user)
             return user
@@ -358,6 +359,8 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             const id = request.params.id
             const userService = UserServiceFactory()
             let preUser = await userService.findById(id)
+            assertUserInSessionTenant(preUser, request.rbac)
+            assertManageableRole(preUser?.role, request.rbac)
             let r: boolean = await userService.delete(id)
             if (r) {
                 this.onDeleted(request, preUser)
@@ -395,8 +398,6 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             const userService = UserServiceFactory()
             const user = await userService.findByEmail(email)
             const code = await userService.recoveryCode(email)
-
-            console.log("CODE", code)
 
             if (code) {
                 await UserEmailService.recoveryCode(code, email)
@@ -475,6 +476,9 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             }
             const newPassword = request.body.newPassword
             const userService = UserServiceFactory()
+            const preUser = await userService.findById(userId)
+            assertUserInSessionTenant(preUser, request.rbac)
+            assertManageableRole(preUser?.role, request.rbac)
             const user = await userService.changeUserPassword(userId, newPassword)
             const detail = `User ${request.rbac.username} changed password for user ${user.username}.`;
             this.onUserEvent(request, 'changePassword', user?._id, detail)
@@ -490,7 +494,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             request.rbac.assertAuthenticated()
             const userId = request.rbac.userId
 
-            const data = await request.file()
+            const data = await request.file(multipartUploadOptions())
 
             const file = {
                 filename: data.filename,
@@ -498,9 +502,8 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
                 mimetype: data.mimetype
             }
 
-            const destinationPath = join(BASE_FILE_DIR, AVATAR_DIR)
-            const storedFile = await StoreManager.saveFile(file, destinationPath)
-            const urlFile = BASE_URL + '/api/users/avatar/' + storedFile.filename
+            const storedFile = await StoreManager.saveFile(file, avatarDir())
+            const urlFile = avatarUrl(storedFile.filename)
 
             //Save into DB
             const userService = UserServiceFactory()
@@ -524,10 +527,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
     async getAvatar(request, reply) {
         try {
             const filename = request.params.filename
-            const subPath = 'avatar'
-            const fileDir = join(BASE_FILE_DIR, subPath)
-            //console.log("FILE_DIR: ",fileDir, " FILENAME:", filename)
-            return reply.sendFile(filename, fileDir)
+            return reply.sendFile(filename, avatarDir())
         } catch (e) {
             this.handleError(e, reply)
         }

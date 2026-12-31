@@ -106,8 +106,8 @@ describe("UserRepositoryTest", function () {
     test("Update a user successfully.",  async function() {
         userAdminData = (await import("../../data-obj/users/root-sqlite-user")).default
         let userAdminDataUpdated = {...userAdminData, phone: "66666666"}
-        let userUpdated: IUser = await userRepository.update(userAdminDataUpdated.id as UUID, userAdminDataUpdated)
-        equal(userUpdated.phone,userUpdated.phone)
+        let userUpdated: IUser = await userRepository.update(userAdminData._id as UUID, userAdminDataUpdated)
+        equal(userUpdated.phone, "66666666")
     })
 
 

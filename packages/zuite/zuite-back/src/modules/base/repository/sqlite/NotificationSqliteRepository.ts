@@ -13,7 +13,7 @@ class NotificationSqliteRepository extends AbstractSqliteRepository<INotificatio
     protected booleanFields: string[] = [];
     protected identifier: string = '_id';
     protected populateFields = [
-        { field: 'user', table: 'user', identifier: '_id' }
+        { field: 'user', table: 'users', identifier: '_id' }
     ]
     protected verbose: boolean = false;
     protected tableFields: SqliteTableField[] = [

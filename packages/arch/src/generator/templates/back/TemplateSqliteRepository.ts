@@ -10,11 +10,31 @@ function generateSearchFields(schema: ISchema) {
     return searchFields.join(', ');
 }
 
+//Tablas de las entidades de Drax cuyo nombre difiere del de la entidad
+const DRAX_TABLES: Record<string, string> = {
+    User: 'users',
+    Role: 'roles',
+    Tenant: 'tenants',
+    UserApiKey: 'user_api_keys',
+    UserSession: 'user_sessions',
+    UserLoginFail: 'user_login_fails',
+    Dashboard: 'dashboards',
+    Audit: 'audits',
+    Setting: 'settings',
+}
+
+function getRefTable(field: string, ref?: string) {
+    if (!ref) {
+        throw new Error(`ref field '${field}' must have a ref`)
+    }
+    return DRAX_TABLES[ref] ?? ref
+}
+
 function generatePopulateFields(schema: ISchema) {
     let fields = [];
     for(const field in schema){
         if(['ref','array.ref'].includes(schema[field].type)){
-            fields.push(`{ field: '${field}', table: '${field}', identifier: '_id' }`);
+            fields.push(`{ field: '${field}', table: '${getRefTable(field, schema[field].ref)}', identifier: '_id' }`);
         }
     }
     return fields.join(',\n');
@@ -33,7 +53,7 @@ function generateBooleanFields(schema: ISchema) {
 function generateJsonFields(schema: ISchema) {
     let fields = [];
     for(const field in schema){
-        if(['object', 'record', 'array.string', 'array.refvalue', 'array.number', 'array.object', 'array.record', 'array.enum', 'array.file', 'array.fullFile'].includes(schema[field].type)){
+        if(['object', 'record', 'array.string', 'array.refvalue', 'array.number', 'array.object', 'array.record', 'array.enum', 'array.fullFile'].includes(schema[field].type)){
             fields.push(`'${field}'`);
         }
     }
@@ -46,10 +66,16 @@ function generateFields(schema: ISchema) {
 
         switch(schema[field].type){
             case 'number':
-                fields.push(`{name: "${field}", type: "NUMERIC", unique: ${schema[field].unique}, primary: false}`);
-            default:
-                fields.push(`{name: "${field}", type: "TEXT", unique: ${schema[field].unique}, primary: false}`);
+                fields.push(`{name: "${field}", type: "NUMERIC", unique: ${!!schema[field].unique}, primary: false}`);
                 break;
+            default:
+                fields.push(`{name: "${field}", type: "TEXT", unique: ${!!schema[field].unique}, primary: false}`);
+                break;
+        }
+    }
+    for(const field of ['createdAt', 'updatedAt']){
+        if(!schema[field]){
+            fields.push(`{name: "${field}", type: "TEXT", unique: false, primary: false}`);
         }
     }
     return fields.join(',\n');

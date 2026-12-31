@@ -69,26 +69,27 @@ class AuthRestProvider implements IAuthProvider {
         return await this.httpClient.get(url, {removeHeaders: ['Authorization']}) as IPasswordPolicy
     }
 
+    // The password and avatar endpoints answer with a body on success; any failure rejects the request.
     async changeOwnPassword(currentPassword: string, newPassword: string): Promise<boolean> {
         const url = '/api/users/password/change'
         const data = {currentPassword, newPassword}
-        let r = await this.httpClient.post(url, data)
-        return /true/i.test(r as string)
+        await this.httpClient.post(url, data)
+        return true
     }
 
     async recoveryPasswordRequest(email: string): Promise<boolean> {
         const url = '/api/users/password/recovery/request'
         const data = {email}
-        let r = await this.httpClient.post(url, data, {removeHeaders: ['Authorization']})
-        return /true/i.test(r as string)
+        await this.httpClient.post(url, data, {removeHeaders: ['Authorization']})
+        return true
     }
 
 
     async recoveryPasswordComplete(recoveryCode: string, newPassword: string): Promise<boolean> {
         const url = '/api/users/password/recovery/complete'
         const data = {recoveryCode, newPassword}
-        let r = await this.httpClient.post(url, data, {removeHeaders: ['Authorization']})
-        return /true/i.test(r as string)
+        await this.httpClient.post(url, data, {removeHeaders: ['Authorization']})
+        return true
     }
 
     async resendVerificationEmail(email: string): Promise<IVerificationResendResponse> {
@@ -105,8 +106,8 @@ class AuthRestProvider implements IAuthProvider {
         const url = '/api/users/avatar'
         const data = new FormData()
         data.append('file', file)
-        let r = await this.httpClient.post(url, data, {removeHeaders: ['content-type']})
-        return /true/i.test(r as string)
+        await this.httpClient.post(url, data, {removeHeaders: ['content-type']})
+        return true
     }
 }
 

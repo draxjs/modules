@@ -45,7 +45,8 @@ interface IUserRepository extends IDraxCrudRepository<IUser, IUserCreate, IUserU
     consumeEmailVerification(code: string, now: number): Promise<boolean>;
     findByEmailCode(code: string): Promise<IUser | null>;
     findByPhoneCode(code: string): Promise<IUser | null>;
-    findByRecoveryCode(code: string): Promise<IUser | null>;
+    /** Only returns the user while the code is valid: recoveryCodeExpiresAt > now. */
+    findByRecoveryCode(code: string, now: number): Promise<IUser | null>;
 }
 
 export {IUserRepository, IEmailVerificationClaim}

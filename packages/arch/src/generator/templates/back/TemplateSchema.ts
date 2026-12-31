@@ -14,9 +14,6 @@ const generateEntityBaseSchema = (schema: ISchema) => {
 
 
         switch (schema[field].type) {
-            case "id":
-                fields.push(`    ${field}: z.coerce.string()${schema[field].required? ".min(1,'validation.required')" : ".optional()"}`)
-                break;
             case "string":
             case "refvalue":
             case "password":
@@ -58,7 +55,7 @@ const generateEntityBaseSchema = (schema: ISchema) => {
                 if(!schema[field].schema){
                     throw new Error("object fields must have a schema")
                 }
-                fields.push(`    ${field}: z.object({${generateEntityBaseSchema(schema[field].schema)}})`)
+                fields.push(`    ${field}: z.object({${generateEntityBaseSchema(schema[field].schema)}})${schema[field].required ? "" : ".optional().nullable()"}`)
                 break;
             case "array.string":
             case "array.refvalue":
@@ -104,7 +101,11 @@ z.object({${generateEntityBaseSchema(schema[field].schema)}})
     return content;
 }
 
-const generateEntitySchema = (schema: ISchema) => {
+//Tipos cuyo schema base ya admite null cuando no son requeridos
+const NULLABLE_TYPES = ['number', 'date', 'record', 'fullFile', 'object']
+
+const generateEntitySchema = (entity: IEntitySchema) => {
+    const schema = entity.schema
     let content: string = ""
     let fields: Array<string> = []
 
@@ -114,18 +115,24 @@ const generateEntitySchema = (schema: ISchema) => {
 
 
         switch (schema[field].type) {
-            case "id":
-                fields.push(`    ${field}: z.coerce.string()${schema[field].required? "" : ".optional()"}`)
-                break;
             case "ref":
-                fields.push(`${field}: z.object({_id: z.coerce.string(), ${schema[field].refDisplay}: z.string()})${schema[field].required ? "" : ".nullable().optional()"}`)
+                fields.push(`${field}: z.object({_id: z.coerce.string(), ${schema[field].refDisplay ?? 'name'}: z.string()})${schema[field].required ? "" : ".nullable().optional()"}`)
                 break;
 
             case "array.ref":
-                fields.push(`${field}: z.array(z.object({_id: z.coerce.string(), ${schema[field].refDisplay}: z.string()}))${schema[field].required ? "" : ".optional()"}`)
+                fields.push(`${field}: z.array(z.object({_id: z.coerce.string(), ${schema[field].refDisplay ?? 'name'}: z.string()}))${schema[field].required ? "" : ".nullable().optional()"}`)
                 break;
             default:
+                //SQLite devuelve null en los campos opcionales sin valor
+                if(!schema[field].required && !NULLABLE_TYPES.includes(schema[field].type)){
+                    fields.push(`${field}: ${entity.name}BaseSchema.shape.${field}.nullable()`)
+                }
                 break;
+        }
+    }
+    for(const field of ['createdAt', 'updatedAt']){
+        if(!schema[field]){
+            fields.push(`${field}: z.coerce.date().nullable().optional()`)
         }
     }
     content += fields.join(",\n")
@@ -162,7 +169,7 @@ const ${entity.name}BaseSchema = z.object({
 const ${entity.name}Schema = ${entity.name}BaseSchema
     .extend({
       _id: z.coerce.string(),
-       ${generateEntitySchema(entity.schema)}
+       ${generateEntitySchema(entity)}
     })
 
 export default ${entity.name}Schema;

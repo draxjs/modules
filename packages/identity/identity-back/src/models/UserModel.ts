@@ -79,6 +79,7 @@ const UserMongoSchema = new mongoose.Schema<IUser>({
     emailVerificationLastAttemptAt: {type: Number, required: false, select: false},
     phoneCode: {type: String, required: false, index: false, select: false},
     recoveryCode: {type: String, required: false, index: false, select: false},
+    recoveryCodeExpiresAt: {type: Number, required: false, select: false},
 }, {timestamps: true, toJSON: {virtuals: true, transform: (_doc, result) => hideUserSecrets(result)},
     toObject: {virtuals: true, transform: (_doc, result) => hideUserSecrets(result)}});
 

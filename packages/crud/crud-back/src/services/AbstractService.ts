@@ -271,10 +271,10 @@ abstract class AbstractService<T, C, U> implements IDraxCrudService<T, C, U> {
 
     }
 
-    async findByIds(ids: Array<string>): Promise<T[]> {
+    async findByIds(ids: Array<string>, filters: IDraxFieldFilter[] = []): Promise<T[]> {
         try {
 
-            let items: T[] = await this._repository.findByIds(ids)
+            let items: T[] = await this._repository.findByIds(ids, filters)
 
             if (this.transformRead) {
                 items = await Promise.all(items.map(item => this.transformRead(item)))

@@ -357,9 +357,11 @@ class AbstractMongoRepository<T, C, U> implements IDraxCrud<T, C, U> {
         const query = {}
 
         if (search) {
-            query['$or'] = [
-                {name: new RegExp(this.escapeRegExp(search), 'i')},
-            ]
+            if (mongoose.Types.ObjectId.isValid(search)) {
+                query['_id'] = new mongoose.Types.ObjectId(search)
+            } else {
+                query['$or'] = this._searchFields.map(field => ({[field]: new RegExp(this.escapeRegExp(search), 'i')}))
+            }
         }
 
         MongooseQueryFilter.applyFilters(query, filters, this._model)

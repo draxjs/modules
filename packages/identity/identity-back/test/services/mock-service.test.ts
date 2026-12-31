@@ -1,25 +1,20 @@
-import {describe, it, beforeAll, afterAll} from "vitest"
-import MongoInMemory from "../db/MongoInMemory";
-
-
+import {describe, it, beforeAll, afterAll, expect} from "vitest"
+import MongoInMemory from "../setup/MongoInMemory";
 
 describe("MockTest", function () {
 
+    const mongoInMemory = new MongoInMemory()
+
     beforeAll(async () => {
-        await MongoInMemory.connect()
-        console.log("BEFORE MOCK", MongoInMemory.mongooseStatus, MongoInMemory.serverStatus)
-        return
+        await mongoInMemory.connect()
     })
 
     afterAll(async () => {
-        await MongoInMemory.DropAndClose()
-        console.log("AFTER MOCK", MongoInMemory.status, MongoInMemory.serverStatus)
-        return
+        await mongoInMemory.dropAndClose()
     })
 
-
-    it("should create MOCK", function () {
-        console.log("should create mock")
-
+    it("connects to the in-memory Mongo", function () {
+        expect(mongoInMemory.mongooseStatus).toBe(1)
+        expect(mongoInMemory.serverStatus).toBe("running")
     })
 })
