@@ -158,7 +158,8 @@ describe("Email Layout", function () {
 
     })
 
-    test("Email Layout send", async () => {
+    //Sends a real email: it only runs with a configured account
+    test.skipIf(!process.env.EMAIL_AUTH_USERNAME || !process.env.EMAIL_AUTH_PASSWORD)("Email Layout send", async () => {
 
         let emailLayoutService = new EmailLayoutService({
             headerCentered: false,

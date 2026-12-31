@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { access, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BadRequestError, NotFoundError } from "@drax/common-back";
+import { BadRequestError, CommonConfig, DraxConfig, NotFoundError } from "@drax/common-back";
 import MediaService from "../../src/services/MediaService.js";
 import { FileServiceFactory } from "../../src/factory/services/FileServiceFactory.js";
 import TestSetup from "../setup/TestSetup.js";
@@ -11,7 +11,9 @@ import TestSetup from "../setup/TestSetup.js";
 // @ts-ignore
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const fixturePath = join(__dirname, "..", "data", "test.jpg");
-const storePath = join(process.cwd(), "packages/media/media-back/test/store");
+//Own directory: the other suites run in parallel and share test/store
+const storeDir = "packages/media/media-back/test/store-service";
+const storePath = join(process.cwd(), storeDir);
 
 describe("Media Service Test", function () {
     const mediaService = new MediaService();
@@ -19,6 +21,7 @@ describe("Media Service Test", function () {
 
     beforeAll(async () => {
         await testSetup.setup();
+        DraxConfig.set(CommonConfig.FileDir, storeDir);
     });
 
     afterAll(async () => {
@@ -44,7 +47,7 @@ describe("Media Service Test", function () {
         });
 
         expect(saved.filename).toMatch(/test\.jpg$/);
-        expect(saved.relativePath).toBe(`packages/media/media-back/test/store/emails/2024/03/${saved.filename}`);
+        expect(saved.relativePath).toBe(`packages/media/media-back/test/store-service/emails/2024/03/${saved.filename}`);
         expect(saved.url).toBe(`http://localhost/api/file/emails/2024/03/${saved.filename}`);
 
         await access(saved.absolutePath);

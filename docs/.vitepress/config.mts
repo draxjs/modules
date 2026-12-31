@@ -862,7 +862,6 @@ export default defineConfig({
             },
             { text: 'Schemas', link: '/modules/crud/backend/schemas' },
             { text: 'Services', link: '/modules/crud/backend/services' },
-            { text: 'Workers', link: '/modules/crud/backend/workers' },
           ],
         },
         {

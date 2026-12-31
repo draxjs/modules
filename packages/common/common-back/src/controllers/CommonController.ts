@@ -8,6 +8,7 @@ import {InvalidIdError} from "../errors/InvalidIdError.js";
 import {SecuritySensitiveError} from "../errors/SecuritySensitiveError.js";
 import {UploadFileError} from "../errors/UploadFileError.js";
 import {LimitError} from "../errors/LimitError.js";
+import UniqueError from "../errors/UniqueError.js";
 import {InternalServerError} from "../errors/InternalServerError.js";
 
 
@@ -27,7 +28,8 @@ class CommonController{
             e instanceof InvalidIdError ||
             e instanceof SecuritySensitiveError ||
             e instanceof UploadFileError ||
-            e instanceof LimitError
+            e instanceof LimitError ||
+            e instanceof UniqueError
         ) {
             reply.status(e.statusCode).send(e.body);
         } else {

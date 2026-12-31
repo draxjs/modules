@@ -3,6 +3,7 @@ import { pipeline } from 'stream/promises'
 import {StreamSizeValidator} from './StreamSizeValidator.js';
 import {DEFAULT_MAX_UPLOAD_SIZE} from './MaxUploadSize.js';
 import fs from "fs";
+import {unlink} from "node:fs/promises";
 
 async function StreamFileStore(fileStream: Readable, maxSize:number = DEFAULT_MAX_UPLOAD_SIZE, destination: string): Promise<{bytesWritten: number}>  {
 
@@ -15,6 +16,8 @@ async function StreamFileStore(fileStream: Readable, maxSize:number = DEFAULT_MA
         }
     }catch (e){
         console.error(e)
+        //A failed upload must not leave a partial file on disk
+        await unlink(destination).catch(() => undefined)
         throw e
     }
 

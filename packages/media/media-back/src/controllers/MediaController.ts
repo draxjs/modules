@@ -1,9 +1,14 @@
 import {
+    BadRequestError,
     CommonController,
     multipartUploadOptions,
 } from "@drax/common-back";
 import {MediaPermissions} from "../permissions/MediaPermissions.js";
+import {FilePermissions} from "../permissions/FilePermissions.js";
 import {MediaService} from "../services/MediaService.js";
+
+import type {IFile} from "../interfaces/IFile";
+import type {IRbac} from "@drax/identity-share";
 
 class MediaController extends CommonController {
     protected mediaService: MediaService;
@@ -23,7 +28,10 @@ class MediaController extends CommonController {
             }
 
             const dir = request.params.dir
-            const data = await request.file(multipartUploadOptions())
+            const data = request.isMultipart() ? await request.file(multipartUploadOptions()) : undefined
+            if (!data) {
+                throw new BadRequestError("File is required")
+            }
             const storedFile = await this.mediaService.saveFile({
                 dir,
                 file: {
@@ -33,6 +41,7 @@ class MediaController extends CommonController {
                     encoding: data.encoding,
                 },
                 createdBy,
+                tenant: request.rbac.tenantId,
             })
 
             let theFile = {
@@ -77,6 +86,11 @@ class MediaController extends CommonController {
                 ? undefined
                 : !["false", "0", "no"].includes(String(request.query.deleteMetadata).toLowerCase())
 
+            this.assertOwnerAndTenant(
+                await this.mediaService.findMetadata({dir, year, month, filename}),
+                request.rbac
+            )
+
             const result = await this.mediaService.deleteFile({
                 dir,
                 year,
@@ -91,6 +105,14 @@ class MediaController extends CommonController {
         }
     }
 
+    protected assertOwnerAndTenant(file: IFile | null, rbac: IRbac): void {
+        if (file?.createdBy?.id && !rbac.hasSomePermission([FilePermissions.DeleteAll])) {
+            rbac.assertUserId(file.createdBy.id.toString())
+        }
+        if (file?.tenant && rbac.hasTenant) {
+            rbac.assertTenantId((file.tenant._id ?? file.tenant).toString())
+        }
+    }
 
 }
 

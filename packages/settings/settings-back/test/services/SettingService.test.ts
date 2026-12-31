@@ -21,6 +21,10 @@ class MockSettingRepository implements ISettingRepository {
         return undefined;
     }
 
+    async findById(id: string): Promise<ISetting | null> {
+        return {_id: id, key: 'existingKey', value: 'existingValue'} as ISetting;
+    }
+
     async fetchAll(): Promise<ISetting[]> {
         return [{
             id: '1',
@@ -208,11 +212,11 @@ describe('SettingService', () => {
         vi.spyOn(mockRepository, 'updatePartial').mockResolvedValue(expectedUpdatedSetting);
 
         // Act
-        const updatedSetting = await settingService.updateValue(settingId, newValue);
+        const updatedSetting = await settingService.updateValue(settingId, newValue, 'user-1');
 
         // Assert
         expect(updatedSetting).toEqual(expectedUpdatedSetting);
-        expect(mockRepository.updatePartial).toHaveBeenCalledWith(settingId, {value: newValue});
+        expect(mockRepository.updatePartial).toHaveBeenCalledWith(settingId, {value: newValue, updatedBy: 'user-1'});
     });
 
     it('should create a new setting if it does not exist when createOrUpdate is called', async () => {
@@ -251,7 +255,7 @@ describe('SettingService', () => {
     it('should update an existing setting if it exists when createOrUpdate is called', async () => {
         // Arrange
         const existingSetting: ISetting = {
-            id: '1',
+            _id: '1',
             key: 'existingKey',
             value: 'oldValue',
             label: 'Existing Key Label',
@@ -282,11 +286,12 @@ describe('SettingService', () => {
         vi.spyOn(mockRepository, 'updatePartial').mockResolvedValue(expectedUpdatedSetting);
 
         // Act
+        const {value: _value, ...dataWithoutValue} = updatedData;
         const result = await settingService.createOrUpdate(updatedData);
 
         // Assert
         expect(mockRepository.findOneBy).toHaveBeenCalledWith('key', updatedData.key);
-        expect(mockRepository.updatePartial).toHaveBeenCalledWith(existingSetting.id, updatedData);
+        expect(mockRepository.updatePartial).toHaveBeenCalledWith(existingSetting._id, dataWithoutValue); // keeps the value set by the user
         expect(result).toEqual(expectedUpdatedSetting);
     });
 

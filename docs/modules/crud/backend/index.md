@@ -15,7 +15,6 @@
 - `repository`: repositorios abstractos para Mongo y SQLite.
 - `schemas`: schemas compartidos de params, query y responses.
 - `services`: servicio abstracto con validación, hooks y exportación.
-- `workers`: workers de apoyo para exportación.
 
 ## Cuándo usarlo
 

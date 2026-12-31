@@ -1,4 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from "vitest"
+import {UnauthorizedError} from "@drax/common-back"
 import {AbstractFastifyController} from "../../src/controllers/AbstractFastifyController"
 
 const permission = {
@@ -110,4 +111,35 @@ describe("AbstractFastifyController", () => {
             expect(service.findById).not.toHaveBeenCalled()
             expect(service[method]).not.toHaveBeenCalled()
         })
+
+    it.each(["findById", "update", "updatePartial", "delete"] as const)(
+        "%s asserts a nested user field", async (method) => {
+            class Controller extends ItemController {
+                constructor() {
+                    super()
+                    this.userField = "createdBy.id"
+                    this.userAssert = true
+                }
+            }
+            service.findById.mockResolvedValueOnce({_id: "1", createdBy: {id: "u2"}} as any)
+            const data = request({params: {id: "1"}})
+            data.rbac.assertUserId = vi.fn(() => { throw new UnauthorizedError() })
+            const reply = recordingReply()
+            await (new Controller() as any)[method](data, reply)
+
+            expect(data.rbac.assertUserId).toHaveBeenCalledWith("u2")
+            expect(reply.sent[0][0]).toBe(401)
+        })
+
+    it.each(["findBy", "findOneBy"] as const)("%s rejects a param that is not a field name", async (method) => {
+        for (const field of ["$where", "1=1 OR name", "name--"]) {
+            const reply = recordingReply()
+            await (new ItemController() as any)[method](request({params: {field, value: "1"}}), reply)
+            expect(reply.sent[0][0]).toBe(400)
+        }
+        expect(service[method]).not.toHaveBeenCalled()
+
+        await (new ItemController() as any)[method](request({params: {field: "brand.id", value: "1"}}), recordingReply())
+        expect(service[method]).toHaveBeenCalledTimes(1)
+    })
 })

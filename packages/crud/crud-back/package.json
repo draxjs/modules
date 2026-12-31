@@ -16,8 +16,7 @@
     "tsc": "tsc -b tsconfig.json",
     "test": "node --import tsx --test test/**/*",
     "testService": "node --import tsx --test test/services/*.ts",
-    "testExports": "node --import tsx --test test/exports/*.ts",
-    "testWorkers": "node --import tsx --test test/workers/*.ts"
+    "testExports": "node --import tsx --test test/exports/*.ts"
   },
   "author": "Cristian Incarnato & Drax Team",
   "license": "ISC",

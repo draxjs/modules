@@ -163,7 +163,8 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
     castToBoolean(item: any) {
         for (const field of this.booleanFields) {
             if(item && item[field] != undefined){
-                item[field] = item[field] === 1 || item[field] === 'true'
+                //Una columna TEXT devuelve el 1 como '1.0'
+                item[field] = item[field] === 'true' || Number(item[field]) === 1
             }
 
         }

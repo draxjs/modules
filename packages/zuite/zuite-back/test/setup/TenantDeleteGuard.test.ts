@@ -50,7 +50,7 @@ it('blocks deletion of tenants with users through REST and GraphQL', async () =>
         tenant: linkedId
     });
 
-    const message = 'Cannot delete the tenant while it has associated users';
+    const message = 'No podes borrar tenants con usuarios asociados';
     const restBlocked = await deleteRest(linkedId);
     expect(restBlocked.statusCode).toBe(400);
     expect(restBlocked.json()).toMatchObject({message, i18nMessage: message});
