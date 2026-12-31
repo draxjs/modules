@@ -8,6 +8,44 @@ interface IChange{
     new: any;
 }
 
+const REDACTED = '***'
+const SENSITIVE_FIELD = /password|secret|token$|^(api|private)_?key$|^(recovery|email|phone)Code$/i
+
+//Un documento de Mongoose no expone sus campos en Object.keys
+function toPlain(item: any): any {
+    if (!item) {
+        return item
+    }
+    const plain = typeof item.toObject === 'function' ? item.toObject({virtuals: false, getters: false}) : {...item}
+    //El virtual id repite _id
+    if (plain._id && plain.id?.toString() === plain._id.toString()) {
+        delete plain.id
+    }
+    return plain
+}
+
+function redact(value: any): any {
+    if (Array.isArray(value)) {
+        return value.map(redact)
+    }
+    const source = typeof value?.toObject === 'function' && value._id ? value.toObject() : value
+    if (!source || Object.prototype.toString.call(source) !== '[object Object]' || source.constructor?.name === 'ObjectId') {
+        return value
+    }
+    return Object.fromEntries(Object.entries(source).map(([key, item]) => [key, redactField(key, item)]))
+}
+
+//Los objetos se recorren: apiKey tambien puede ser una referencia con id y nombre
+function redactField(field: string, value: any): any {
+    if (value === undefined || value === null || typeof value === 'boolean') {
+        return value
+    }
+    if (SENSITIVE_FIELD.test(field) && (typeof value !== 'object' || Array.isArray(value))) {
+        return REDACTED
+    }
+    return redact(value)
+}
+
 async function RegisterCrudEvent(crudEventData: IDraxCrudEvent){
 
     function diff(preItem: any = {}, postItem: any = {}): IChange[] {
@@ -114,7 +152,8 @@ async function RegisterCrudEvent(crudEventData: IDraxCrudEvent){
         return changes;
     }
 
-    let changes:IChange[] = diff(crudEventData.preItem, crudEventData.postItem)
+    let changes:IChange[] = diff(toPlain(crudEventData.preItem), toPlain(crudEventData.postItem))
+        .map(({field, old, new: value}) => ({field, old: redactField(field, old), new: redactField(field, value)}))
 
     let data: IAuditBase = {
         action: crudEventData.action,

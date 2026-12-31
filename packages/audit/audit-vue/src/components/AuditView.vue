@@ -60,11 +60,11 @@
     </div>
 
     <div
-        v-if="audit.tenant"
+        v-if="audit.tenant?.id"
         class="mb-1 audit-row"
     >
       <strong class="audit-label">{{ t('audit.field.tenant') }}:</strong>
-      <span>{{ audit.tenant?.name }}</span><span v-if="audit.tenant.id">(ID {{ audit.tenant?.id }})</span>
+      <span>{{ audit.tenant?.name }}</span> <span>(ID {{ audit.tenant.id }})</span>
     </div>
 
 

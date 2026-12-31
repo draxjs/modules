@@ -637,6 +637,15 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
 
             const tableField = this.tableFields.find(tf => tf.name === field)
 
+            //Un campo interno, como user.username, vive dentro de una columna JSON
+            const [column, ...path] = field.split('.')
+            if (path.length > 0 && this.jsonFields.includes(column) && path.every(key => /^\w+$/.test(key))) {
+                const extracted = `json_extract(${column}, '$.${path.join('.')}')`
+                selectParts.push(`${extracted} as "${field}"`)
+                groupParts.push(extracted)
+                continue
+            }
+
             if (!tableField) {
                 throw new Error(`Invalid field ${field}`)
             }
@@ -677,6 +686,7 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
             // for (const item of result) {
             //     await this.decorate(item)
             // }
+            result.forEach(group => this.deserializeSqliteData(group))
 
             return result
 

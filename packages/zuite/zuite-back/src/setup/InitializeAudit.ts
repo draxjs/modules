@@ -7,11 +7,8 @@ function InitializeAudit() {
 
 
     CrudEventEmitter.getInstance().on('crud:event', (data) => {
-        console.log('New Audit Event:', data)
-
         RegisterCrudEvent(data)
-            .then((Audit    ) => console.log('Audit Event registered successfully', Audit))
-            .catch(e => console.error(e))
+            .catch(e => console.error('Audit error', e))
     })
 
     //Load All Permissions

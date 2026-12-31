@@ -14,30 +14,35 @@
     "clean": "rm -rf dist",
     "copygql": "copyfiles -u 1 ./**/*.graphql dist/",
     "tsc": "tsc -b tsconfig.json",
-    "test": "node --import tsx --test test/**/*",
-    "testService": "node --import tsx --test test/services/*.ts",
-    "testExports": "node --import tsx --test test/exports/*.ts",
-    "testWorkers": "node --import tsx --test test/workers/*.ts"
+    "test": "vitest run"
   },
   "author": "Cristian Incarnato & Drax Team",
   "license": "ISC",
   "dependencies": {
+    "@drax/audit-share": "^3.79.0",
+    "@drax/common-back": "^3.79.0",
     "@drax/crud-back": "^3.79.0",
     "@drax/crud-share": "^3.79.0",
+    "@drax/identity-share": "^3.79.0",
     "mongoose": "^8.23.0",
     "mongoose-paginate-v2": "^1.8.3"
   },
   "peerDependencies": {
     "dayjs": "^1.11.19",
-    "mongoose-paginate-v2": "^1.8.3"
+    "fastify": "^5.7.1",
+    "mongoose-paginate-v2": "^1.8.3",
+    "mongoose-unique-validator": "^5.0.1",
+    "zod": "^4.3.5"
   },
   "devDependencies": {
     "@types/node": "^25.2.3",
     "copyfiles": "^2.4.1",
+    "mongodb-memory-server": "^10.1.4",
     "mongoose-paginate-v2": "^1.8.3",
     "ts-node": "^10.9.2",
     "tsc-alias": "^1.8.10",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
   },
   "gitHead": "55eccb1f82bf0e09736f3fa701088a1a8162129a"
 }

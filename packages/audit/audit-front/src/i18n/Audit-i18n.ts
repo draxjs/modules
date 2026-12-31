@@ -5,6 +5,15 @@ const messages = {
             menu: 'Audit',
             crud: 'Manage Audit',
             dashboard: 'Audit Dashboard',
+            from: 'From',
+            to: 'To',
+            noChanges: 'No changes',
+            card: {
+                userEntityAction: 'Audits by user, entity and action',
+                user: 'Audits by user',
+                entity: 'Audits by entity',
+                action: 'Audits by action',
+            },
             field: {
                 _id: '_id',
                 entity: 'entity',
@@ -32,9 +41,6 @@ const messages = {
         permission: {
             'audit':'Audit',
             'audit:view': 'View Audit',
-            'audit:create': 'Create Audit',
-            'audit:update': 'Edit Audit',
-            'audit:delete': 'Delete Audit',
             'audit:manage': 'Manage Audit',
         }
     },
@@ -44,6 +50,15 @@ const messages = {
             menu: 'Auditoria',
             crud: 'Gestionar Auditoria',
             dashboard: 'Auditoria Dashboard',
+            from: 'Desde',
+            to: 'Hasta',
+            noChanges: 'Sin cambios',
+            card: {
+                userEntityAction: 'Auditorías por usuario, entidad y acción',
+                user: 'Auditorías por usuario',
+                entity: 'Auditorías por entidad',
+                action: 'Auditorías por acción',
+            },
             field: {
                 _id: '_id',
                 entity: 'Entidad',
@@ -71,9 +86,6 @@ const messages = {
         permission: {
             'audit': 'Auditoria',
             'audit:view': 'Ver Auditoria',
-            'audit:create': 'Crear Auditoria',
-            'audit:update': 'Editar Auditoria',
-            'audit:delete': 'Eliminar Auditoria',
             'audit:manage': 'Gestionar Auditoria',
         }
     }

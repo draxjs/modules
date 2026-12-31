@@ -15,7 +15,7 @@
     "dev": "vite",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
-    "test:unit": "vitest",
+    "test:unit": "vitest run",
     "test:e2e": "start-server-and-test preview http://localhost:4173 'cypress run --e2e'",
     "test:e2e:dev": "start-server-and-test 'vite dev --port 4173' http://localhost:4173 'cypress open --e2e'",
     "build-only": "vite build",
@@ -25,8 +25,12 @@
   },
   "dependencies": {
     "@drax/audit-front": "^3.79.1",
+    "@drax/common-front": "^3.79.1",
     "@drax/crud-front": "^3.79.0",
-    "@drax/crud-share": "^3.79.0"
+    "@drax/crud-share": "^3.79.0",
+    "@drax/crud-vue": "^3.79.2",
+    "@drax/dashboard-share": "^3.79.0",
+    "@drax/dashboard-vue": "^3.79.1"
   },
   "peerDependencies": {
     "pinia": "^3.0.4",
@@ -40,6 +44,7 @@
     "@vitejs/plugin-vue": "^6.0.4",
     "@vue/test-utils": "^2.4.6",
     "@vue/tsconfig": "^0.8.1",
+    "jsdom": "^26.0.0",
     "pinia": "^3.0.4",
     "pinia-plugin-persistedstate": "^4.7.1",
     "typescript": "5.9.3",

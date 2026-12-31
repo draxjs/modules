@@ -29,7 +29,8 @@ const AuditBaseSchema = z.object({
     apiKey: z.object({
         id: z.string().optional().nullable(),
         name: z.string().optional().nullable()
-    }).optional().nullable()
+    }).optional().nullable(),
+    createdAt: z.date().optional()
 });
 
 const AuditSchema = AuditBaseSchema

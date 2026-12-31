@@ -267,7 +267,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
 
             if (user) {
                 const detail = `User ${user?.username} registered successfully.`;
-                this.onUserEvent(request, 'register', user?._id, detail)
+                this.onUserEvent(request, 'register', user._id.toString(), detail, {id: user._id.toString(), username: user.username})
 
                 const verificationEmailSent = await UserVerificationServiceFactory().send(user.email)
 
