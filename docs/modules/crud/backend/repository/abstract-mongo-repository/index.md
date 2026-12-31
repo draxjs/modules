@@ -66,6 +66,11 @@ Los métodos de lectura construyen un `query` mutable y luego aplican:
 - campos con `ref`: arma `$lookup` y `$unwind` para devolver el objeto poblado
 - campos simples: agrupa por valor directo
 
+### Campos ocultos
+
+- las referencias pobladas vuelven sin los campos `select: false` de su modelo
+- agrupar por un campo `select: false`, propio o de una referencia, lanza `ValidationError`
+
 ### dateFormat soportado
 
 - `year`

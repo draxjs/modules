@@ -6,7 +6,7 @@
 
 ## Qué hace
 
-- usa `useDashboardCard(card)`
+- usa `useDashboardCard(() => card)`
 - llama `fetchGroupByData()`
 - recarga datos en `onMounted` y cuando cambia la tarjeta
 - delega a `GroupByTableRender`, `GroupByPieRender`, `GroupByBarsRender` o `GroupByGalleryRender`

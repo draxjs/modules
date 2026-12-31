@@ -6,6 +6,6 @@
 
 ## Qué hace
 
-- usa `useDashboardCard(card)`
-- llama `fetchPaginateData()` en `onMounted`
+- usa `useDashboardCard(() => card)`
+- llama `fetchPaginateData()` en `onMounted` y cuando cambia la tarjeta
 - delega el render final a `PaginateTableRender`

@@ -17,3 +17,4 @@
 - usa `useEntityStore()` para descubrir entidades disponibles
 - usa `useDynamicFilters()` y `CrudFormField` de `crud-vue`
 - emite `save` y `cancel`
+- al guardar, convierte la altura a número (`450` si está vacía) y usa `day` si no hay formato de fecha
