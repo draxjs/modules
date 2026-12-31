@@ -6,14 +6,14 @@ import type {IEntityCrudField} from "@drax/crud-share";
 import type {PropType} from "vue";
 
 
-const valueModel = defineModel<any>({type: String})
+const valueModel = defineModel<any>({type: [String, Array]})
 
 const entityName = FileEntityCrud.instance.name
 
 const {name, label} = defineProps({
   name: {type: String as PropType<string>, required: false},
   label: {type: String as PropType<string>, required: false},
-  itemTitle: {type: [String], default: 'name'},
+  itemTitle: {type: [String], default: 'filename'},
   itemValue: {type: [String], default: '_id'},
   prependIcon: {type: String},
   prependInnerIcon: {type: String},
@@ -52,6 +52,11 @@ const field: IEntityCrudField = {
     v-model="valueModel"
     :field="field"
     :entity="FileEntityCrud.instance"
+    :item-title="itemTitle"
+    :item-value="itemValue"
+    :multiple="multiple"
+    :chips="chips"
+    :closable-chips="closableChips"
     :hint="hint"
     :persistent-hint="persistentHint"
     :error-messages="errorMessages"

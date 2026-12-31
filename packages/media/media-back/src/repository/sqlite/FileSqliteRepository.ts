@@ -14,7 +14,7 @@ class FileSqliteRepository extends AbstractSqliteRepository<IFile, IFileBase, IF
     protected jsonFields: string[] = ['tags', 'createdBy', 'updatedBy'];
     protected identifier: string = '_id';
     protected populateFields = [
-
+        {field: 'tenant', table: 'tenants', identifier: '_id'}
     ]
     protected verbose: boolean = false;
     protected tableFields: SqliteTableField[] = [
@@ -38,7 +38,8 @@ class FileSqliteRepository extends AbstractSqliteRepository<IFile, IFileBase, IF
         {name: "ttlSeconds", type: "REAL", unique: undefined, primary: false},
         {name: "expiresAt", type: "TEXT", unique: undefined, primary: false},
         {name: "isPublic", type: "TEXT", unique: undefined, primary: false},
-        {name: "hits", type: "REAL", unique: undefined, primary: false}
+        {name: "hits", type: "REAL", unique: undefined, primary: false},
+        {name: "tenant", type: "TEXT", unique: false, primary: false}
     ]
 
 }

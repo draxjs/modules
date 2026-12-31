@@ -17,7 +17,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const templatePath = path.join(__dirname, 'template.pug');
 
-describe("Email Service", function () {
+//These tests send real emails: they only run with a configured service
+describe.skipIf(!process.env.EMAIL_TYPE)("Email Service", function () {
 
 
     test("Email Send with Preview Logo Title default style", async () => {

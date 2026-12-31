@@ -5,7 +5,7 @@ import {
     LimitError,
     NotFoundError,
     BadRequestError,
-    CommonController, setNestedValue
+    CommonController, getNestedValue, setNestedValue
 } from "@drax/common-back";
 import {IRbac} from "@drax/identity-share";
 import type {FastifyReply, FastifyRequest} from "fastify";
@@ -167,12 +167,10 @@ class AbstractFastifyController<T, C, U> extends CommonController {
         //Si tenantAssert esta habilitado y si ademas el usuario pertenece a un tenant
         if (this.tenantAssert && rbac.hasTenant) {
 
-            //Si esta populado
-            if (item[this.tenantField]?._id) {
-                rbac.assertTenantId(item[this.tenantField]._id.toString())//
-                //Si esta crudo
-            } else if (item[this.tenantField]) {
-                rbac.assertTenantId(item[this.tenantField].toString())
+            const tenant = getNestedValue(item, this.tenantField)
+            //Puede estar populado o crudo
+            if (tenant) {
+                rbac.assertTenantId((tenant._id ?? tenant).toString())
             }
         }
     }
@@ -180,11 +178,22 @@ class AbstractFastifyController<T, C, U> extends CommonController {
     protected assertUser(item: T, rbac: IRbac) {
 
         if (this.userAssert) {
-            if (item[this.userField]?._id) {
-                rbac.assertUserId(item[this.userField]._id.toString())
-            } else if (item[this.userField]) {
-                rbac.assertUserId(item[this.userField].toString())
+            const user = getNestedValue(item, this.userField)
+            if (user) {
+                rbac.assertUserId((user._id ?? user).toString())
             }
+        }
+    }
+
+    //Sobrescribir para permitir la lectura de registros ajenos sin permitir su edicion
+    protected assertUserRead(item: T, rbac: IRbac) {
+        this.assertUser(item, rbac)
+    }
+
+    //El nombre del campo llega en la URL y se usa en la consulta
+    protected assertFieldName(field: string) {
+        if (!/^[A-Za-z_]\w*(\.\w+)*$/.test(field)) {
+            throw new BadRequestError("Invalid field name")
         }
     }
 
@@ -555,7 +564,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
             }
 
             if (!request.rbac.hasSomePermission([this.permission.All, this.permission.ViewAll])) {
-                this.assertUser(item, request.rbac)
+                this.assertUserRead(item, request.rbac)
             }
 
             this.assertTenant(item, request.rbac)
@@ -646,6 +655,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
             if (!request.params.field || !request.params.value) {
                 throw new BadRequestError()
             }
+            this.assertFieldName(request.params.field)
 
             const limit = this.defaultLimit
             const field = request.params.field
@@ -672,6 +682,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
             if (!request.params.field || !request.params.value) {
                 throw new BadRequestError()
             }
+            this.assertFieldName(request.params.field)
 
             const field = request.params.field
             const value = request.params.value

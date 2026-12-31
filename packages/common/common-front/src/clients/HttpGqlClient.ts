@@ -13,15 +13,11 @@ class HttpGqlClient implements IGqlClient {
 
   url: string;
   baseHeaders: IHttpHeader;
-  private signal: AbortSignal;
-  private controller: AbortController;
   private timeout: number;
 
   constructor(url: string = '/graphql', baseHeaders: IHttpHeader = {'content-type': 'application/json'}, timeout: number = 10000) {
     this.url = url;
     this.baseHeaders = baseHeaders;
-    this.controller = new AbortController();
-    this.signal = this.controller.signal;
     this.timeout = timeout;
   }
 
@@ -59,19 +55,19 @@ class HttpGqlClient implements IGqlClient {
   }
 
   async exec( query: string, variables: object, options: IGqlOptions): Promise<object> {
+    const controller = new AbortController();
+    const timeout = this.resolveTimeout(options);
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
     try {
       const url = this.url;
       const headers: IHttpHeader = {...this.baseHeaders, ...options?.headers};
       const data = {query, variables}
-      const timeout = this.resolveTimeout(options);
-      const timeoutId = setTimeout(() => this.controller.abort(), timeout)
       const response = await fetch(url, {
         method: 'POST',
         headers: headers,
         body: JSON.stringify(data),
-        signal: this.signal,
+        signal: controller.signal,
       });
-      clearTimeout(timeoutId);
 
       if (!response.ok) {
         const body: string = await response.json();
@@ -94,6 +90,8 @@ class HttpGqlClient implements IGqlClient {
       return result.data
     } catch (error) {
       throw this.errorHandler(error as Error)
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -107,19 +105,19 @@ class HttpGqlClient implements IGqlClient {
   }
 
   async upload(data: FormData, options: IGqlOptions): Promise<object> {
+    const controller = new AbortController();
+    const timeout = this.resolveTimeout(options);
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
     try {
       const url = this.url;
       const headers: IHttpHeader = {...this.baseHeaders, ...options?.headers};
       delete headers['content-type']
-      const timeout = this.resolveTimeout(options);
-      const timeoutId = setTimeout(() => this.controller.abort(), timeout)
       const response = await fetch(url, {
         method: 'POST',
         headers: headers,
         body: data,
-        signal: this.signal,
+        signal: controller.signal,
       });
-      clearTimeout(timeoutId);
 
       if (!response.ok) {
         const body: string = await response.json();
@@ -142,6 +140,8 @@ class HttpGqlClient implements IGqlClient {
       return result.data
     } catch (error) {
       throw this.errorHandler(error as Error)
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 }

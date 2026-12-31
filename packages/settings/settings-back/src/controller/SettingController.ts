@@ -99,7 +99,7 @@ class SettingController {
             if (e instanceof ValidationError) {
                 reply.statusCode = e.statusCode
                 reply.send({error: e.message, inputErrors: e.errors})
-            } else if (e instanceof UnauthorizedError) {
+            } else if (e instanceof UnauthorizedError || e instanceof NotFoundError) {
                 reply.statusCode = e.statusCode
                 reply.send({error: e.message})
             } else {

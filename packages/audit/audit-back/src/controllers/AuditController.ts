@@ -3,6 +3,7 @@ import {AbstractFastifyController} from "@drax/crud-back";
 import AuditPermissions from "../permissions/AuditPermissions.js";
 import type {IAudit, IAuditBase} from "@drax/audit-share";
 import type {FastifyReply, FastifyRequest} from "fastify";
+import type {IRbac} from "@drax/identity-share";
 import {MethodNotAllowedError} from "@drax/common-back";
 
 class AuditController extends AbstractFastifyController<IAudit, IAuditBase, IAuditBase> {
@@ -15,8 +16,15 @@ class AuditController extends AbstractFastifyController<IAudit, IAuditBase, IAud
         this.userFilter = false;
         this.tenantSetter = false;
         this.userSetter = false;
-        this.tenantAssert = false;
+        this.tenantAssert = true;
         this.userAssert = false;
+    }
+
+    //Audits without tenant are not listed to a tenant session, so they cannot be read by id either
+    protected assertTenant(item: IAudit, rbac: IRbac) {
+        if (rbac.hasTenant) {
+            rbac.assertTenantId(item.tenant?.id)
+        }
     }
 
     async create(request: FastifyRequest, reply: FastifyReply): Promise<IAudit> {

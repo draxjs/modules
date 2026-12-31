@@ -1,5 +1,6 @@
 import z from "zod";
 import type {IQueryFilter} from "../interfaces/IQueryFilter";
+import {sqlField} from "./SqlField.js";
 
 class SqlQueryFilter {
 
@@ -60,64 +61,68 @@ class SqlQueryFilter {
             return null
         }
 
+        const field = sqlField(filter.field)
+        //SQLite stores booleans as 1 and 0
+        const value = typeof filter.value === 'boolean' ? Number(filter.value) : filter.value
+
         switch (filter.operator) {
             case 'like':
                 return {
-                    sql: `${filter.field} LIKE ?`,
-                    params: [`%${filter.value}%`]
+                    sql: `${field} LIKE ?`,
+                    params: [`%${value}%`]
                 }
             case 'eq':
                 return {
-                    sql: `${filter.field} = ?`,
-                    params: [filter.value]
+                    sql: `${field} = ?`,
+                    params: [value]
                 }
             case 'ne':
                 return {
-                    sql: `${filter.field} != ?`,
-                    params: [filter.value]
+                    sql: `${field} != ?`,
+                    params: [value]
                 }
             case 'empty':
                 return {
-                    sql: `(${filter.field} IS NULL OR ${filter.field} = '')`,
+                    sql: `(${field} IS NULL OR ${field} = '')`,
                     params: []
                 }
             case 'in': {
-                const values = this.normalizeArrayValue(filter.value)
+                const values = this.normalizeArrayValue(value)
                 const placeholders = values.map(() => '?').join(',')
 
                 return {
-                    sql: `${filter.field} IN (${placeholders})`,
+                    sql: `${field} IN (${placeholders})`,
                     params: values
                 }
             }
             case 'nin': {
-                const values = this.normalizeArrayValue(filter.value)
+                const values = this.normalizeArrayValue(value)
                 const placeholders = values.map(() => '?').join(',')
 
                 return {
-                    sql: `${filter.field} NOT IN (${placeholders})`,
+                    sql: `${field} NOT IN (${placeholders})`,
                     params: values
                 }
             }
             case 'gt':
                 return {
-                    sql: `${filter.field} > ?`,
-                    params: [filter.value]
+                    sql: `${field} > ?`,
+                    params: [value]
                 }
             case 'gte':
                 return {
-                    sql: `${filter.field} >= ?`,
-                    params: [filter.value]
+                    sql: `${field} >= ?`,
+                    params: [value]
                 }
             case 'lt':
                 return {
-                    sql: `${filter.field} < ?`,
-                    params: [filter.value]
+                    sql: `${field} < ?`,
+                    params: [value]
                 }
             case 'lte':
                 return {
-                    sql: `${filter.field} <= ?`,
-                    params: [filter.value]
+                    sql: `${field} <= ?`,
+                    params: [value]
                 }
             default:
                 throw new Error(`Unsupported operator ${filter.operator}`)

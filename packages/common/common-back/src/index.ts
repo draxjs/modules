@@ -60,6 +60,7 @@ import {createDirIfNotExist} from "./utils/CreateDirIfNotExist.js";
 import {isValidIsoDate} from "./utils/IsValidIsoDate.js";
 import {isValidObjectId} from "./utils/IsValidObjectId.js";
 import {setNestedValue} from "./utils/setNestedValue.js";
+import {getNestedValue} from "./utils/getNestedValue.js";
 
 //Store
 import {StoreManager} from "./store/StoreManager.js";
@@ -82,6 +83,7 @@ export {
     isValidObjectId,
     isValidIsoDate,
     setNestedValue,
+    getNestedValue,
 
     //Controllers
     CommonController,

@@ -115,7 +115,8 @@ describe("File Endpoints Test", function () {
 
         expect(updateResp.statusCode).toBe(200)
         const updatedEntity = await updateResp.json()
-        expect(updatedEntity.filename).toBe("Updated File")
+        expect(updatedEntity.filename).toBe(newFile.filename)
+        expect(updatedEntity.description).toBe("Updated description")
 
         const verifyResp = await testSetup.fastifyInstance.inject({
             method: 'GET',
@@ -125,7 +126,7 @@ describe("File Endpoints Test", function () {
 
         const verifiedEntity = await verifyResp.json()
         expect(verifyResp.statusCode).toBe(200)
-        expect(verifiedEntity.filename).toBe("Updated File")
+        expect(verifiedEntity.description).toBe("Updated description")
     })
 
     it("should create and update partial a File and finally find by id", async () => {
@@ -162,7 +163,7 @@ describe("File Endpoints Test", function () {
         expect(resp.statusCode).toBe(200)
 
         const updateData: any = {
-            filename: "Updated Partial"
+            description: "Updated Partial"
         }
 
         const updateResp = await testSetup.fastifyInstance.inject({
@@ -174,7 +175,7 @@ describe("File Endpoints Test", function () {
 
         expect(updateResp.statusCode).toBe(200)
         const updatedEntity = await updateResp.json()
-        expect(updatedEntity.filename).toBe("Updated Partial")
+        expect(updatedEntity.description).toBe("Updated Partial")
 
         const verifyResp = await testSetup.fastifyInstance.inject({
             method: 'GET',
@@ -184,7 +185,7 @@ describe("File Endpoints Test", function () {
 
         const verifiedEntity = await verifyResp.json()
         expect(verifyResp.statusCode).toBe(200)
-        expect(verifiedEntity.filename).toBe("Updated Partial")
+        expect(verifiedEntity.description).toBe("Updated Partial")
     })
 
     it("should create and delete a File", async () => {

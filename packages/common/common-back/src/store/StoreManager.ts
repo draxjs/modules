@@ -45,7 +45,7 @@ class StoreManager {
 
         //Improve filename uniqueness and split into year and month folders
         const random = crypto.randomBytes(8).toString('hex')
-        const filename = `${random}-${file.filename.replace(/\s+/g,'-')}`;
+        const filename = `${random}-${file.filename.replace(/[\s/\\]+/g,'-')}`;
         destinationPath = join(destinationPath);
 
         createDirIfNotExist(destinationPath)

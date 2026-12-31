@@ -1,4 +1,4 @@
-import {test} from 'node:test';
+import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from "fs";
 import type {IUploadFile} from "../../../../common/common-back/src/interfaces/IUploadFile";
@@ -7,6 +7,10 @@ import {join} from "path";
 import UploadFileError from "../../../../common/common-back/src/errors/UploadFileError";
 
 const __dirname = new URL(".", import.meta.url).pathname;
+const storePath = join(__dirname, '..', 'store-stream');
+
+before(() => fs.mkdirSync(storePath, {recursive: true}));
+after(() => fs.rmSync(storePath, {recursive: true, force: true}));
 
 async function simulateUploadFile(): Promise<IUploadFile> {
     const path = join(__dirname, '..', 'data', 'test.jpg');
@@ -23,7 +27,7 @@ async function simulateUploadFile(): Promise<IUploadFile> {
 test('StreamFileStore max size exceeded', async () => {
 
     const file = await simulateUploadFile();
-    const path = join(__dirname, '..', 'store', file.filename);
+    const path = join(storePath, file.filename);
 
 
     await assert.rejects(
@@ -42,7 +46,7 @@ test('StreamFileStore max size exceeded', async () => {
 test('StreamFileStore stored', async () => {
 
     const file = await simulateUploadFile();
-    const path = join(__dirname, '..', 'store', file.filename);
+    const path = join(storePath, file.filename);
 
     await StreamFileStore(file.fileStream, 80000, path)
 

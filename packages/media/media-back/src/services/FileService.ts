@@ -4,6 +4,7 @@ import type {IFileBase, IFile} from "../interfaces/IFile.js";
 import {AbstractService} from "@drax/crud-back";
 import type {ZodObject, ZodRawShape} from "zod";
 import {StoreManager} from "@drax/common-back";
+import {toStoragePath} from "../utils/StoragePath.js";
 
 class FileService extends AbstractService<IFile, IFileBase, IFileBase> {
 
@@ -16,8 +17,14 @@ class FileService extends AbstractService<IFile, IFileBase, IFileBase> {
                 return;
             }
 
+            const storagePath = toStoragePath(item.relativePath);
+            if (!storagePath) {
+                console.warn(`File outside the storage directory was not deleted: ${item.relativePath}`);
+                return;
+            }
+
             try {
-                await StoreManager.deleteFilepath(item.relativePath);
+                await StoreManager.deleteFilepath(storagePath);
             } catch (error) {
                 console.error(error);
             }

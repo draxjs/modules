@@ -284,9 +284,10 @@ describe('Native LDAP login (source routes, real Drax services and SQLite)', () 
 
     it('rejects an imported recovery code and LDAP login after the integration is disabled', async () => {
         expect((await login()).statusCode).toBe(200);
-        db.exec('ALTER TABLE users ADD COLUMN recoveryCode TEXT');
-        db.prepare("UPDATE users SET recoveryCode = 'old-code'").run();
-        await expect(UserServiceFactory().changeUserPasswordByCode('old-code', 'Replacement-Password-42!')).rejects.toBeDefined();
+        //A code that has not expired: the account is rejected for being external
+        db.prepare("UPDATE users SET recoveryCode = 'old-code', recoveryCodeExpiresAt = ?").run(Date.now() + 60000);
+        await expect(UserServiceFactory().changeUserPasswordByCode('old-code', 'Replacement-Password-42!'))
+            .rejects.toMatchObject({errors: [{field: 'recoveryCode', reason: 'validation.notFound'}]});
         DraxConfig.set('DRAX_LDAP_ENABLED', 'false');
         expect((await login()).statusCode).toBe(401);
         expect(raw().password).toBeNull();

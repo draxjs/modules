@@ -7,6 +7,7 @@ const RecoveryRoute = [
     component: RecoveryPage,
     meta: {
       auth: true,
+      permission: 'recovery:manage',
     }
   },
 ];

@@ -5,6 +5,8 @@ class MongooseConector{
     private options: ConnectOptions;
     private reconnectionTime: number;
     private mongoUri: string;
+    private reconnectTimer?: NodeJS.Timeout;
+    private closed: boolean = false;
 
 
     constructor(mongoUri:string, options: ConnectOptions = {}, reconnectionTime:number= 5000) {
@@ -68,19 +70,30 @@ class MongooseConector{
     handleError(){
         mongoose.connection.on('error', (event) => {
             console.warn('MongooseConector: mongoose connection error.',event)
-            setTimeout(() => this.connect(), this.getReconnectionTime)
+            this.scheduleReconnect()
         })
     }
 
     handleDisconnected(){
         mongoose.connection.on('disconnected', (event) => {
             console.warn('MongooseConector: mongoose connection disconnected.',event)
-            setTimeout(() => this.connect(), this.getReconnectionTime)
+            this.scheduleReconnect()
         })
     }
 
+    //One failure can be reported by several events, so only one retry is kept pending
+    private scheduleReconnect(){
+        if(this.closed || this.reconnectTimer){
+            return
+        }
+        this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = undefined
+            this.connect()
+        }, this.getReconnectionTime)
+    }
 
     async connect(){
+        this.closed = false
         if(!this.hasMongoUri){
             throw new Error("MongooseConector: MONGO_URI not found")
         }
@@ -89,12 +102,15 @@ class MongooseConector{
             await mongoose.connect(this.getMongoUri, this.getOptions)
         } catch (error) {
             console.error("MongooseConector: connect error", error)
-           setTimeout(this.connect,this.getReconnectionTime)
+            this.scheduleReconnect()
         }
 
     }
 
     async disconnect(){
+        this.closed = true
+        clearTimeout(this.reconnectTimer)
+        this.reconnectTimer = undefined
         await mongoose.disconnect()
     }
 

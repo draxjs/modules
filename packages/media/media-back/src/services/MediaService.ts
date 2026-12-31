@@ -9,6 +9,8 @@ import type {IUploadFile, IUploadFileResult} from "@drax/common-back";
 import {join, resolve} from "node:path";
 import {access} from "node:fs/promises";
 import {FileServiceFactory} from "../factory/services/FileServiceFactory.js";
+import type {IFile} from "../interfaces/IFile";
+import {storageBaseDir, toStoragePath} from "../utils/StoragePath.js";
 
 interface IMediaCreatedBy {
     id: string;
@@ -19,6 +21,7 @@ interface IMediaSaveFileParams {
     dir: string;
     file: IUploadFile;
     createdBy?: IMediaCreatedBy;
+    tenant?: string;
     date?: Date;
 }
 
@@ -31,11 +34,14 @@ interface IMediaSaveFileResult extends IUploadFileResult {
     url: string;
 }
 
-interface IMediaGetFileParams {
+interface IMediaFileLocation {
     dir: string;
     year: string;
     month: string;
     filename: string;
+}
+
+interface IMediaGetFileParams extends IMediaFileLocation {
     registerHit?: boolean;
 }
 
@@ -49,11 +55,7 @@ interface IMediaGetFileResult {
     absolutePath: string;
 }
 
-interface IMediaDeleteFileParams {
-    dir: string;
-    year: string;
-    month: string;
-    filename: string;
+interface IMediaDeleteFileParams extends IMediaFileLocation {
     deleteMetadata?: boolean;
 }
 
@@ -83,7 +85,7 @@ interface IMediaDeleteFileByRelativePathResult {
 
 class MediaService {
     protected getBaseFileDir(): string {
-        return DraxConfig.getOrLoad(CommonConfig.FileDir) || "files";
+        return storageBaseDir();
     }
 
     protected getBaseUrl(): string {
@@ -105,6 +107,10 @@ class MediaService {
         return /^[0-9]{2}$/.test(month);
     }
 
+    validateFilename(filename: string): boolean {
+        return !!filename && filename !== "." && filename !== ".." && !/[/\\\0]/.test(filename);
+    }
+
     protected assertDir(dir: string): void {
         if (!this.validateDir(dir)) {
             throw new BadRequestError("Invalid directory name");
@@ -123,6 +129,31 @@ class MediaService {
         }
     }
 
+    protected assertFilename(filename: string): void {
+        if (!this.validateFilename(filename)) {
+            throw new BadRequestError("Invalid filename");
+        }
+    }
+
+    protected resolveFile({dir, year, month, filename}: IMediaFileLocation) {
+        this.assertDir(dir);
+        this.assertYear(year);
+        this.assertMonth(month);
+        this.assertFilename(filename);
+
+        const fileDir = join(this.getBaseFileDir(), dir, year, month);
+        const relativePath = join(fileDir, filename);
+        return {fileDir, relativePath, absolutePath: resolve(process.cwd(), relativePath)};
+    }
+
+    /** Returns the record of a stored file, or null if it has none. */
+    async findMetadata(location: IMediaFileLocation): Promise<IFile | null> {
+        const {relativePath} = this.resolveFile(location);
+        return this.isMetadataEnabled()
+            ? await FileServiceFactory.instance.findOneBy("relativePath", relativePath)
+            : null;
+    }
+
     protected isMetadataEnabled(): boolean {
         return process.env.DRAX_FILE_METADATA
             ? /true|yes|enable/i.test(process.env.DRAX_FILE_METADATA)
@@ -137,7 +168,7 @@ class MediaService {
     }
 
     async saveFile(params: IMediaSaveFileParams): Promise<IMediaSaveFileResult> {
-        const {dir, file, createdBy, date = new Date()} = params;
+        const {dir, file, createdBy, tenant, date = new Date()} = params;
 
         this.assertDir(dir);
 
@@ -166,6 +197,7 @@ class MediaService {
                     hits: 0,
                     url,
                     createdBy,
+                    tenant,
                 });
             } catch (e) {
                 await StoreManager.deleteFile(fileDir, storedFile.filename).catch(() => undefined);
@@ -187,13 +219,7 @@ class MediaService {
     async getFile(params: IMediaGetFileParams): Promise<IMediaGetFileResult> {
         const {dir, year, month, filename, registerHit = true} = params;
 
-        this.assertDir(dir);
-        this.assertYear(year);
-        this.assertMonth(month);
-
-        const fileDir = join(this.getBaseFileDir(), dir, year, month);
-        const relativePath = join(fileDir, filename);
-        const absolutePath = resolve(process.cwd(), relativePath);
+        const {fileDir, relativePath, absolutePath} = this.resolveFile(params);
 
         try {
             await access(absolutePath);
@@ -219,36 +245,8 @@ class MediaService {
     async deleteFile(params: IMediaDeleteFileParams): Promise<IMediaDeleteFileResult> {
         const {dir, year, month, filename, deleteMetadata = true} = params;
 
-        this.assertDir(dir);
-        this.assertYear(year);
-        this.assertMonth(month);
-
-        const fileDir = join(this.getBaseFileDir(), dir, year, month);
-        const relativePath = join(fileDir, filename);
-        const absolutePath = resolve(process.cwd(), relativePath);
-        let metadataDeleted = false;
-
-        if (deleteMetadata && this.isMetadataEnabled()) {
-            const file = await FileServiceFactory.instance.findOneBy("relativePath", relativePath);
-            if (file) {
-                await FileServiceFactory.instance.delete(file._id);
-                metadataDeleted = true;
-
-                return {
-                    dir,
-                    year,
-                    month,
-                    filename,
-                    fileDir,
-                    relativePath,
-                    absolutePath,
-                    deleted: true,
-                    metadataDeleted,
-                };
-            }
-        }
-
-        await StoreManager.deleteFilepath(relativePath);
+        const {fileDir, relativePath, absolutePath} = this.resolveFile(params);
+        const metadataDeleted = await this.deleteStoredFile(relativePath, deleteMetadata);
 
         return {
             dir,
@@ -264,33 +262,34 @@ class MediaService {
     }
 
     async deleteFileByRelativePath(params: IMediaDeleteFileByRelativePathParams): Promise<IMediaDeleteFileByRelativePathResult> {
-        const {relativePath, deleteMetadata = true} = params;
-        const absolutePath = resolve(process.cwd(), relativePath);
-        let metadataDeleted = false;
+        const {deleteMetadata = true} = params;
+        const relativePath = toStoragePath(params.relativePath, this.getBaseFileDir());
+        if (!relativePath) {
+            throw new BadRequestError("Invalid file path");
+        }
+        const metadataDeleted = await this.deleteStoredFile(relativePath, deleteMetadata);
 
-        if (deleteMetadata && this.isMetadataEnabled()) {
-            const file = await FileServiceFactory.instance.findOneBy("relativePath", relativePath);
-            if (file) {
-                await FileServiceFactory.instance.delete(file._id);
-                metadataDeleted = true;
+        return {
+            relativePath,
+            absolutePath: resolve(process.cwd(), relativePath),
+            deleted: true,
+            metadataDeleted,
+        };
+    }
 
-                return {
-                    relativePath,
-                    absolutePath,
-                    deleted: true,
-                    metadataDeleted,
-                };
-            }
+    /** Deletes the physical file and, if requested, its record. Returns whether a record was deleted. */
+    protected async deleteStoredFile(relativePath: string, deleteMetadata: boolean): Promise<boolean> {
+        const file = deleteMetadata && this.isMetadataEnabled()
+            ? await FileServiceFactory.instance.findOneBy("relativePath", relativePath)
+            : null;
+
+        if (file) {
+            await FileServiceFactory.instance.delete(file._id);
         }
 
         await StoreManager.deleteFilepath(relativePath);
 
-        return {
-            relativePath,
-            absolutePath,
-            deleted: true,
-            metadataDeleted,
-        };
+        return !!file;
     }
 }
 
@@ -302,6 +301,7 @@ export type {
     IMediaCreatedBy,
     IMediaSaveFileParams,
     IMediaSaveFileResult,
+    IMediaFileLocation,
     IMediaGetFileParams,
     IMediaGetFileResult,
     IMediaDeleteFileParams,
