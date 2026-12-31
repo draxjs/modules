@@ -11,6 +11,10 @@
 - `findByKey()`: devuelve una variable por clave validando visibilidad
 - `updateValue()`: actualiza solo el valor y exige `setting:update`; responde 404 si el id no existe y 400 si es inválido
 
+## Auditoría
+
+`updateValue()` emite `crud:event` con el valor anterior y el nuevo. En los tipos `password` y `secret` el evento solo indica si cambió, sin el valor.
+
 ## Reglas de visibilidad
 
 - usuarios anónimos solo ven settings `public` sin `permission`

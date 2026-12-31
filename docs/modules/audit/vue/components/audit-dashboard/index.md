@@ -7,8 +7,8 @@
 ## Qué hace
 
 - inicializa `from` al primer día del mes actual
-- inicializa `to` al final del día actual
-- crea el dashboard con `createAuditDashboard()`
+- inicializa `to` al día actual e incluye completo el día elegido
+- crea el dashboard con `createAuditDashboard(t)`
 - inyecta esos filtros en todas las cards
 - renderiza `DashboardView`
 

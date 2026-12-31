@@ -13,7 +13,7 @@
 - `user.username`
 - `action`
 
-Y admite además `resourceId`, `ip`, `userAgent`, `changes`, `sessionId`, `requestId`, `detail`, `tenant` y `apiKey`.
+Y admite además `resourceId`, `ip`, `userAgent`, `changes`, `sessionId`, `requestId`, `detail`, `tenant`, `apiKey` y `createdAt`.
 
 ## Extensión
 

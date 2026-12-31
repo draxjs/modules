@@ -7,7 +7,6 @@
 ## Valores
 
 - `View = 'audit:view'`
-- `ViewAll = 'audit:viewAll'`
 - `Manage = 'audit:manage'`
 
 ## Uso típico
