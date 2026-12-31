@@ -11,6 +11,7 @@
 - `CrudEventEmitter`
 - `IRbac` en `request.rbac`
 - `CommonController` para `handleError`
+- `replyError(e, reply)`: llama a `handleError` y devuelve `reply`; usarlo con `return` en el `catch` de endpoints propios para que Fastify no responda dos veces
 
 ## Configuración protegida
 
@@ -193,7 +194,7 @@ En general:
 
 ## Particularidades visibles en código
 
-- En varios métodos, si faltan params obligatorios, se hace `reply.send(...)` pero no siempre hay `return` inmediato; la continuidad depende del flujo posterior.
+- Si faltan params obligatorios, los métodos lanzan `BadRequestError` y responden 400.
 - `findByIds` no aplica asserts por item; solo exige permiso `View`.
 - `search` no parsea `request.query.filters`; solo aplica filtros automáticos de tenant/user.
 - `find` usa `request.query.search ??= undefined`.

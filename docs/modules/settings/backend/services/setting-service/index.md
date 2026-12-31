@@ -10,5 +10,6 @@
 - `findByKey()`
 - `fetchAll()`
 - `fetchGrouped()` por categoría
-- `updateValue()` validando `regex`; lanza `NotFoundError` si el id no existe
-- `create()`, `update()` y `createOrUpdate()` con validación Zod y adaptación de arrays
+- `updateValue()` validando `regex`, elemento por elemento en las listas; lanza `NotFoundError` si el id no existe
+- `create()`, `update()` y `createOrUpdate()` con validación Zod
+- toda escritura limpia la cache del setting modificado
