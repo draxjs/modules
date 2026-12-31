@@ -344,7 +344,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
             item = await this.postCreate(request, item as T)
             return item
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -402,7 +402,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return item
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -496,7 +496,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return item
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -543,8 +543,9 @@ class AbstractFastifyController<T, C, U> extends CommonController {
                 deleted: true,
                 deletedAt: new Date(),
             })
+            return reply
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -573,7 +574,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return item
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -599,7 +600,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return items
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -625,7 +626,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return items
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -645,7 +646,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return item
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -672,7 +673,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return items
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -698,7 +699,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return item
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -717,7 +718,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
             items = await this.postReadItems(request, items)
             return items
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -743,7 +744,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
             paginateResult = await this.postReadPaginate(request, paginateResult)
             return paginateResult
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -803,7 +804,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
             return response
 
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -909,7 +910,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return response
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -937,7 +938,7 @@ class AbstractFastifyController<T, C, U> extends CommonController {
 
             return result
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 }

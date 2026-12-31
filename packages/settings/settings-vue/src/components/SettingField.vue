@@ -234,6 +234,8 @@ const getEntity = computed(() => {
     v-if="setting.type ==='ref'"
     v-model="valueModel"
     :entity="getEntity(setting.entity)"
+    :item-value="setting.entityValue || '_id'"
+    :item-title="setting.entityText || 'name'"
     :field="{name: setting.key, type: 'ref', label: setting.label, default:null}"
 ></crud-autocomplete>
 

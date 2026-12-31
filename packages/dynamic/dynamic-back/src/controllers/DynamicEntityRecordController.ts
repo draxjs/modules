@@ -63,7 +63,7 @@ export class DynamicEntityRecordController extends CommonController {
             const tenant = this.authorize(request, View);
             return await this.definitions.catalog(tenant);
         } catch (error) {
-            this.handleError(error, reply);
+            return this.replyError(error, reply);
         }
     };
 
@@ -78,7 +78,7 @@ export class DynamicEntityRecordController extends CommonController {
                 deleteAll: request.rbac.hasPermission(DeleteAll),
             }};
         } catch (error) {
-            this.handleError(error, reply);
+            return this.replyError(error, reply);
         }
     };
 
@@ -98,7 +98,7 @@ export class DynamicEntityRecordController extends CommonController {
                 const crud = new DynamicRecordCrudController(records, transfer, basePath);
                 return await crud[action](req, reply);
             } catch (error) {
-                this.handleError(error, reply);
+                return this.replyError(error, reply);
             }
         };
     }

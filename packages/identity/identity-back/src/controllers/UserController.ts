@@ -63,7 +63,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             }
             console.error('/api/auth error', e)
             reply.code(500)
-            reply.send({error: 'error.server'})
+            return reply.send({error: 'error.server'})
         }
     }
 
@@ -74,7 +74,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             return await this.service.refresh(parsed.data.refreshToken);
         } catch (e) {
             if (e instanceof BadCredentialsError) return reply.code(e.statusCode).send(e.body);
-            this.handleError(e, reply);
+            return this.replyError(e, reply);
         }
     }
 
@@ -85,7 +85,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             await this.service.logout(parsed.data.refreshToken);
             return {success: true};
         } catch (e) {
-            this.handleError(e, reply);
+            return this.replyError(e, reply);
         }
     }
 
@@ -94,7 +94,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             const passwordPolicyService = PasswordPolicyServiceFactory()
             return await passwordPolicyService.getFinalPolicy()
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -122,7 +122,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
 
             }
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -171,7 +171,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
                 throw new UnauthorizedError()
             }
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -196,7 +196,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
 
             return paginateResult
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -212,7 +212,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             let item = await this.service.search(search, 1000, filters)
             return item
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -280,7 +280,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
 
 
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -303,7 +303,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
                 reply.header('Content-Type', 'text/html; charset=utf-8').send(html)
             }
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -313,7 +313,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             const userService = UserServiceFactory()
             return await userService.verifyPhone(phoneCode)
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -330,7 +330,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             this.onCreated(request, user)
             return user
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -349,7 +349,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             this.onUpdated(request, preUser, user)
             return user
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -364,14 +364,14 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             let r: boolean = await userService.delete(id)
             if (r) {
                 this.onDeleted(request, preUser)
-                reply.send({
+                return reply.send({
                     id: id,
                     message: 'Item deleted successfully',
                     deleted: true,
                     deletedAt: new Date(),
                 })
             } else {
-                reply.send({
+                return reply.send({
                     id: id,
                     message: 'Item not deleted',
                     deleted: false,
@@ -379,7 +379,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
                 })
             }
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -406,14 +406,14 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             const detail = `User ${user?.username} request a password recovery .`;
             this.onUserEvent(request, 'passwordRecoveryRequest', user?._id, detail, {id: user?._id?.toString(), username: user?.username})
 
-            reply.send({message})
+            return reply.send({message})
 
         } catch (e) {
             console.error("ERROR RECOVERY", e)
             if (e instanceof SecuritySensitiveError) {
-                reply.send({message})
+                return reply.send({message})
             } else {
-                this.handleError(e, reply)
+                return this.replyError(e, reply)
             }
         }
     }
@@ -437,14 +437,14 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             if (user) {
                 const detail = `User ${user?.username} complete a password recovery .`;
                 this.onUserEvent(request, 'passwordRecoveryCompleted', user?._id, detail, {id: user?._id?.toString(),username: user?.username,})
-                reply.send({message: 'action.success'})
+                return reply.send({message: 'action.success'})
             } else {
                 reply.statusCode = 400
-                reply.send({message: 'action.failure'})
+                return reply.send({message: 'action.failure'})
             }
 
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -463,7 +463,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             this.onUserEvent(request, 'changeMyPassword', user?._id, detail)
             return {message: 'Password updated successfully'}
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -484,7 +484,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             this.onUserEvent(request, 'changePassword', user?._id, detail)
             return {message: 'Password updated successfully'}
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -519,7 +519,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
                 url: urlFile,
             }
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
 
     }
@@ -529,7 +529,7 @@ class UserController extends AbstractFastifyController<IUser, IUserCreate, IUser
             const filename = request.params.filename
             return reply.sendFile(filename, avatarDir())
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
 
     }

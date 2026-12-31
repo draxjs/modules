@@ -54,7 +54,7 @@ class MediaController extends CommonController {
 
             return theFile
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
 
     }
@@ -69,7 +69,7 @@ class MediaController extends CommonController {
             const file = await this.mediaService.getFile({dir, year, month, filename})
             return reply.sendFile(file.filename, file.fileDir)
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
 
     }
@@ -101,7 +101,7 @@ class MediaController extends CommonController {
 
             return reply.send(result)
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 

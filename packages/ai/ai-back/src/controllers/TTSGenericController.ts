@@ -19,7 +19,7 @@ class TTSGenericController extends CommonController {
                 providers: this.service.availableProviders(),
             })
         } catch (e: any) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -61,7 +61,7 @@ class TTSGenericController extends CommonController {
                 })
             }
 
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 }

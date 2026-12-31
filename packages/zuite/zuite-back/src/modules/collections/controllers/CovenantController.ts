@@ -59,7 +59,7 @@ class CovenantController extends AbstractFastifyController<ICovenant, ICovenantB
 
             return reply.send(exported.buffer)
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 

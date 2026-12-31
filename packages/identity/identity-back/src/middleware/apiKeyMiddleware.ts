@@ -15,6 +15,7 @@ async function userApiKeyLoader(k): Promise<IUserApiKey | null> {
     return userApiKey
 }
 
+//Al rechazar hay que devolver reply: sin eso, con un hook onSend asincrónico el pedido sigue hasta el endpoint
 async function apiKeyMiddleware(request, reply) {
     try {
         let apiKey: string
@@ -43,14 +44,12 @@ async function apiKeyMiddleware(request, reply) {
                 if (userApiKey.ipv4 && userApiKey.ipv4.length > 0) {
                     const clientIp = request.ip
                     if (!userApiKey.ipv4.includes(clientIp)) {
-                        reply.code(401).send({"statusCode": "401", error: 'IP not allowed', i18nMessage: 'error.ipNotAllowed', clientIp: clientIp, message: `Remote IP ${clientIp} is not allowed`});
-                        return
+                        return reply.code(401).send({"statusCode": "401", error: 'IP not allowed', i18nMessage: 'error.ipNotAllowed', clientIp: clientIp, message: `Remote IP ${clientIp} is not allowed`});
                     }
                 } else if (userApiKey.ipv6 && userApiKey.ipv6.length > 0) {
                     const clientIp = request.ip
                     if (!userApiKey.ipv6.includes(clientIp)) {
-                        reply.code(401).send({"statusCode": "401", error: 'IP not allowed', i18nMessage: 'error.ipNotAllowed', clientIp: clientIp, message: `Remote IP ${clientIp} is not allowed`});
-                        return
+                        return reply.code(401).send({"statusCode": "401", error: 'IP not allowed', i18nMessage: 'error.ipNotAllowed', clientIp: clientIp, message: `Remote IP ${clientIp} is not allowed`});
                     }
                 }
             }
@@ -59,8 +58,7 @@ async function apiKeyMiddleware(request, reply) {
             if (userApiKey && userApiKey.user) {
 
                 if(userApiKey.user.active === false){
-                    reply.code(401).send({"statusCode": "401", error: "No active user was found for the provided API key.", i18nMessage: 'error.noActiveUser'});
-                    return
+                    return reply.code(401).send({"statusCode": "401", error: "No active user was found for the provided API key.", i18nMessage: 'error.noActiveUser'});
                 }
 
                 const authUser: IAuthUser = {
@@ -79,7 +77,7 @@ async function apiKeyMiddleware(request, reply) {
         return
     } catch (e) {
         console.error(e)
-        reply.code(500).send({error: 'APIKEY ERROR'});
+        return reply.code(500).send({error: 'APIKEY ERROR'});
     }
 }
 

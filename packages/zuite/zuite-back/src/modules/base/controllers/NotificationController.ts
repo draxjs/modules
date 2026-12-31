@@ -43,7 +43,7 @@ class NotificationController extends AbstractFastifyController<INotification, IN
             let paginateResult = await this.service.paginate({page, limit, orderBy, order, search, filters})
             return paginateResult
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -86,7 +86,7 @@ class NotificationController extends AbstractFastifyController<INotification, IN
 
             return item
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 

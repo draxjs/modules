@@ -1,6 +1,5 @@
 import type {ITenant, ITenantBase} from "@drax/identity-share";
 import {AbstractFastifyController} from "@drax/crud-back";
-import {ValidationError, UnauthorizedError} from "@drax/common-back";
 
 import TenantServiceFactory from "../factory/TenantServiceFactory.js";
 import TenantService from "../services/TenantService.js";
@@ -24,17 +23,7 @@ class TenantController extends AbstractFastifyController<ITenant, ITenantBase, I
             }
             return await this.service.fetchActive()
         } catch (e) {
-            console.error(e)
-            if (e instanceof ValidationError) {
-                reply.statusCode = e.statusCode
-                reply.send({error: e.message, inputErrors: e.errors})
-            } else if (e instanceof UnauthorizedError) {
-                reply.statusCode = e.statusCode
-                reply.send({error: e.message})
-            } else {
-                reply.statusCode = 500
-                reply.send({error: 'INTERNAL_SERVER_ERROR'})
-            }
+            return this.replyError(e, reply)
         }
     }
 

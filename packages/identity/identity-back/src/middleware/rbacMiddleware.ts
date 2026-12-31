@@ -31,7 +31,8 @@ async function rbacMiddleware (request, reply) {
             return
         }catch (e) {
             console.error(e)
-            reply.code(500).send({ error: 'RBAC ERROR' });
+            //Sin devolver reply, con un hook onSend asincrónico el pedido sigue hasta el endpoint
+            return reply.code(500).send({ error: 'RBAC ERROR' });
         }
 }
 

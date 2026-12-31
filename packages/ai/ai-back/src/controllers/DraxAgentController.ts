@@ -138,7 +138,7 @@ class DraxAgentController extends CommonController {
 
             return reply.send(response);
         } catch (e: any) {
-            this.handleControllerError(e, reply);
+            return this.handleControllerError(e, reply);
         }
     }
 
@@ -164,7 +164,7 @@ class DraxAgentController extends CommonController {
                 updatedAt: session.updatedAt,
             });
         } catch (e: any) {
-            this.handleControllerError(e, reply);
+            return this.handleControllerError(e, reply);
         }
     }
 
@@ -190,7 +190,7 @@ class DraxAgentController extends CommonController {
             }
             return reply.send(response);
         } catch (e: any) {
-            this.handleControllerError(e, reply);
+            return this.handleControllerError(e, reply);
         }
     }
 
@@ -273,7 +273,7 @@ class DraxAgentController extends CommonController {
             });
         }
 
-        return this.handleError(e, reply);
+        return this.replyError(e, reply);
     }
 }
 

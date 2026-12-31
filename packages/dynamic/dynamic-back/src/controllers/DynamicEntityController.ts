@@ -45,7 +45,7 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
             if (request.rbac.hasTenant) throw new ForbiddenError();
             return await this.definitions.tenantOptions();
         } catch (error) {
-            this.handleError(error, reply);
+            return this.replyError(error, reply);
         }
     }
 
@@ -58,7 +58,7 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
             if (!items.length) throw new NotFoundError();
             return await this.postReadItems(request, items);
         } catch (error) {
-            this.handleError(error, reply);
+            return this.replyError(error, reply);
         }
     }
 
@@ -78,7 +78,7 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
             this.onUpdated(request, before, item);
             return this.postUpdate(request, item);
         } catch (error) {
-            this.handleError(error, reply);
+            return this.replyError(error, reply);
         }
     }
 
@@ -90,9 +90,9 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
             this.assertTenant(item, request.rbac);
             await this.definitions.delete(id, request.rbac.tenantId);
             this.onDeleted(request, item);
-            reply.send({id, deleted: true, deletedAt: new Date(), message: 'Item deleted successfully'});
+            return reply.send({id, deleted: true, deletedAt: new Date(), message: 'Item deleted successfully'});
         } catch (error) {
-            this.handleError(error, reply);
+            return this.replyError(error, reply);
         }
     }
 
@@ -103,7 +103,7 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
             this.assertTenant(entity, request.rbac);
             return {hasRecords: await this.definitions.hasRecords(entity)};
         } catch (error) {
-            this.handleError(error, reply);
+            return this.replyError(error, reply);
         }
     }
 
@@ -113,7 +113,7 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
             this.assertTenant(await this.definitions.findById(request.params.id), request.rbac);
             return await this.definitions[action](request.params.id, request.rbac.tenantId);
         } catch (error) {
-            this.handleError(error, reply);
+            return this.replyError(error, reply);
         }
     }
 }
