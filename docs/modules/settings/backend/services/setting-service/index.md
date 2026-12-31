@@ -10,5 +10,5 @@
 - `findByKey()`
 - `fetchAll()`
 - `fetchGrouped()` por categoría
-- `updateValue()` validando `regex`
+- `updateValue()` validando `regex`; lanza `NotFoundError` si el id no existe
 - `create()`, `update()` y `createOrUpdate()` con validación Zod y adaptación de arrays

@@ -11,8 +11,12 @@
 - usa `AuditPermissions`
 - fija `tenantField = 'tenant.id'`
 - fija `userField = 'user'`
-- activa `tenantFilter = true`
-- desactiva `userFilter`, `tenantSetter`, `userSetter`, `tenantAssert` y `userAssert`
+- activa `tenantFilter` y `tenantAssert`
+- desactiva `userFilter`, `tenantSetter`, `userSetter` y `userAssert`
+
+## Tenant
+
+Una sesión con tenant solo lee auditorías de su tenant, tanto en el listado como por id. Las auditorías sin tenant solo las lee una sesión sin tenant.
 
 ## Restricciones
 

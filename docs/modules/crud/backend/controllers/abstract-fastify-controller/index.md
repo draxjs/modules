@@ -67,6 +67,8 @@ Combina:
 
 ### Setters y asserts
 
+- `assertUserRead(item, rbac)` controla la lectura por id; por defecto equivale a `assertUser` y se puede sobrescribir
+- `assertFieldName(field)` rechaza con 400 un nombre de campo inválido en `findBy` y `findOneBy`
 - `applyUserAndTenantSetters(payload, rbac)` escribe valores en el payload con `setNestedValue`
 - `assertTenant(item, rbac)` valida tenant sobre item crudo o poblado
 - `assertUser(item, rbac)` valida ownership sobre item crudo o poblado
