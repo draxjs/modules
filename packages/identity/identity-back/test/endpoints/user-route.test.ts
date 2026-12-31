@@ -160,8 +160,8 @@ describe("User Route Test", async function () {
 
         const result = await resp.json();
         expect(resp.statusCode).toBe(200);
-        expect(result.minLength).toBe(8);
-        expect(result.requireUppercase).toBe(true);
+        expect(result.minLength).toBe(6);
+        expect(result.requireUppercase).toBe(false);
         expect(result.preventReuse).toBe(3);
     })
 

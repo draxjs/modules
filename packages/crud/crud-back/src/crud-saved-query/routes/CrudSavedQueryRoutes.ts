@@ -23,7 +23,7 @@ async function CrudSavedQueryFastifyRoutes(fastify, options) {
 
     fastify.post("/api/crud-saved-queries", {schema: schemas.createSchema}, (req, rep) => controller.create(req, rep));
     fastify.put("/api/crud-saved-queries/:id", {schema: schemas.updateSchema}, (req, rep) => controller.update(req, rep));
-    fastify.patch("/api/crud-saved-queries/:id", {schema: schemas.updateSchema}, (req, rep) => controller.updatePartial(req, rep));
+    fastify.patch("/api/crud-saved-queries/:id", {schema: schemas.updatePartialSchema}, (req, rep) => controller.updatePartial(req, rep));
     fastify.delete("/api/crud-saved-queries/:id", {schema: schemas.deleteSchema}, (req, rep) => controller.delete(req, rep));
 }
 

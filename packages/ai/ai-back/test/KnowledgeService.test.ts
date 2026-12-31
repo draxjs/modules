@@ -1,5 +1,7 @@
 import {describe, test, expect} from 'vitest'
-import {KnowledgeService, OpenAiProvider, OpenAiProviderFactory} from "../src";
+import {KnowledgeService, OpenAiProvider} from "../src";
+
+const {OPENAI_API_KEY, OPENAI_MODEL} = process.env
 
 
 describe('KnowledgeService Test', () => {
@@ -15,13 +17,13 @@ describe('KnowledgeService Test', () => {
 
     }, 30000) // 10 seconds timeout
 
-    test('KnowledgeService Optimize with IA', async () => {
+    // Calls the real OpenAI API: it only runs with credentials in the environment
+    test.skipIf(!OPENAI_API_KEY || !OPENAI_MODEL)('KnowledgeService Optimize with IA', async () => {
         const ks = new KnowledgeService()
         const content = await ks.getFromUrl('http://ghost.showvlad.com/acerca-de-mi/')
         console.log(content)
 
-        const openAi = OpenAiProviderFactory.instance()
-        expect(openAi).toBeInstanceOf(OpenAiProvider)
+        const openAi = new OpenAiProvider(OPENAI_API_KEY!, OPENAI_MODEL!)
 
         const systemPrompt = `
         Por favor, optimiza el siguiente contenido extraído de una página web o documento PDF:

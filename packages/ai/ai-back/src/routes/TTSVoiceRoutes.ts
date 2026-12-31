@@ -15,7 +15,7 @@ async function TTSVoiceRoutes(fastify, options) {
     fastify.get('/api/ttsvoice/group-by', {schema: schemas.groupBySchema}, (req, rep) => controller.groupBy(req, rep))
     fastify.post('/api/ttsvoice', {schema: schemas.createSchema}, (req, rep) => controller.create(req, rep))
     fastify.put('/api/ttsvoice/:id', {schema: schemas.updateSchema}, (req, rep) => controller.update(req, rep))
-    fastify.patch('/api/ttsvoice/:id', {schema: schemas.updateSchema}, (req, rep) => controller.updatePartial(req, rep))
+    fastify.patch('/api/ttsvoice/:id', {schema: schemas.updatePartialSchema}, (req, rep) => controller.updatePartial(req, rep))
     fastify.delete('/api/ttsvoice/:id', {schema: schemas.deleteSchema}, (req, rep) => controller.delete(req, rep))
     fastify.get('/api/ttsvoice/export', (req, rep) => controller.export(req, rep))
     fastify.post('/api/ttsvoice/import', (req, rep) => controller.import(req, rep))

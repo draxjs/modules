@@ -23,7 +23,7 @@ async function NotificationFastifyRoutes(fastify, options) {
 
     fastify.put('/api/notifications/:id', {schema: schemas.updateSchema}, (req,rep) =>controller.update(req,rep))
 
-    fastify.patch('/api/notifications/:id', {schema: schemas.updateSchema}, (req,rep) =>controller.updatePartial(req,rep))
+    fastify.patch('/api/notifications/:id', {schema: schemas.updatePartialSchema}, (req,rep) =>controller.updatePartial(req,rep))
 
     fastify.delete('/api/notifications/:id', {schema: schemas.deleteSchema}, (req,rep) =>controller.delete(req,rep))
 

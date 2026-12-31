@@ -1,110 +1,60 @@
-import {describe, it, beforeAll, afterAll} from "vitest"
-import {MongooseConector} from "@drax/common-back";
+import {describe, it, beforeAll, afterAll, expect} from "vitest"
+import fastJson from "fast-json-stringify"
+import z from "zod"
 import {UserSchema} from "../../src/schemas/UserSchema";
 import TenantServiceFactory from "../../src/factory/TenantServiceFactory";
 import UserServiceFactory from "../../src/factory/UserServiceFactory";
-import fastJson from "fast-json-stringify"
-import z from "zod"
-import {TenantModel, TenantMongoSchema} from "../../src/models/TenantModel";
+import MongoInMemory from "../setup/MongoInMemory";
+import RoleMongoInitializer from "../initializers/RoleMongoInitializer";
 
-process.env.DRAX_DB_ENGINE = "mongo"
-let mongooseUri = "mongodb://127.0.0.1:27017/drax"
-const mongooseConector = new MongooseConector(mongooseUri)
+/** Serializes like Fastify does with the response schemas generated from zod. */
+function serialize(schema: z.ZodType, value: unknown) {
+    const stringify = fastJson(z.toJSONSchema(schema, {target: "openapi-3.0"}) as any)
+    return JSON.parse(stringify(value))
+}
 
-const tenantService = TenantServiceFactory()
-const userService = UserServiceFactory()
+describe("Response schema serialization", function () {
 
-describe("Test Schema", function () {
+    const mongoInMemory = new MongoInMemory()
 
     beforeAll(async () => {
-
-        await mongooseConector.connect()
-        return
+        process.env.DRAX_DB_ENGINE = "mongo"
+        await mongoInMemory.connect()
     })
 
     afterAll(async () => {
-        await mongooseConector.disconnect()
+        await mongoInMemory.dropAndClose()
     })
 
-    it("Lab Schema", async () => {
-
-        const zSchema = z.object({
+    it("keeps only declared fields and supports a null or missing tenant", () => {
+        const schema = z.object({
             name: z.string(),
-            tenant: z.object({
-                _id: z.string(),
-                name: z.string()
-            }).optional().nullable()
+            tenant: z.object({_id: z.string(), name: z.string()}).optional().nullable()
         })
+        const tenant = {_id: "667618bfcd0dd6f880b90d82", name: "mock-tenant"}
+        const row = {name: "mock-name", lastname: "mock-lastname"}
 
-        let jsonSchema = z.toJSONSchema(zSchema,{target:"openapi-3.0"})
-        console.log("jsonUserSchema", JSON.stringify(jsonSchema, null,4))
-
-        let row1 = {
-            name: "mock-tenant",
-            lastname:"mock-lastname",
-            tenant: {
-                _id: "667618bfcd0dd6f880b90d82",
-                name: "mock-tenant"
-            }
-        }
-
-        let row2 = {
-            name: "mock-tenant",
-            lastname:"mock-lastname",
-            tenant: {
-                _id: "667618bfcd0dd6f880b90d82",
-                name: "mock-tenant",
-                createdAt: new Date(),
-                updatedAt: new Date()
-            }
-        }
-
-        let row3 = {
-            name: "mock-tenant",
-            lastname:"mock-lastname",
-            tenant: null
-        }
-
-        let row4 = {
-            name: "mock-tenant",
-            lastname:"mock-lastname",
-        }
-
-        //@ts-ignore
-        const stringify =  fastJson(jsonSchema  )
-
-         const r1 = stringify(row1)
-         console.log("r1",r1)
-        const r2 = stringify(row2)
-        console.log("r2",r2)
-        const r3 = stringify(row3)
-        console.log("r3",r3)
-        const r4 = stringify(row4)
-        console.log("r4",r4)
-
+        expect(serialize(schema, {...row, tenant})).toEqual({name: "mock-name", tenant})
+        expect(serialize(schema, {...row, tenant: {...tenant, createdAt: new Date()}})).toEqual({name: "mock-name", tenant})
+        expect(serialize(schema, {...row, tenant: null})).toEqual({name: "mock-name", tenant: null})
+        expect(serialize(schema, row)).toEqual({name: "mock-name"})
     })
 
+    it("serializes a stored user with its role and tenant", async () => {
+        const role = await RoleMongoInitializer.initAdminRole()
+        const tenant = await TenantServiceFactory().create({name: "mock-tenant"})
+        const created = await UserServiceFactory().create({
+            name: "Mock", username: "mock", password: "Original123", email: "mock@example.com", phone: "123456789",
+            active: true, role: String(role._id), tenant: String(tenant._id),
+        })
+        const [user] = await UserServiceFactory().search(String(created._id))
 
-    it("should create MOCK", async () => {
-        console.log("should create mock")
+        const result = serialize(UserSchema, JSON.parse(JSON.stringify(user)))
 
-        let jsonUserSchema = z.toJSONSchema(UserSchema, {target:"openapi-3.0"})
-        console.log("jsonUserSchema", JSON.stringify(jsonUserSchema, null,4))
-
-        let user = await userService.search('667618bfcd0dd6f880b90d82')
-
-
-        // Convertir ObjectIds a strings
-        const userConverted = JSON.parse(JSON.stringify(user[0]))
-
-        console.log("user",user[0])
-        console.log("userConverted",userConverted)
-
-        //@ts-ignore
-        const stringify = fastJson(jsonUserSchema)
-        let ruser = stringify(userConverted)
-
-        console.log("ruser",ruser)
-
+        expect(result).toMatchObject({
+            _id: String(created._id), username: "mock",
+            role: {_id: String(role._id), name: role.name}, tenant: {_id: String(tenant._id), name: "mock-tenant"},
+        })
+        expect(result).not.toHaveProperty("password")
     })
 })

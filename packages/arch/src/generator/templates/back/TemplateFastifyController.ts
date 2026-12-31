@@ -1,7 +1,31 @@
 import {IEntitySchema} from "../../../interfaces/IEntitySchema";
 
-function hasTenantField(schema: any): boolean {
-    return schema.hasOwnProperty("tenant");
+function assertField(entity: IEntitySchema, option: 'tenantField' | 'userField'): void {
+    const field = entity[option]
+    if (field && !entity.schema[field]) {
+        throw new Error(`${entity.name}: ${option} '${field}' is not a field of the schema`)
+    }
+}
+
+function getTenantField(entity: IEntitySchema): string {
+    assertField(entity, 'tenantField')
+    return entity.tenantField ?? "tenant"
+}
+
+function getUserField(entity: IEntitySchema): string {
+    assertField(entity, 'userField')
+    if (entity.userField) {
+        return entity.userField
+    }
+    return !entity.schema.user && entity.schema.createdBy ? "createdBy" : "user"
+}
+
+function hasTenantField(entity: IEntitySchema): boolean {
+    return !!entity.schema[getTenantField(entity)]
+}
+
+function hasUserField(entity: IEntitySchema): boolean {
+    return !!entity.schema[getUserField(entity)]
 }
 
 export const TemplateFastifyController = (entity: IEntitySchema) => `
@@ -14,16 +38,16 @@ class ${entity.name}Controller extends AbstractFastifyController<I${entity.name}
 
     constructor() {
         super(${entity.name}ServiceFactory.instance, ${entity.name}Permissions)
-        this.tenantField = "${(getTenantField(entity.schema))}";
-        this.userField = "${(getUserField(entity.schema))}";
+        this.tenantField = "${getTenantField(entity)}";
+        this.userField = "${getUserField(entity)}";
         
-        this.tenantFilter = ${(hasTenantField(entity.schema))};
-        this.tenantSetter = ${(hasTenantField(entity.schema))};
-        this.tenantAssert = ${(hasTenantField(entity.schema))};
+        this.tenantFilter = ${hasTenantField(entity)};
+        this.tenantSetter = ${hasTenantField(entity)};
+        this.tenantAssert = ${hasTenantField(entity)};
         
-        this.userFilter = ${(hasUserField(entity.schema))};
-        this.userSetter = ${(hasUserField(entity.schema))};
-        this.userAssert = ${(hasUserField(entity.schema))};
+        this.userFilter = ${hasUserField(entity)};
+        this.userSetter = ${hasUserField(entity)};
+        this.userAssert = ${hasUserField(entity)};
     }
 
 }
@@ -34,33 +58,3 @@ export {
 }
 
 `
-
-function hasUserField(schema: any): boolean {
-    return schema.hasOwnProperty("user") || schema.hasOwnProperty("createdBy");
-}
-
-function getTenantField(schema: any): string {
-
-    if(schema.tenantField){
-        return schema.tenantField;
-    }
-
-    return "tenant"
-}
-
-function getUserField(schema: any): string {
-
-    if(schema.userField){
-        return schema.userField;
-    }
-
-    if(schema.hasOwnProperty("user")){
-        return "user";
-    }
-
-    if(schema.hasOwnProperty("createdBy")){
-        return "createdBy";
-    }
-
-    return "user"
-}

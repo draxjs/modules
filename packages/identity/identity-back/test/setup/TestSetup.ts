@@ -78,6 +78,7 @@ class TestSetup {
     setupFastifyInstance() {
         this._fastifyInstance = Fastify()
         this._fastifyInstance.setValidatorCompiler(() => () => true)
+        this.registerPlugins(this._fastifyInstance)
         this._fastifyInstance.addHook('onRequest', jwtMiddleware)
         this._fastifyInstance.addHook('onRequest', rbacMiddleware)
         this._fastifyInstance.addHook('onRequest', apiKeyMiddleware)
@@ -85,6 +86,10 @@ class TestSetup {
         this._fastifyInstance.register(RoleRoutes)
         this._fastifyInstance.register(TenantRoutes)
         this._fastifyInstance.register(UserApiKeyRoutes)
+    }
+
+    /** Override to add plugins that must be registered before the routes. */
+    protected registerPlugins(_fastify: FastifyInstance) {
     }
 
     async setupMongoInMemoryAndConnect() {

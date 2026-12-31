@@ -6,6 +6,7 @@ import RoleServiceFactory from "../factory/RoleServiceFactory.js";
 import RoleService from "../services/RoleService.js";
 import RolePermissions from "../permissions/RolePermissions.js";
 import PermissionService from "../services/PermissionService.js";
+import {canManageRole} from "../utils/AssertManageableRole.js";
 
 class RoleController extends AbstractFastifyController<IRole, IRoleBase, IRoleBase>   {
 
@@ -35,11 +36,7 @@ class RoleController extends AbstractFastifyController<IRole, IRoleBase, IRoleBa
             request.rbac.assertPermission(RolePermissions.View)
             const roleService = RoleServiceFactory()
             let roles = await roleService.fetchAll()
-            if(request.rbac.getRole?.childRoles?.length > 0) {
-                return roles.filter(role => request.rbac.getRole.childRoles.some(childRole => childRole._id?.toString() === role._id?.toString()));
-            }else{
-                return roles
-            }
+            return roles.filter(role => canManageRole(role, request.rbac))
         } catch (e) {
             this.handleError(e,reply)
         }

@@ -1,5 +1,6 @@
 import {
     CommonController,
+    multipartUploadOptions,
 } from "@drax/common-back";
 import {MediaPermissions} from "../permissions/MediaPermissions.js";
 import {MediaService} from "../services/MediaService.js";
@@ -22,7 +23,7 @@ class MediaController extends CommonController {
             }
 
             const dir = request.params.dir
-            const data = await request.file()
+            const data = await request.file(multipartUploadOptions())
             const storedFile = await this.mediaService.saveFile({
                 dir,
                 file: {

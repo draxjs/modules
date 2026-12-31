@@ -13,8 +13,8 @@ class TTSVoiceSqliteRepository extends AbstractSqliteRepository<ITTSVoice, ITTSV
     protected jsonFields: string[] = [];
     protected identifier: string = '_id';
     protected populateFields = [
-        {field: 'tenant', table: 'tenant', identifier: '_id'},
-        {field: 'user', table: 'user', identifier: '_id'}
+        {field: 'tenant', table: 'tenants', identifier: '_id'},
+        {field: 'user', table: 'users', identifier: '_id'}
     ]
     protected verbose: boolean = false;
     protected tableFields: SqliteTableField[] = [

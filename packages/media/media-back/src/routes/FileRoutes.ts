@@ -24,7 +24,7 @@ async function FileRoutes(fastify, options) {
 
     fastify.put('/api/file/:id', {schema: schemas.updateSchema}, (req,rep) =>controller.update(req,rep))
 
-    fastify.patch('/api/file/:id', {schema: schemas.updateSchema}, (req,rep) =>controller.updatePartial(req,rep))
+    fastify.patch('/api/file/:id', {schema: schemas.updatePartialSchema}, (req,rep) =>controller.updatePartial(req,rep))
 
     fastify.delete('/api/file/:id', {schema: schemas.deleteSchema}, (req,rep) =>controller.delete(req,rep))
 

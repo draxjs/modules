@@ -18,6 +18,7 @@ describe("UserApiKeyRepositoryTest", function () {
     const mongoInMemory = new MongoInMemory()
 
     beforeAll(async () => {
+        process.env.DRAX_DB_ENGINE = "mongo"
         await mongoInMemory.connect()
         adminRole = await RoleMongoInitializer.initAdminRole()
         rootUser = await UserMongoInitializer.initRootUser()

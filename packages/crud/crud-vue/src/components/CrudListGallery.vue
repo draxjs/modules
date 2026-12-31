@@ -119,7 +119,7 @@ onMounted(() => {
           />
 
           <crud-create-button
-              v-if="entity.isCreatable"
+              v-if="entity.isCreatable && hasPermission(entity.permissions?.create)"
               id="crud-list-gallery-create-button"
               class="crud-list-gallery__create-button"
               :entity="entity"
@@ -171,7 +171,7 @@ onMounted(() => {
         <v-card id="crud-list-gallery-default-filters" class="crud-list-gallery__default-filters" variant="flat" v-if="!$slots.filters">
 
           <crud-filters
-              v-if="entity.filtersEnable"
+              v-if="entity.isFilterable && entity.filtersEnable"
               id="crud-list-gallery-filters"
               class="crud-list-gallery__filters"
               :entity="entity"
@@ -204,7 +204,7 @@ onMounted(() => {
           >
           </crud-filters-dynamic>
 
-          <crud-filters-action v-if="entity.filterButtons"
+          <crud-filters-action v-if="entity.isFilterable && entity.filterButtons"
                                id="crud-list-gallery-filters-actions"
                                class="crud-list-gallery__filters-actions"
                                :entity="entity"
@@ -290,7 +290,7 @@ onMounted(() => {
                 />
 
                 <crud-delete-button
-                    v-if="entity.isDeletable && hasPermission(entity.permissions?.delete)"
+                    v-if="entity.isDeletable && entity.isItemDeletable(item) && hasPermission(entity.permissions?.delete)"
                     :id="`crud-list-gallery-item-delete-button-${index}`"
                     class="crud-list-gallery__item-delete-button"
                     @click="$emit('delete', item, index)"

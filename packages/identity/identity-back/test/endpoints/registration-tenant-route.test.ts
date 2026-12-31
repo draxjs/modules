@@ -578,7 +578,8 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
             const id = created.json()._id;
             const edited = await app.inject({method: 'PUT', url: '/api/users/' + id,
                 headers: headers(elevatedRoleId, tenant), payload: {name: 'Updated in session'}});
-            expect(edited.statusCode).toBe(200);
+            // A tenant session cannot manage users without a tenant, such as global administrators.
+            expect(edited.statusCode).toBe(401);
             expect(stored(body.email).tenant).toBeNull();
             const switched = await app.inject({method: 'POST', url: '/api/auth/switch-tenant',
                 headers: headers(restricted, undefined, id), payload: {tenantId: tenant}});

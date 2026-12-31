@@ -324,9 +324,14 @@ Configuración opcional, cargada con `LoadIdentityConfigFromEnv()`:
 ```dotenv
 DRAX_EMAIL_VERIFICATION_TTL_SECONDS=86400
 DRAX_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS=60
+DRAX_PASSWORD_RECOVERY_TTL_SECONDS=3600
 ```
 
-Ambos valores deben ser segundos enteros positivos. El código es de un solo uso y
+`DRAX_PASSWORD_RECOVERY_TTL_SECONDS` define cuánto dura el enlace para recuperar la
+contraseña (1 hora por defecto). Los enlaces emitidos sin vencimiento dejan de servir:
+hay que pedir uno nuevo.
+
+Todos los valores deben ser segundos enteros positivos. El código de verificación es de un solo uso y
 vence a las 24 horas por defecto. Reenviar reutiliza un código vigente sin extender
 su vencimiento; rota el código únicamente si venció o si el registro anterior no
 tenía vencimiento. Los enlaces antiguos sin vencimiento ya no activan cuentas:

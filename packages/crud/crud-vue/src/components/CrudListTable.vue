@@ -155,7 +155,7 @@ defineEmits(['import', 'export', 'create', 'update', 'delete', 'view', 'edit'])
         />
 
         <crud-create-button
-            v-if="entity.isCreatable"
+            v-if="entity.isCreatable && hasPermission(entity.permissions?.create)"
             id="crud-list-table-create-button"
             class="crud-list-table__create-button"
             :entity="entity"
@@ -203,7 +203,7 @@ defineEmits(['import', 'export', 'create', 'update', 'delete', 'view', 'edit'])
           <v-card id="crud-list-table-default-filters" class="crud-list-table__default-filters" variant="flat" v-if="!$slots.filters">
 
             <crud-filters
-                v-if="entity.filtersEnable"
+                v-if="entity.isFilterable && entity.filtersEnable"
                 id="crud-list-table-filters"
                 class="crud-list-table__filters"
                 :entity="entity"
@@ -236,7 +236,7 @@ defineEmits(['import', 'export', 'create', 'update', 'delete', 'view', 'edit'])
             >
             </crud-filters-dynamic>
 
-            <crud-filters-action v-if="entity.filterButtons"
+            <crud-filters-action v-if="entity.isFilterable && entity.filterButtons"
                                  id="crud-list-table-filters-actions"
                                  class="crud-list-table__filters-actions"
                                  :entity="entity"
@@ -288,7 +288,7 @@ defineEmits(['import', 'export', 'create', 'update', 'delete', 'view', 'edit'])
       />
 
       <crud-delete-button
-          v-if="entity.isDeletable && hasPermission(entity.permissions?.delete)"
+          v-if="entity.isDeletable && entity.isItemDeletable(item) && hasPermission(entity.permissions?.delete)"
           :id="`crud-list-table-row-delete-button-${index}`"
           class="crud-list-table__row-delete-button"
           @click="$emit('delete', item, index)"

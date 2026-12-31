@@ -14,10 +14,10 @@ class PersonSqliteRepository extends AbstractSqliteRepository<IPerson, IPersonBa
     protected jsonFields: string[] = ['hobbies', 'interests', 'address', 'skills'];
     protected identifier: string = '_id';
     protected populateFields = [
-        { field: 'nationality', table: 'nationality', identifier: '_id' },
-{ field: 'languages', table: 'languages', identifier: '_id' },
-{ field: 'tenant', table: 'tenant', identifier: '_id' },
-{ field: 'user', table: 'user', identifier: '_id' }
+        { field: 'nationality', table: 'Country', identifier: '_id' },
+{ field: 'languages', table: 'Language', identifier: '_id' },
+{ field: 'tenant', table: 'tenants', identifier: '_id' },
+{ field: 'user', table: 'users', identifier: '_id' }
     ]
     protected verbose: boolean = false;
     protected tableFields: SqliteTableField[] = [

@@ -66,16 +66,16 @@ class AuthGqlProvider implements IAuthProvider {
         const query: string = `mutation changeOwnPassword($currentPassword: String!, $newPassword: String!) 
         { changeOwnPassword(currentPassword: $currentPassword, newPassword: $newPassword) }`
         const variables = {currentPassword, newPassword}
-        let r = await this.gqlClient.mutation(query, variables)
-        return /true/i.test(r as string)
+        let data = await this.gqlClient.mutation(query, variables)
+        return data.changeOwnPassword === true
     }
 
     async changeUserPassword(currentPassword: string, newPassword: string): Promise<boolean> {
         const query: string = `mutation changeUserPassword($userId: ID!, $newPassword: String!) 
         { changeUserPassword(userId: $userId, newPassword: $newPassword) }`
         const variables = {currentPassword, newPassword}
-        let r = await this.gqlClient.mutation(query, variables)
-        return /true/i.test(r as string)
+        let data = await this.gqlClient.mutation(query, variables)
+        return data.changeUserPassword === true
     }
 
     async changeAvatar(file: Blob): Promise<boolean> {
@@ -86,8 +86,8 @@ class AuthGqlProvider implements IAuthProvider {
         const map = `{"0": ["variables.file"]}`
         data.append("map", map)
         data.append("0", file)
-        let r = await this.gqlClient.upload(data)
-        return /true/i.test(r as string)
+        let result = await this.gqlClient.upload(data)
+        return result.changeAvatar === true
     }
 
     recoveryPasswordComplete(recoveryCode: string, newPassword: string): Promise<boolean> {

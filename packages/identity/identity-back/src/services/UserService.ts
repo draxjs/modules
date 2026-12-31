@@ -6,7 +6,7 @@ import {SecuritySensitiveError, ValidationError, ZodErrorToValidationError} from
 import AuthUtils from "../utils/AuthUtils.js";
 import {UserCreateSchema, UserProfileUpdateSchema, UserBaseSchema} from "../schemas/UserSchema.js";
 import BadCredentialsError from "../errors/BadCredentialsError.js";
-import {IDraxGroupByOptions, IDraxPaginateOptions, IDraxPaginateResult} from "@drax/crud-share";
+import {IDraxExportOptions, IDraxExportResult, IDraxFieldFilter, IDraxGroupByOptions, IDraxPaginateOptions, IDraxPaginateResult} from "@drax/crud-share";
 import {AbstractService} from "@drax/crud-back";
 import {randomUUID} from "crypto"
 import UserLoginFailServiceFactory from "../factory/UserLoginFailServiceFactory.js";
@@ -21,6 +21,7 @@ import RefreshTokenServiceFactory from "../factory/RefreshTokenServiceFactory.js
 import TenantServiceFactory from "../factory/TenantServiceFactory.js";
 import UserVerificationService from './UserVerificationService.js';
 import {userSecretFields} from '../utils/UserSecrets.js';
+import {passwordRecoveryTTL} from '../config/EmailVerificationConfig.js';
 import {syncExternalUser} from './ExternalUserSync.js';
 import ExternalAuthFallbackError from '../errors/ExternalAuthFallbackError.js';
 import ExternalAuthUnavailableError from '../errors/ExternalAuthUnavailableError.js';
@@ -234,7 +235,9 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
             const recoveryCode = randomUUID()
             const user = await this._repository.findByEmail(email)
             if(user && user.active && !user.authProvider){
-                await this._repository.updatePartial(user._id, {recoveryCode: recoveryCode})
+                await this._repository.updatePartial(user._id, {
+                    recoveryCode, recoveryCodeExpiresAt: Date.now() + passwordRecoveryTTL() * 1000
+                })
                 return recoveryCode
             }else{
                 throw new SecuritySensitiveError()
@@ -247,7 +250,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
 
     async changeUserPasswordByCode(recoveryCode: string, newPassword: string): Promise<IUser> {
         try {
-            const user = await this._repository.findByRecoveryCode(recoveryCode)
+            const user = await this._repository.findByRecoveryCode(recoveryCode, Date.now())
             if (user && user.active && !user.authProvider) {
                 await this.passwordPolicyService.validatePassword(newPassword, {
                     field: 'newPassword',
@@ -257,7 +260,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
                 const newPasswordHash = AuthUtils.hashPassword(newPassword)
                 await this._repository.changePassword(user._id, newPasswordHash)
                 await this.userPasswordHistoryService.create(user._id.toString(), newPasswordHash)
-                await this._repository.updatePartial(user._id, {recoveryCode: null})
+                await this._repository.updatePartial(user._id, {recoveryCode: null, recoveryCodeExpiresAt: null})
                 return user
             } else {
                 throw new ValidationError([{field:'recoveryCode', reason: 'validation.notFound'}])
@@ -501,6 +504,7 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
                        search = '',
                        filters = []
                    }: IDraxPaginateOptions): Promise<IDraxPaginateResult<IUser>> {
+        this.assertPublicFilters(filters)
         try {
             const pagination = await this._repository.paginate({page, limit, orderBy, order, search, filters});
             return pagination;
@@ -511,7 +515,22 @@ class UserService extends AbstractService<IUser, IUserCreate, IUserUpdate> {
 
     }
 
+    /** Matching against a secret would reveal it piece by piece, even if it is never returned. */
+    private assertPublicFilters(filters: IDraxFieldFilter[] = []) {
+        const secrets: string[] = userSecretFields.map(field => field.toLowerCase())
+        // SQLite column names are case-insensitive and can be quoted or prefixed with the table.
+        if (filters?.some(({field}) => String(field).toLowerCase().split(/[^a-z0-9_]+/).some(name => secrets.includes(name)))) {
+            throw new ValidationError([{field: 'filters', reason: 'validation.invalid'}])
+        }
+    }
+
+    override async export(options: IDraxExportOptions, destinationPath: string): Promise<IDraxExportResult> {
+        this.assertPublicFilters(options.filters)
+        return super.export(options, destinationPath)
+    }
+
     override async groupBy(options: IDraxGroupByOptions): Promise<any[]> {
+        this.assertPublicFilters(options.filters)
         // Aggregations bypass normal entity projections and serialization.
         if (options.fields?.some(field => userSecretFields.some(secret => field.split('.')[0] === secret))) {
             throw new ValidationError([{field: 'fields', reason: 'validation.invalid'}])

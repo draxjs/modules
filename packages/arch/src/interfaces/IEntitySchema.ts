@@ -1,4 +1,4 @@
-type IType = 'id' | 'string' | 'longString' | 'number' | 'boolean' | 'date' | 'object' | 'record' | 'ref' | 'refvalue' | 'enum' | 'password' | 'file' | 'fullFile' |'array.string' | 'array.number' | 'array.object' | 'array.record' | 'array.ref' | 'array.refvalue' | 'array.enum' | 'array.file' | 'array.fullFile'
+type IType = 'string' | 'longString' | 'number' | 'boolean' | 'date' | 'object' | 'record' | 'ref' | 'refvalue' | 'enum' | 'password' | 'file' | 'fullFile' |'array.string' | 'array.number' | 'array.object' | 'array.record' | 'array.ref' | 'array.refvalue' | 'array.enum' | 'array.fullFile'
 
 interface IFieldSchema{
     type: IType
@@ -18,9 +18,7 @@ interface IFieldSchema{
     lgCol?: number
     xlCol?: number
     groupTab?: string
-    groupMenu?: string,
-    tenantField?: string
-    userField?: string
+    groupMenu?: string
     hint?: string
     persistentHint?: boolean
     placeholder?: string
@@ -46,6 +44,10 @@ interface IEntitySchema{
     apiBasePath?: string
     collectionName?: string
     apiTag?: string
+    /** Campo del schema que guarda el tenant. Default: 'tenant' */
+    tenantField?: string
+    /** Campo del schema que guarda el usuario dueño. Default: 'user' o 'createdBy' */
+    userField?: string
     schema: ISchema
     tabs?: string[]
     menus?: string[]

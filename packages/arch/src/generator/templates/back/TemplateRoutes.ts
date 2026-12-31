@@ -43,7 +43,7 @@ async function ${entity.name}FastifyRoutes(fastify, options) {
 
     fastify.put('${getApiBasePath(entity)}/:id', {schema: schemas.updateSchema}, (req,rep) =>controller.update(req,rep))
     
-    fastify.patch('${getApiBasePath(entity)}/:id', {schema: schemas.updateSchema}, (req,rep) =>controller.updatePartial(req,rep))
+    fastify.patch('${getApiBasePath(entity)}/:id', {schema: schemas.updatePartialSchema}, (req,rep) =>controller.updatePartial(req,rep))
 
     fastify.delete('${getApiBasePath(entity)}/:id', {schema: schemas.deleteSchema}, (req,rep) =>controller.delete(req,rep))
     

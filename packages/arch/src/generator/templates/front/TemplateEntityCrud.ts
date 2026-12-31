@@ -19,8 +19,9 @@ const generateRefs = (schema: ISchema) => {
         .join(",\n");
 }
 
-const generateImportRefs = (schema: ISchema) => {
-    return [...collectRefs(schema)]
+const generateImportRefs = (entity: IEntitySchema) => {
+    return [...collectRefs(entity.schema)]
+        .filter(ref => ref !== entity.name) // una entidad que se referencia a si misma no se importa
         .map(ref => ['Tenant', 'User', 'Role'].includes(ref)
             ? `import {${ref}Crud} from "@drax/identity-vue"`
             : `import ${ref}Crud from "./${ref}Crud";`)
@@ -33,7 +34,10 @@ const generateRules = (schema: ISchema) => {
 
 
     for (const field in schema) {
-        if (schema[field].required) {
+        if (schema[field].required && ['number', 'boolean'].includes(schema[field].type)) {
+            // 0 y false son valores validos
+            fields.push(`${field}: [(v: any) => (v !== null && v !== undefined && v !== '') || 'validation.required']`)
+        } else if (schema[field].required) {
             fields.push(`${field}: [(v: any) => !!v || 'validation.required']`)
         } else if(['object','array.object'].includes(schema[field].type)) {
             fields.push(`${field}: []`)
@@ -63,7 +67,8 @@ const generateHeaders = (schema: ISchema) => {
     return content;
 }
 
-const generateDefault = (field: string, fieldSchema: IFieldSchema) => {
+// Devuelve el codigo fuente del valor por defecto
+const generateDefault = (fieldSchema: IFieldSchema): any => {
         switch (fieldSchema.type) {
             case "string":
             case "refvalue":
@@ -84,7 +89,6 @@ const generateDefault = (field: string, fieldSchema: IFieldSchema) => {
             case "array.string":
             case "array.refvalue":
             case "array.number":
-            case "array.file":
             case "array.ref":
             case "array.object":
             case "array.enum":
@@ -96,12 +100,10 @@ const generateDefault = (field: string, fieldSchema: IFieldSchema) => {
         }
 }
 
-const generateObjectDefault = (schema: ISchema | undefined) => {
-    let objDefault: any = {}
-    for (const field in schema) {
-        objDefault[field] = generateDefault(field, schema[field])
-    }
-    return JSON.stringify(objDefault)
+const generateObjectDefault = (schema: ISchema = {}) => {
+    const properties = Object.keys(schema)
+        .map(field => `${JSON.stringify(field)}:${generateDefault(schema[field])}`)
+    return `{${properties.join(',')}}`
 }
 
 const generateFields = (schema: ISchema | undefined) => {
@@ -118,8 +120,15 @@ const generateFields = (schema: ISchema | undefined) => {
             `name:'${field}'`,
             `type:'${schema[field].type}'`,
             `label:'${field}'`,
-            `default:${generateDefault(field, schema[field])}`,
+            `default:${generateDefault(schema[field])}`,
         ]
+
+        for (const size of ['sm', 'md', 'lg', 'xl'] as const) {
+            const columns = schema[field][`${size}Col`]
+            if (columns !== undefined) {
+                compositionField.push(`${size}: ${columns}`)
+            }
+        }
 
         if(schema[field].groupMenu){
             compositionField.push(`groupMenu: '${schema[field].groupMenu}'`)
@@ -238,7 +247,7 @@ import type {
 import ${entity.name}Provider from "../providers/${entity.name}Provider";
 
 //Import EntityCrud Refs
-${generateImportRefs(entity.schema)}
+${generateImportRefs(entity)}
 
 class ${entity.name}Crud extends EntityCrud implements IEntityCrud {
 
@@ -388,7 +397,7 @@ class ${entity.name}Crud extends EntityCrud implements IEntityCrud {
   }
 
   get exportHeaders() {
-    return ['_id']
+    return ['_id', ...this.fields.filter(field => field.type !== 'password').map(field => field.name)]
   }
 
   get exportFileName() {

@@ -1,10 +1,11 @@
 import {Transform} from "stream";
 import {UploadFileError} from "../errors/UploadFileError.js";
+import {DEFAULT_MAX_UPLOAD_SIZE} from "./MaxUploadSize.js";
 
 class StreamSizeValidator extends Transform {
     private maxSize: number;
     private totalLength: number;
-    constructor(maxSize:number = 1) {
+    constructor(maxSize:number = DEFAULT_MAX_UPLOAD_SIZE) {
         super()
         this.maxSize = maxSize
         this.totalLength = 0

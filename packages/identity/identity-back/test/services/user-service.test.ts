@@ -129,8 +129,8 @@ class InMemoryUserRepository implements IUserRepository {
         return user ? {...user} : null
     }
 
-    async findByRecoveryCode(code: string): Promise<IUser | null> {
-        const user = [...this.items.values()].find((item) => item.recoveryCode === code)
+    async findByRecoveryCode(code: string, now: number): Promise<IUser | null> {
+        const user = [...this.items.values()].find((item) => item.recoveryCode === code && item.recoveryCodeExpiresAt > now)
         return user ? {...user} : null
     }
 
