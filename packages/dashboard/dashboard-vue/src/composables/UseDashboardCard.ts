@@ -1,23 +1,27 @@
-import {computed} from 'vue'
+import {computed, toValue} from 'vue'
+import type {MaybeRefOrGetter} from 'vue'
 import {useEntityStore} from "@drax/crud-vue";
 import type {IDashboardCard} from "@drax/dashboard-share";
 import type {IDraxCrudProvider, IEntityCrud, IEntityCrudField} from "@drax/crud-share";
 import {useI18n} from "vue-i18n";
 
 
-export function useDashboardCard(card: IDashboardCard) {
+//Recibe la tarjeta, un ref o un getter. Con un getter, sigue los cambios de la prop
+export function useDashboardCard(source: MaybeRefOrGetter<IDashboardCard>) {
+
+    const card = computed<IDashboardCard>(() => toValue(source))
 
 
     const store = useEntityStore()
     const {t, te} = useI18n()
 
     const cardEntity = computed<IEntityCrud>(() => {
-        if(card.entityInstance){
-            return card.entityInstance
+        if(card.value.entityInstance){
+            return card.value.entityInstance
         }
-        const entityInstance =  store.getEntities.find((entity: IEntityCrud) => entity.name === card.entity)
+        const entityInstance =  store.getEntities.find((entity: IEntityCrud) => entity.name === card.value.entity)
         if(!entityInstance){
-            throw new Error(`Entity "${card.entity}" not found in entities DashboardStore`)
+            throw new Error(`Entity "${card.value.entity}" not found in entities DashboardStore`)
         }
         return entityInstance
     })
@@ -31,10 +35,10 @@ export function useDashboardCard(card: IDashboardCard) {
     })
 
     const groupByHeaders = computed(() => {
-        const headers =  card?.groupBy?.fields.map((field: string) => {
+        const headers =  card.value?.groupBy?.fields.map((field: string) => {
             return {
-                title: te(`${card.entity.toLowerCase()}.field.${field}`)
-                    ? t(`${card.entity.toLowerCase()}.field.${field}`)
+                title: te(`${card.value.entity.toLowerCase()}.field.${field}`)
+                    ? t(`${card.value.entity.toLowerCase()}.field.${field}`)
                     : field,
                 key: field,
                 align: 'start' as const
@@ -48,10 +52,10 @@ export function useDashboardCard(card: IDashboardCard) {
 
 
     const paginateHeaders = computed(() => {
-        return  card?.paginate?.columns.map((field: string) => {
+        return  card.value?.paginate?.columns.map((field: string) => {
             return {
-                title: te(`${card.entity.toLowerCase()}.field.${field}`)
-                    ? t(`${card.entity.toLowerCase()}.field.${field}`)
+                title: te(`${card.value.entity.toLowerCase()}.field.${field}`)
+                    ? t(`${card.value.entity.toLowerCase()}.field.${field}`)
                     : field,
                 key: field,
                 align: 'start' as const
@@ -61,9 +65,9 @@ export function useDashboardCard(card: IDashboardCard) {
 
     const fetchGroupByData = async function () {
         if(cardEntityProvider && cardEntityProvider?.value?.groupBy){
-            const filters = card.filters
-            const fields = card.groupBy?.fields
-            const dateFormat = card.groupBy?.dateFormat
+            const filters = card.value.filters
+            const fields = card.value.groupBy?.fields
+            const dateFormat = card.value.groupBy?.dateFormat
             const data = await cardEntityProvider.value.groupBy({filters, fields, dateFormat})
             return data
         }
@@ -71,10 +75,12 @@ export function useDashboardCard(card: IDashboardCard) {
 
     const fetchPaginateData = async function () {
         if(cardEntityProvider?.value?.paginate){
-            const filters = card.filters
+            const filters = card.value.filters
             const page = 1
             const limit = 10
-            const data = await cardEntityProvider.value.paginate({page, limit, filters})
+            const orderBy = card.value.paginate?.orderBy || undefined
+            const order = (orderBy && card.value.paginate?.order || undefined) as 'asc' | 'desc' | undefined
+            const data = await cardEntityProvider.value.paginate({page, limit, filters, orderBy, order})
             return data
         }
     }

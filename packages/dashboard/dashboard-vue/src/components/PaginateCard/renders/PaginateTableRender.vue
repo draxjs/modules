@@ -37,7 +37,7 @@ const {data, headers, fields, dateFormat} = defineProps({
           v-slot:[`item.${field.name}`]="{ value }"
       >
         <template v-if="field.type === 'ref' && field.refDisplay">
-          {{value[field.refDisplay]}}
+          {{ value ? value[field.refDisplay] : '-' }}
         </template>
         <template v-else-if="field.type === 'date'">
           {{ formatDateByUnit(value, dateFormat) }}

@@ -7,7 +7,8 @@ import {
     MongooseSort,
     MongooseValidationErrorToValidationError,
     MongooseCastErrorToValidationError,
-    MongoServerErrorToValidationError
+    MongoServerErrorToValidationError,
+    ValidationError
 } from "@drax/common-back";
 import type {DeleteResult} from "mongodb";
 import type {
@@ -32,6 +33,27 @@ class AbstractMongoRepository<T, C, U> implements IDraxCrud<T, C, U> {
 
     private getNestedValue(source: any, path: string): any {
         return path.split('.').reduce((value, key) => value == null ? undefined : value[key], source)
+    }
+
+    //Un aggregate ignora select: false, por eso groupBy tiene que ocultar estos campos por su cuenta
+    private getHiddenPaths(schema: mongoose.Schema<any>, prefix: string = ''): string[] {
+        const hidden: string[] = []
+        schema.eachPath((path, schemaType: any) => {
+            if (schemaType.options?.select === false) {
+                hidden.push(prefix + path)
+            } else if (schemaType.schema) {
+                hidden.push(...this.getHiddenPaths(schemaType.schema, `${prefix}${path}.`))
+            }
+        })
+        return hidden
+    }
+
+    private assertVisiblePath(schema: mongoose.Schema<any>, path: string) {
+        const exposesHidden = this.getHiddenPaths(schema).some(hidden =>
+            hidden === path || path.startsWith(hidden + '.') || hidden.startsWith(path + '.'))
+        if (exposesHidden) {
+            throw new ValidationError([{field: 'fields', reason: 'validation.invalid'}])
+        }
     }
 
     protected escapeRegExp(value: any): string {
@@ -533,6 +555,7 @@ class AbstractMongoRepository<T, C, U> implements IDraxCrud<T, C, U> {
 
         fields.forEach(field => {
             const schemaPath = schema.path(field)
+            this.assertVisiblePath(schema, field)
             const fieldAlias = getGroupFieldAlias(field)
             const fieldParts = field.split('.')
             const rootField = fieldParts[0]
@@ -583,10 +606,16 @@ class AbstractMongoRepository<T, C, U> implements IDraxCrud<T, C, U> {
                     }
                 })
 
+                const hiddenPaths = this.getHiddenPaths(refModelInstance.schema)
+                if (hiddenPaths.length > 0) {
+                    postGroupStages.push({$unset: hiddenPaths.map(path => `${fieldAlias}_populated.${path}`)})
+                }
+
                 // En la proyección final, usar el objeto poblado
                 finalProjectFields[field] = `$${fieldAlias}_populated`
                 groupId[fieldAlias] = `$${field}`
             } else if (nestedFieldPath && rootSchemaPath && rootSchemaPath.options && rootSchemaPath.options.ref) {
+                this.assertVisiblePath(mongoose.model(rootSchemaPath.options.ref).schema, nestedFieldPath)
                 const lookupAlias = ensureLookupForReferencedField(rootField, rootSchemaPath.options.ref)
                 groupId[fieldAlias] = `$${lookupAlias}.${nestedFieldPath}`
             } else {

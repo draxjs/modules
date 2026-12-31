@@ -14,7 +14,7 @@ const DashboardSchema = new mongoose.Schema<IDashboard>({
         filters: [{
             field: {type: String, required: true, index: false, unique: false},
             operator: {type: String, required: true, index: false, unique: false},
-            value: {type: String, required: true, index: false, unique: false}
+            value: {type: String, required: false, default: '', index: false, unique: false}
         }],
         layout: {
             cols: {type: Number, required: true, index: false, unique: false},

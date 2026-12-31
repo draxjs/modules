@@ -14,12 +14,19 @@ const {card} = defineProps({
   card: {type: Object as PropType<IDashboardCard>, required: true},
 })
 
-const {fetchGroupByData, groupByHeaders, cardEntityFields} = useDashboardCard(card)
+const {fetchGroupByData, groupByHeaders, cardEntityFields} = useDashboardCard(() => card)
 
 const data = ref<any[]>()
 
+let lastRequest = 0
+
 const loadData = async () => {
-  data.value = await fetchGroupByData()
+  const request = ++lastRequest
+  const result = await fetchGroupByData()
+  //Una respuesta lenta no debe pisar a la de una consulta posterior
+  if (request === lastRequest) {
+    data.value = result
+  }
 }
 
 onMounted(async ()=> {

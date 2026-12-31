@@ -160,6 +160,31 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
         return item
     }
 
+    //El resultado de groupBy no pasa por un schema de salida: las credenciales se quitan aca
+    protected async populateGroups(groups: any[], fields: string[]) {
+        const refFields = (this.populateFields ?? [])
+            .map(populateField => populateField.field)
+            .filter(field => fields.includes(field))
+
+        if (refFields.length === 0) {
+            return
+        }
+
+        for (const group of groups) {
+            await this.execPopulate(group)
+            for (const refField of refFields) {
+                for (const ref of [group[refField]].flat()) {
+                    if (!ref || typeof ref !== 'object') continue
+                    for (const key of Object.keys(ref)) {
+                        if (/password|secret|token|authSubject|(email|phone|recovery)Code/i.test(key)) {
+                            delete ref[key]
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     castToBoolean(item: any) {
         for (const field of this.booleanFields) {
             if(item && item[field] != undefined){
@@ -242,12 +267,11 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
                 .map(field => `${field} = @${field}`)
                 .join(', ');
 
-            data.identifier = id
-
             const stmt = this.db.prepare(`UPDATE ${this.tableName}
                                           SET ${setClauses}
-                                          WHERE ${this.identifier} = @identifier `);
-            stmt.run(data);
+                                          WHERE ${this.identifier} = ?`);
+            //El id va aparte: la tabla puede tener una columna llamada identifier
+            stmt.run(id, data);
             const item = await this.findById(id)
             return item
 
@@ -683,9 +707,7 @@ class AbstractSqliteRepository<T, C, U> implements IDraxCrud<T, C, U> {
 
             const result = this.db.prepare(query).all(params) as Array<any>
 
-            // for (const item of result) {
-            //     await this.decorate(item)
-            // }
+            await this.populateGroups(result, fields)
             result.forEach(group => this.deserializeSqliteData(group))
 
             return result

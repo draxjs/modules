@@ -12,6 +12,7 @@ const identifier = route.params.identifier
 const dashboardSelected = ref<IDashboard>()
 
 const loading = ref(false)
+const saveError = ref(false)
 
 const findDashboard = async () => {
   try {
@@ -30,10 +31,11 @@ const updateDashboard = async () => {
     if(dashboardSelected?.value){
       loading.value = true
       dashboardSelected.value = await DashboardProvider.instance.update(dashboardSelected.value._id, dashboardSelected?.value)
-      console.log("dashboard updated", dashboardSelected.value)
+      saveError.value = false
     }
   } catch (error) {
-    console.error('Error fetching dashboards:', error)
+    saveError.value = true
+    console.error('Error updating dashboard:', error)
   } finally {
     loading.value = false
   }
@@ -57,6 +59,10 @@ onMounted(() => {
       </template>
 
     </dashboard-config>
+
+    <v-snackbar v-model="saveError" color="error" :timeout="8000">
+      No se pudo guardar el dashboard. Los últimos cambios se perderán al recargar.
+    </v-snackbar>
 
   </v-container>
 
