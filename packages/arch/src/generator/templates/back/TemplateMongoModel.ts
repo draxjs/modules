@@ -52,9 +52,7 @@ const generateModelSchema = (schema: ISchema) => {
             ${generateModelSchema(field.schema)} 
             }]`
         }else if(fieldType === "fullFile"){
-            return `[{ 
-            ${generateFullFile(field)} 
-            }]`
+            return `[${generateFullFile(field)}]`
         }else{
             return `[${generateField(field, fieldType)}]`
         }

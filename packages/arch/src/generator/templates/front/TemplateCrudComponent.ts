@@ -9,7 +9,7 @@ const generateRenders = (schema: ISchema) => {
             fields.push(`    <template v-slot:item.${field}="{value}">{{value?.${schema[field]?.refDisplay ?? 'name'}}}</template>`)
         }
         if(['array.ref'].includes(schema[field].type) && schema[field].ref){
-            fields.push(`    <template v-slot:item.${field}="{value}">{{ value?.map(v => v.${schema[field]?.refDisplay ?? 'name'}).join(",") }}</template>`)
+            fields.push(`    <template v-slot:item.${field}="{value}">{{ value?.map((v: any) => v.${schema[field]?.refDisplay ?? 'name'}).join(",") }}</template>`)
         }
         if(['date'].includes(schema[field].type) ){
             fields.push(`    <template v-slot:item.${field}="{value}">{{formatDate(value)}}</template>`)
@@ -28,13 +28,16 @@ const generateRenders = (schema: ISchema) => {
     return content;
 }
 
+const generateImports = (schema: ISchema) => {
+    const usesFormatDate = Object.values(schema).some(field => field.type === 'date')
+    return usesFormatDate ? 'import {formatDate} from "@drax/common-front"\n' : ''
+}
+
 export const TemplateCrudComponent = (entity: IEntitySchema) => `
 <script setup lang="ts">
 import ${entity.name}Crud from '../../cruds/${entity.name}Crud'
 import {Crud} from "@drax/crud-vue";
-import {formatDate} from "@drax/common-front"
-
-</script>
+${generateImports(entity.schema)}</script>
 
 <template>
   <crud :entity="${entity.name}Crud.instance">

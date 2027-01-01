@@ -290,7 +290,7 @@ test('array.refvalue table slots render stored strings like array.string, not po
     for (const field of ['values', 'strings']) {
         assert.ok(source.includes(`<template v-slot:item.${field}="{value}"><v-chip v-for="v in value">{{v}}</v-chip></template>`));
     }
-    assert.match(source, /value\?\.map\(v => v.title\).join/);
+    assert.match(source, /value\?\.map\(\(v: any\) => v.title\).join/);
 });
 
 test('Zod base and output schemas and both interfaces retain singular strings, including nested values', () => {
