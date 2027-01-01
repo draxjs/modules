@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { CommonController } from "@drax/common-back";
-import { BadRequestError } from "@drax/common-back";
+import { BadRequestError, CommonConfig, CommonController, DraxConfig } from "@drax/common-back";
+import { MediaService } from "@drax/media-back";
 import {
     AiProviderFactory
 } from "@drax/ai-back";
@@ -11,7 +11,15 @@ import type {
     IPromptMessage,
 } from "@drax/ai-back";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { extname, relative, resolve, sep } from "node:path";
+
+const imageMimeTypes: Record<string, string> = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+}
 
 type VisionImageMode = "url" | "base64"
 
@@ -57,9 +65,20 @@ class AiTestController extends CommonController {
             throw new BadRequestError("inputFiles.filepath required for base64 mode")
         }
 
-        const absolutePath = resolve(process.cwd(), file.filepath)
+        const mimeType = imageMimeTypes[extname(file.filepath).toLowerCase()]
+        if (!mimeType) {
+            throw new BadRequestError("Only uploaded images can be used in base64 mode")
+        }
+
+        // The path comes from the client: only files uploaded to the storage directory may be read.
+        const baseDir = resolve(DraxConfig.getOrLoad(CommonConfig.FileDir) || "files")
+        const [dir, year, month, filename, ...rest] = relative(baseDir, resolve(file.filepath)).split(sep)
+        if (rest.length > 0) {
+            throw new BadRequestError("Invalid file path")
+        }
+
+        const {absolutePath} = await new MediaService().getFile({dir, year, month, filename, registerHit: false})
         const buffer = await readFile(absolutePath)
-        const mimeType = file.mimetype || "application/octet-stream"
         return `data:${mimeType};base64,${buffer.toString("base64")}`
     }
 

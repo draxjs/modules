@@ -15,6 +15,7 @@ const messages = {
       }
     },
     permission: {
+      'ttsvoice': 'TTS Voices',
       'ttsvoice:view': 'View TTS Voices',
       'ttsvoice:create': 'Create TTS Voices',
       'ttsvoice:update': 'Edit TTS Voices',
@@ -38,6 +39,7 @@ const messages = {
       }
     },
     permission: {
+      'ttsvoice': 'Voces TTS',
       'ttsvoice:view': 'Ver voces TTS',
       'ttsvoice:create': 'Crear voces TTS',
       'ttsvoice:update': 'Editar voces TTS',

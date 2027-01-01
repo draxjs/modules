@@ -9,13 +9,20 @@
 Incluye:
 
 - `host`, `port`, `secure`, `ignoreTLS`
+- `service`, que solo se usa si falta `host`
 - `rateDelta`, `rateLimit`
-- `auth` con `type`, `user` y `pass`
+- `from`, remitente por defecto
+- `auth`, de tipo `TransportAuth` o `null`
 
 ## TransportGmailConfig
 
 Incluye:
 
-- `auth.user`
-- `auth.pass`
+- `auth`, de tipo `TransportAuth`
 - `rateDelta`, `rateLimit`
+- `from`, remitente por defecto
+
+## TransportAuth
+
+- `TransportLoginAuth`: `user` y `pass`
+- `TransportOAuth2Auth`: `type: 'oauth2'`, `user`, `clientId`, `clientSecret`, `refreshToken` y `accessToken`

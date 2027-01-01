@@ -1,7 +1,7 @@
 import {DraxConfig} from "@drax/common-back";
 import {EmailLayoutService} from '../services/EmailLayoutService.js'
 import EmailLayoutConfig from "../config/EmailLayoutConfig.js";
-import type {IEmailLayout} from "../interfaces/IEmailLayout";
+import type {IEmailLayout} from "../interfaces/IEmailLayout.js";
 
 class EmailLayoutServiceFactory {
     private static service: EmailLayoutService;
@@ -9,7 +9,6 @@ class EmailLayoutServiceFactory {
     public static get instance(): EmailLayoutService {
         if (!EmailLayoutServiceFactory.service) {
             const options: IEmailLayout = EmailLayoutServiceFactory.getOptions;
-            console.log("IEmailLayout options:", options);
             EmailLayoutServiceFactory.service = new EmailLayoutService(options);
         }
         return EmailLayoutServiceFactory.service;
@@ -21,7 +20,7 @@ class EmailLayoutServiceFactory {
                 options = {
                     bodyStyle: DraxConfig.getOrLoad(EmailLayoutConfig.bodyStyle),
                     maxWidth: DraxConfig.getOrLoad(EmailLayoutConfig.maxWidth),
-                    headerCentered: DraxConfig.getOrLoad(EmailLayoutConfig.headerCentered),
+                    headerCentered: DraxConfig.getOrLoad(EmailLayoutConfig.headerCentered, 'boolean'),
                     headerBgColor: DraxConfig.getOrLoad(EmailLayoutConfig.headerBgColor),
                     headerColor: DraxConfig.getOrLoad(EmailLayoutConfig.headerColor),
                     headerImage: DraxConfig.getOrLoad(EmailLayoutConfig.headerImage),

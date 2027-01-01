@@ -15,7 +15,13 @@ export interface ChatMessage {
 export interface UseDraxAgentOptions {
   initialAgentIdentifier?: string
   allowManualSelection?: boolean
+  /** First message of the conversation. */
+  welcomeMessage?: string
+  /** Message shown after starting a new session. */
+  newSessionMessage?: string
 }
+
+export type DraxAgentChat = ReturnType<typeof useDraxAgent>
 
 function getAgentErrorPayload(value: any): Partial<IChatbotTaskMessageResponse> | undefined {
   return [value?.error?.body, value?.body, value?.response?.data, value?.data, value].find((payload) => (
@@ -73,7 +79,8 @@ interface BrowserSpeechRecognitionAlternative {
   transcript: string
 }
 
-const initialAssistantMessage = 'Hola. Decime que tarea queres registrar y la guardo por vos.'
+const defaultWelcomeMessage = 'Hola. ¿En qué puedo ayudarte?'
+const defaultNewSessionMessage = 'Nueva sesión iniciada. ¿En qué puedo ayudarte?'
 const defaultAgents: IAgentOption[] = [{identifier: 'default', description: ''}]
 const maxSpeechRestartAttempts = 3
 const textToSpeechMicrophoneResumeDelayMs = 700
@@ -122,6 +129,8 @@ function readStoredTextToSpeechVoice() {
 
 export function useDraxAgent(options: UseDraxAgentOptions = {}) {
   const router = useRouter()
+  const initialAssistantMessage = options.welcomeMessage || defaultWelcomeMessage
+  const newSessionMessage = options.newSessionMessage || defaultNewSessionMessage
   const sessionId = ref<string>()
   const agents = ref<IAgentOption[]>([...defaultAgents])
   const initialAgentIdentifier = options.initialAgentIdentifier?.trim()
@@ -377,10 +386,10 @@ export function useDraxAgent(options: UseDraxAgentOptions = {}) {
       messages.value = [
         {
           role: 'assistant',
-          content: 'Nueva sesion iniciada. Que tarea queres registrar?',
+          content: newSessionMessage,
         },
       ]
-      speakAssistantMessage('Nueva sesion iniciada. Que tarea queres registrar?')
+      speakAssistantMessage(newSessionMessage)
     } catch (e: any) {
       const payload = getAgentErrorPayload(e)
       // A failed explicit reset must not unlock an uncertain conversation.

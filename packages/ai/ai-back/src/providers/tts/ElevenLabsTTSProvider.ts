@@ -1,3 +1,6 @@
+import type {IAILogBase} from "@drax/ai-share";
+import type {AILogService} from "../../services/AILogService.js";
+import {registerAILog} from "../../utils/registerAILog.js";
 import type {ITTSParams, ITTSProvider, ITTSResponse} from "../../interfaces/ITTSProvider.js";
 
 class ElevenLabsTTSProvider implements ITTSProvider {
@@ -6,8 +9,10 @@ class ElevenLabsTTSProvider implements ITTSProvider {
     protected _model: string
     protected _voiceId: string
     protected _outputFormat?: string
+    protected _aiLogService?: AILogService
 
-    constructor(apiKey: string, model: string, voiceId: string, baseUrl: string = "https://api.elevenlabs.io", outputFormat?: string) {
+    constructor(apiKey: string, model: string, voiceId: string, baseUrl: string = "https://api.elevenlabs.io", outputFormat?: string,
+                aiLogService?: AILogService) {
         if (!apiKey) {
             throw new Error("ElevenLabs apiKey required")
         }
@@ -23,6 +28,7 @@ class ElevenLabsTTSProvider implements ITTSProvider {
         this._voiceId = voiceId
         this._baseUrl = baseUrl.replace(/\/+$/, "")
         this._outputFormat = outputFormat
+        this._aiLogService = aiLogService
     }
 
     get model() {
@@ -87,10 +93,52 @@ class ElevenLabsTTSProvider implements ITTSProvider {
     }
 
     async textToSpeech(input: ITTSParams): Promise<ITTSResponse> {
+        const startedAt = new Date()
+        // Forms store unset values as empty strings, which must also fall back to the configuration.
+        const model = input.model || this.model
+        const voiceId = input.voiceId || this.voiceId
+        const outputFormat = input.outputFormat || this._outputFormat
+
+        try {
+            const response = await this.requestSpeech(input, model, voiceId, outputFormat)
+            await this.registerLog(input, model, voiceId, startedAt, {
+                success: true,
+                output: JSON.stringify({contentType: response.contentType, size: response.size}),
+            })
+            return response
+        } catch (e: any) {
+            await this.registerLog(input, model, voiceId, startedAt, {success: false, errorMessage: e?.message})
+            throw e
+        }
+    }
+
+    protected async registerLog(
+        input: ITTSParams, model: string, voiceId: string, startedAt: Date,
+        result: Pick<IAILogBase, "success" | "output" | "errorMessage">,
+    ): Promise<void> {
+        const endedAt = new Date()
+        const responseTimeMS = endedAt.getTime() - startedAt.getTime()
+
+        await registerAILog(this._aiLogService, {
+            provider: "elevenlabs",
+            model,
+            operationTitle: input.operationTitle ?? "text-to-speech",
+            operationGroup: input.operationGroup ?? "text-to-speech",
+            ip: input.ip,
+            userAgent: input.userAgent,
+            input: JSON.stringify({text: input.text, characters: input.text.length, voiceId}),
+            startedAt,
+            endedAt,
+            responseTime: `${responseTimeMS}ms`,
+            responseTimeMS,
+            tenant: input.tenant,
+            user: input.user,
+            ...result,
+        })
+    }
+
+    protected async requestSpeech(input: ITTSParams, model: string, voiceId: string, outputFormat?: string): Promise<ITTSResponse> {
         const startedAt = Date.now()
-        const model = input.model ?? this.model
-        const voiceId = input.voiceId ?? this.voiceId
-        const outputFormat = input.outputFormat ?? this._outputFormat
         const url = new URL(`${this._baseUrl}/v1/text-to-speech/${encodeURIComponent(voiceId)}`)
 
         if (outputFormat) {

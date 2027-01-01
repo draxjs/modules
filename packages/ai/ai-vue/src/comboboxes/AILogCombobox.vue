@@ -2,8 +2,7 @@
 <script setup lang="ts">
 import AILogCrud from '../cruds/AILogCrud'
 import {CrudAutocomplete} from "@drax/crud-vue";
-import {IEntityCrudField} from "@drax/crud-share";
-import {defineProps} from "vue";
+import type {IEntityCrudField} from "@drax/crud-share";
 import type {PropType} from "vue";
 
 

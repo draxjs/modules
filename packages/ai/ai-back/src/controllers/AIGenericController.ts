@@ -100,7 +100,15 @@ class AIGenericController extends CommonController {
                 throw new BadRequestError("The configured AI provider does not support image generation")
             }
 
-            return reply.send(await aiProvider.generateImage(input))
+            return reply.send(await aiProvider.generateImage({
+                ...input,
+                operationTitle: "generic-ai-image",
+                operationGroup: "generic-ai-image",
+                ip: request.ip,
+                userAgent: request.headers["user-agent"],
+                tenant: request.rbac?.tenantId ?? null,
+                user: request.rbac?.userId ?? null,
+            }))
         } catch (e: any) {
             if (e?.name === "ZodError") {
                 return reply.status(400).send({message: e.message})

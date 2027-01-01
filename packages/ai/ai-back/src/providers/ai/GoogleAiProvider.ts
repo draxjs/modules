@@ -1,5 +1,6 @@
-import {GoogleGenAI, Modality} from "@google/genai";
 import type {
+    GoogleGenAI,
+    Modality,
     Content,
     FunctionCall,
     FunctionDeclaration,
@@ -18,7 +19,6 @@ import type {
     IPromptTool
 } from "../../interfaces/IAIProvider.js";
 import type {AILogService} from "../../services/AILogService.js";
-import PromptAudioService from "../../services/PromptAudioService.js";
 import AbstractAiProvider from "./AbstractAiProvider.js";
 
 class GoogleAiProvider extends AbstractAiProvider{
@@ -53,12 +53,22 @@ class GoogleAiProvider extends AbstractAiProvider{
 
     get client(){
         if(!this._client){
+            throw new Error("Google AI client not loaded, call loadClient() first")
+        }
+
+        return this._client
+    }
+
+    /** The SDK is an optional peer dependency: it is imported only when this provider is used. */
+    async loadClient(){
+        if(!this._client){
+            const {GoogleGenAI} = await import("@google/genai")
             this._client = new GoogleGenAI({
                 apiKey: this._apiKey,
             });
         }
 
-        return this._client
+        return this.client
     }
 
     protected get visionModel(){
@@ -74,25 +84,31 @@ class GoogleAiProvider extends AbstractAiProvider{
             throw new BadRequestError("Invalid Google AI image model name")
         }
 
-        const response = await this.client.models.generateContent({
-            model,
-            contents: input.prompt,
-            config: {responseModalities: [Modality.TEXT, Modality.IMAGE]},
-        })
-        const parts = (response.candidates ?? []).flatMap(candidate => candidate.content?.parts ?? [])
-        const images: IGenerateImageResponse["images"] = []
-        for (const part of parts) {
-            const image = part.inlineData
-            if (!part.thought && image?.data && image.mimeType?.startsWith("image/")) {
-                images.push({data: image.data, contentType: image.mimeType})
+        return this.withImageLog(input, model, async usage => {
+            const client = await this.loadClient()
+            const response = await client.models.generateContent({
+                model,
+                contents: input.prompt,
+                config: {responseModalities: ["TEXT", "IMAGE"] as Modality[]},
+            })
+            usage.tokens = response.usageMetadata?.totalTokenCount
+            usage.inputTokens = response.usageMetadata?.promptTokenCount
+            usage.outputTokens = response.usageMetadata?.candidatesTokenCount
+            const parts = (response.candidates ?? []).flatMap(candidate => candidate.content?.parts ?? [])
+            const images: IGenerateImageResponse["images"] = []
+            for (const part of parts) {
+                const image = part.inlineData
+                if (!part.thought && image?.data && image.mimeType?.startsWith("image/")) {
+                    images.push({data: image.data, contentType: image.mimeType})
+                }
             }
-        }
 
-        if (!images.length) {
-            throw new Error("Google AI returned no generated images")
-        }
+            if (!images.length) {
+                throw new Error("Google AI returned no generated images")
+            }
 
-        return {model, encoding: "base64", images}
+            return {model, encoding: "base64", images}
+        })
     }
 
     protected buildUserContent(input: IPromptParams): Part[] {
@@ -203,7 +219,8 @@ class GoogleAiProvider extends AbstractAiProvider{
     }
 
     async generateEmbedding({text, model="text-embedding-004"}: {text:string,model?:string }): Promise<number[]> {
-        const response = await this.client.models.embedContent({
+        const client = await this.loadClient()
+        const response = await client.models.embedContent({
             model,
             contents: text,
         });
@@ -268,9 +285,7 @@ class GoogleAiProvider extends AbstractAiProvider{
 
         for(const functionCall of functionCalls){
             const toolName = functionCall.name
-            const tool = this.findToolOrThrow(toolName, tools)
-
-            const output = await tool.execute(functionCall.args ?? {})
+            const output = await this.executeTool(toolName, functionCall.args, tools)
 
             parts.push({
                 functionResponse: {
@@ -313,10 +328,11 @@ class GoogleAiProvider extends AbstractAiProvider{
             ]
             const tools = input.tools ?? []
             const maxIterations = input.toolMaxIterations ?? 5
+            const client = await this.loadClient()
             let output: any
 
             for(let iteration = 0; iteration < maxIterations; iteration++){
-                const response = await this.client.models.generateContent({
+                const response = await client.models.generateContent({
                     model,
                     contents,
                     config: this.buildResponseConfig(input, systemPrompt),
@@ -329,7 +345,11 @@ class GoogleAiProvider extends AbstractAiProvider{
                 const functionCalls = response.functionCalls ?? []
 
                 if(functionCalls.length === 0){
-                    output = response.text
+                    if(response.promptFeedback?.blockReason){
+                        throw new Error(`Google AI blocked the prompt: ${response.promptFeedback.blockReason}`)
+                    }
+
+                    output = response.text ?? ""
                     break
                 }
 
@@ -347,7 +367,7 @@ class GoogleAiProvider extends AbstractAiProvider{
             const endTime = performance.now()
             const time = endTime - startTime
             const endedAt = new Date()
-            const audio = await PromptAudioService.build(input, output)
+            const audio = await this.buildAudio(input, output)
 
             await this.registerPromptLog(input, {
                 model,
@@ -367,7 +387,7 @@ class GoogleAiProvider extends AbstractAiProvider{
                 inputTokens,
                 outputTokens,
                 time,
-                ...(audio ? {audio} : {}),
+                ...audio,
             }
         } catch (e: any) {
             const endedAt = new Date()
@@ -377,6 +397,9 @@ class GoogleAiProvider extends AbstractAiProvider{
                 systemPrompt,
                 startedAt,
                 endedAt,
+                inputTokens,
+                outputTokens,
+                tokens,
                 success: false,
                 errorMessage: e?.message,
             })

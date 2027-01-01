@@ -1,5 +1,6 @@
 import {beforeAll, afterAll, describe, test, expect, assert} from "vitest"
 import UserMongoRepository from "../../../src/repository/mongo/UserMongoRepository";
+import {UserModel} from "../../../src/models/UserModel";
 import MongoInMemory from "../../setup/MongoInMemory";
 import RoleMongoInitializer from "../../initializers/RoleMongoInitializer";
 import {IUser} from "../../../../identity-share/src/interfaces/IUser";
@@ -86,6 +87,10 @@ describe("UserRepositoryTest", function () {
         adminData.name = "AdminUpdated"
         let userUpdated: IUser = await userRepository.update(adminData._id, adminData)
         expect(userUpdated.name).toBe(userUpdated.name)
+    })
+
+    test.each(["JUAN@example.com", "Juan@Example.com"])("Accept mongo user email with uppercase letters: %s", function (email) {
+        expect(new UserModel({email}).validateSync("email")).toBeFalsy()
     })
 
     test("Find mongo user by ID successfully", async function () {

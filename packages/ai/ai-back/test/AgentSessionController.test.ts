@@ -143,18 +143,20 @@ describe("AgentSession CRUD HTTP ownership boundary", () => {
         {ownerAgentIdentifier: "manual", conversationType: "specialist"},
         {ownerAgentIdentifier: "auto", conversationType: "router"},
         {ownerAgentIdentifier: "partial"}, {conversationType: "router"},
-    ])("managed or incomplete ownership remains read-only for all HTTP mutations: %j", async ownership => {
+    ])("managed or incomplete ownership cannot be edited over HTTP, but can be deleted: %j", async ownership => {
         const record = save({...ownership, title: "original", messages: [{role: "user", content: "original"}]});
         const app = await server();
-        for (const method of ["PUT", "PATCH", "DELETE"] as const) {
+        for (const method of ["PUT", "PATCH"] as const) {
             const result = await app.inject({method, url: `${prefix}/${record._id}`,
-                ...(method !== "DELETE" ? {payload: {sessionId: record.sessionId, title: "edited", messages: []}} : {})});
+                payload: {sessionId: record.sessionId, title: "edited", messages: []}});
             expect(result.statusCode).toBe(403);
         }
         expect(database.records.get(record._id)).toEqual(record);
         expect(database.service.update).not.toHaveBeenCalled();
         expect(database.service.updatePartial).not.toHaveBeenCalled();
-        expect(database.service.delete).not.toHaveBeenCalled();
+        const remove = await app.inject({method: "DELETE", url: `${prefix}/${record._id}`});
+        expect(remove.statusCode).toBe(200);
+        expect(database.records.has(record._id)).toBe(false);
     });
 
     test.each(["PUT", "PATCH"] as const)("rejects managed history edits through %s while a provider is running", async method => {
@@ -191,9 +193,36 @@ describe("AgentSession CRUD HTTP ownership boundary", () => {
         const app = await server();
         const edit = await app.inject({method: "PATCH", url: `${prefix}/${record._id}`, payload: {sessionId: record.sessionId, messages: []}});
         expect(edit.statusCode).toBe(403);
-        const remove = await app.inject({method: "DELETE", url: `${prefix}/${record._id}`});
-        expect(remove.statusCode).toBe(403);
         expect(database.records.get(record._id)).toEqual(record);
+    });
+
+    test("deleting a conversation releases its claim and cached history, so the same id starts empty", async () => {
+        const {DraxAgent} = await import("../src/agents/DraxAgent.js");
+        const provider = {prompt: vi.fn(async () => response)};
+        const agent = new DraxAgent("manual").configure({provider, sessionService: database.service as any});
+        const session = await agent.startSession(scope);
+        await agent.sendMessage({sessionId: session.id, message: "first", ...scope});
+        const record = [...database.records.values()][0];
+        const app = await server();
+        const remove = await app.inject({method: "DELETE", url: `${prefix}/${record._id}`});
+        expect(remove.statusCode).toBe(200);
+        expect(DraxAgent.isSessionProtected(session.id)).toBe(false);
+        expect(agent.getSession({sessionId: session.id, ...scope})).toBeNull();
+
+        await agent.sendMessage({sessionId: session.id, message: "second", ...scope});
+        const stored = [...database.records.values()];
+        expect(stored).toHaveLength(1);
+        expect(stored[0].messages.map((message: any) => message.content)).toEqual(["second", "final"]);
+    });
+
+    test("does not delete another user's conversation", async () => {
+        const record = save({ownerAgentIdentifier: "auto", conversationType: "router",
+            user: {_id: "someone-else", username: "other"}});
+        const app = await server();
+        const remove = await app.inject({method: "DELETE", url: `${prefix}/${record._id}`});
+        expect(remove.statusCode).toBeGreaterThanOrEqual(400);
+        expect(database.records.has(record._id)).toBe(true);
+        expect(database.service.delete).not.toHaveBeenCalled();
     });
 
     test.each(["PUT", "PATCH", "DELETE"] as const)("blocks %s on legacy history while resolution is in flight, before a claim exists", async method => {
@@ -209,7 +238,7 @@ describe("AgentSession CRUD HTTP ownership boundary", () => {
         try {
             const result = await app.inject({method, url: `${prefix}/${record._id}`,
                 ...(method === "DELETE" ? {} : {payload: {sessionId: record.sessionId, messages: []}})});
-            expect(result.statusCode).toBe(403);
+            expect(result.statusCode).toBe(method === "DELETE" ? 409 : 403);
             expect(database.records.get(record._id)).toEqual(record);
             expect(database.service.update).not.toHaveBeenCalled();
             expect(database.service.updatePartial).not.toHaveBeenCalled();
@@ -562,11 +591,16 @@ describe("AgentSession CRUD HTTP ownership boundary", () => {
         const {AgentSessionController} = await import("../src/controllers/AgentSessionController.js");
         class Controller extends AgentSessionController { get facade() { return this.service; } }
         const controller = new Controller();
-        for (const change of ["managed", "identity", "missing", "claimed"] as const) {
+        // Managed and claimed sessions may be deleted, but never one that changed hands after being authorized.
+        const changes = mutation === "delete" ? ["owner", "identity", "missing"] as const
+            : ["managed", "owner", "identity", "missing", "claimed"] as const;
+        for (const change of changes) {
             const record = save({title: "legacy"});
             database.service.findById.mockImplementationOnce(async () => {
                 if (change === "managed") {
                     save({...record, ownerAgentIdentifier: "auto", conversationType: "router"});
+                } else if (change === "owner") {
+                    save({...record, user: {_id: "someone-else", username: "other"}});
                 } else if (change === "identity") {
                     save({...record, sessionId: randomUUID()});
                 } else if (change === "missing") {

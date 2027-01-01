@@ -26,9 +26,11 @@ function accountRestricted(message: string): boolean {
     return /account (?:is |has been )?(?:locked|disabled)|data (?:533|775)\b/i.test(message);
 }
 
-// Compare the exact RDN without reading profile data. Some directories conceal entries
-// before bind. An inaccessible tree or an ambiguous response must never authorize local login.
-async function lookup(client: Client, config: LdapConnectionConfig, credentials: BindCredentials, logger: AuthLogger) {
+// Compare the exact RDN without reading profile data. An inaccessible tree or an ambiguous
+// response must never authorize local login. An empty search is returned, not thrown: directories
+// that conceal entries from anonymous clients answer the same way, so the bind has to confirm it.
+async function lookup(client: Client, config: LdapConnectionConfig, credentials: BindCredentials,
+                      logger: AuthLogger): Promise<ExternalAuthFallbackError | undefined> {
     const {dn, username} = credentials;
     try {
         await client.compare(dn, config.rdnAttribute, username);
@@ -39,7 +41,7 @@ async function lookup(client: Client, config: LdapConnectionConfig, credentials:
                 const result = await client.search(config.usersDn, {scope: 'one', attributes: ['1.1'],
                     filter: new EqualityFilter({attribute: config.rdnAttribute, value: username}), timeLimit: 5});
                 if (!result.searchEntries.length && !result.searchReferences?.length) {
-                    throw new ExternalAuthFallbackError('not-found', new BadCredentialsError(), error);
+                    return new ExternalAuthFallbackError('not-found', new BadCredentialsError(), error);
                 }
             } catch (probe) {
                 if (!(probe instanceof NoSuchObjectError || probe instanceof InsufficientAccessError ||
@@ -75,10 +77,16 @@ export default class LdapProvider {
                 await client.startTLS({rejectUnauthorized: true});
             }
             stage = 'lookup';
-            await lookup(client, config, credentials, logger);
+            const absence = await lookup(client, config, credentials, logger);
             stage = 'bind';
             logger.debug('Bind started', target);
-            await client.bind(credentials.dn, credentials.password);
+            try {
+                await client.bind(credentials.dn, credentials.password);
+            } catch (error) {
+                if (absence && (error instanceof InvalidCredentialsError || error instanceof NoSuchObjectError)
+                    && !accountRestricted(error.message)) throw absence;
+                throw error;
+            }
             authenticated = true;
             stage = 'user search';
             logger.debug('Bind succeeded');

@@ -18,4 +18,6 @@
 
 ## Comportamiento útil
 
-Si `from` no viene en `SendMailOptions`, usa el usuario autenticado del transporte configurado.
+Si `from` no viene en `SendMailOptions`, usa el `from` de la configuración (`EMAIL_FROM`) y, si falta, el usuario autenticado.
+
+Las validaciones rechazan la promesa que devuelve `sendEmail()`.

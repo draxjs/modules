@@ -7,7 +7,6 @@ import type {
     IPromptTool
 } from "../../interfaces/IAIProvider.js";
 import type {AILogService} from "../../services/AILogService.js";
-import PromptAudioService from "../../services/PromptAudioService.js";
 import AbstractAiProvider from "./AbstractAiProvider.js";
 
 type OllamaMessage = {
@@ -198,10 +197,7 @@ class OllamaAiProvider extends AbstractAiProvider{
 
         for(const toolCall of toolCalls){
             const toolName = toolCall.function?.name
-            const tool = this.findToolOrThrow(toolName, tools)
-
-            const args = this.parseToolArguments(toolCall.function?.arguments)
-            const output = await tool.execute(args)
+            const output = await this.executeTool(toolName, toolCall.function?.arguments, tools)
 
             toolMessages.push({
                 role: "tool",
@@ -266,7 +262,7 @@ class OllamaAiProvider extends AbstractAiProvider{
             const endTime = performance.now()
             const time = endTime - startTime
             const endedAt = new Date()
-            const audio = await PromptAudioService.build(input, output)
+            const audio = await this.buildAudio(input, output)
 
             await this.registerPromptLog(input, {
                 model,
@@ -286,7 +282,7 @@ class OllamaAiProvider extends AbstractAiProvider{
                 inputTokens,
                 outputTokens,
                 time,
-                ...(audio ? {audio} : {}),
+                ...audio,
             }
         } catch (e: any) {
             const endedAt = new Date()
@@ -296,6 +292,9 @@ class OllamaAiProvider extends AbstractAiProvider{
                 systemPrompt,
                 startedAt,
                 endedAt,
+                inputTokens,
+                outputTokens,
+                tokens,
                 success: false,
                 errorMessage: e?.message,
             })

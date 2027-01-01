@@ -1,6 +1,4 @@
 import fs from 'fs/promises';
-import {getTextExtractor} from 'office-text-extractor'
-import {JSDOM} from 'jsdom';
 
 class KnowledgeService {
 
@@ -11,6 +9,8 @@ class KnowledgeService {
     }
 
     async getFromPdf(path: string, type: 'url'|'file' = 'url'): Promise<string> {
+        // Optional peer dependencies are imported only when they are needed.
+        const {getTextExtractor} = await import('office-text-extractor')
         const extractor = getTextExtractor()
         const text = await extractor.extractText({input: path, type: type});
         return this.sanitizeText(text);
@@ -22,25 +22,23 @@ class KnowledgeService {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
         const html = await response.text();
+        const {JSDOM} = await import('jsdom')
         const dom = new JSDOM(html);
+        dom.window.document.querySelectorAll('script, style, noscript, template').forEach(element => element.remove());
         const content = dom.window.document.body.textContent || '';
         return this.sanitizeText(content);
     }
 
 
       sanitizeText(text: string): string {
-        // Normalización
-        text = text.toLowerCase();
-
         // Limpieza ligera (solo espacios largos)
-        text = text.replace(/\s+/g, " ").trim();
-
-        return text
+        return text.replace(/\s+/g, " ").trim();
     }
 
 
     chunkTextBySentence(text: string, chunkSize: number = 512): string[] {
-        const sentences = text.match(/[^.!?]+[.!?]+/g) || [text];
+        // The last alternative keeps a final sentence without closing punctuation.
+        const sentences = (text.match(/[^.!?]*[.!?]+|[^.!?]+$/g) ?? []).filter(sentence => sentence.trim());
         const chunks: string[] = [];
         let currentChunk = '';
 

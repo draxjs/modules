@@ -18,6 +18,7 @@ const menu: MenuItem[] = [
         text: 'Drax Agent',
         link: { name: "DraxAgentPage" },
         gallery: true,
+        permission: 'agent:session'
 
       },
       {
@@ -25,6 +26,7 @@ const menu: MenuItem[] = [
         text: 'Drax Agent Express',
         link: { name: "DraxAgentExpressPage" },
         gallery: true,
+        permission: 'agent:session'
 
       },
       {

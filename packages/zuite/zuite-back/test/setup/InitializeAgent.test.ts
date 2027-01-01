@@ -17,6 +17,10 @@ const boundaries = vi.hoisted(() => ({
 vi.mock("../../../../ai/ai-back/src/factory/ai/AiProviderFactory.js", () => ({
     default: {instance: boundaries.provider}
 }))
+// Source and dist live together here: loading the source log model too would register it twice in Mongoose.
+vi.mock("../../../../ai/ai-back/src/factory/services/AILogServiceFactory.js", () => ({
+    default: {get instance() { return boundaries.persistence() }}
+}))
 vi.mock("../../../../ai/ai-back/src/factory/services/AgentSessionServiceFactory.js", () => ({
     default: {get instance() { return boundaries.persistence() }}
 }))

@@ -43,7 +43,11 @@ class AgentSessionController extends AbstractFastifyController<IAgentSession, IA
                     });
                 }
                 if (property === "delete") {
-                    return (id: string) => this.withStoredSessionReservation(id, () => target.delete(id));
+                    return (id: string) => this.withStoredSessionReservation(id, async session => {
+                        const deleted = await target.delete(id);
+                        DraxAgent.forgetSession(session.sessionId);
+                        return deleted;
+                    }, false);
                 }
                 const value = Reflect.get(target, property, target);
                 return typeof value === "function" ? value.bind(target) : value;
@@ -59,7 +63,7 @@ class AgentSessionController extends AbstractFastifyController<IAgentSession, IA
         return super.handleError(error, reply);
     }
 
-    private async withStoredSessionReservation<T>(id: string, action: (session: IAgentSession) => Promise<T>): Promise<T> {
+    private async withStoredSessionReservation<T>(id: string, action: (session: IAgentSession) => Promise<T>, legacyOnly = true): Promise<T> {
         const initial = await this.service.findById(id);
         if (!initial) {
             throw new NotFoundError();
@@ -71,12 +75,22 @@ class AgentSessionController extends AbstractFastifyController<IAgentSession, IA
             if (!session) {
                 throw new NotFoundError();
             }
-            if (session.sessionId !== sessionId) {
+            // Access was authorized for the initial record: its identity and owner must not have changed.
+            if (session.sessionId !== sessionId
+                || this.relationId(session.user) !== this.relationId(initial.user)
+                || this.relationId(session.tenant) !== this.relationId(initial.tenant)) {
                 throw new ForbiddenError();
             }
-            this.assertLegacyWritable(session);
+            if (legacyOnly) {
+                this.assertLegacyWritable(session);
+            }
             return action(session);
         });
+    }
+
+    private relationId(value: any): string | null {
+        const id = value?._id ?? value;
+        return id == null ? null : String(id);
     }
 
     private assertSessionId(sessionId: unknown): void {
@@ -85,7 +99,8 @@ class AgentSessionController extends AbstractFastifyController<IAgentSession, IA
         }
     }
 
-    /** HTTP-only policy: managed/claimed conversations are read-only, including deletion.
+    /** HTTP-only policy: managed/claimed conversations cannot be edited, but their owner may delete them
+     * while no operation is running on them.
      * Legacy edits keep their sessionId and cannot add agent-owned metadata.
      * Create and each JSON/CSV import row may only introduce a new, unclaimed legacy id.
      * Internal AgentSessionService writes intentionally do not pass through these guards.
@@ -174,11 +189,6 @@ class AgentSessionController extends AbstractFastifyController<IAgentSession, IA
 
     override async preUpdatePartial(request: any, payload: IAgentSessionBase): Promise<IAgentSessionBase> {
         return this.preUpdate(request, payload);
-    }
-
-    override async preDelete(_request: any, session: IAgentSession): Promise<IAgentSession> {
-        this.assertLegacyWritable(session);
-        return session;
     }
 
     private assertLegacyWritable(session: IAgentSession): void {

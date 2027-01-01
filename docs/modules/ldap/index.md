@@ -9,7 +9,7 @@ LDAP es un módulo opcional de Drax que integra la autenticación de directorio 
 | `@drax/ldap-front` | Providers REST y GraphQL y mensajes traducidos. |
 | `@drax/ldap-vue` | Componente `LdapLogin` para la pantalla dedicada. |
 
-La implementación cubre el esquema usado por Dracul: DN `cn=<usuario>,<base de usuarios>`, atributos `cn`, `mail` y `gidNumber`, y búsqueda del grupo primario bajo la base de grupos. No implementa Active Directory ni grupos anidados. El usuario autenticado debe poder leer su identidad y el nombre de su grupo; no se solicita `userPassword`.
+La implementación cubre el esquema usado por Dracul: DN `cn=<usuario>,<base de usuarios>`, atributos `cn`, `mail` y `gidNumber`, y búsqueda de los grupos del usuario bajo la base de grupos, por `member`, `uniqueMember`, `memberUid` o `gidNumber`. No implementa Active Directory ni grupos anidados. El usuario autenticado debe poder leer su identidad y los nombres de sus grupos; no se solicita `userPassword`.
 
 Requiere Node.js 22 o posterior y `ldapts` 9.2.0. LDAP está deshabilitado por defecto.
 
@@ -35,14 +35,24 @@ DRAX_LDAP_USERS_DN=ou=people,dc=example,dc=test
 DRAX_LDAP_RDN_ATTRIBUTE=cn
 DRAX_LDAP_GROUPS_DN=ou=group,dc=example,dc=test
 DRAX_LDAP_STARTTLS=false
+DRAX_LDAP_ROLE_MAPPING={"sistemas":"Admin","ventas":"Operator"}
 DRAX_LDAP_DEFAULT_ROLE=Desarrollo
+DRAX_LDAP_DEFAULT_TENANT=Empresa
 ```
 
-En el primer ingreso, Drax busca un rol existente con el nombre exacto del grupo primario de LDAP, respetando mayúsculas y minúsculas. Si el directorio no devuelve ningún grupo, usa el rol configurado en `DRAX_LDAP_DEFAULT_ROLE`. Se rechaza el alta si el rol elegido no existe, si hay varios grupos o si el grupo devuelto carece de un único nombre legible. El rol del alta automática debe permitir una cuenta sin tenant persistente.
+En cada ingreso, Drax elige el rol en este orden:
+
+1. El primer par de `DRAX_LDAP_ROLE_MAPPING` cuyo grupo tenga el usuario. Es un objeto JSON `{"grupo":"Rol"}`, en orden de prioridad.
+2. El primer grupo, en el orden del directorio, que se llame igual que un rol.
+3. El rol de `DRAX_LDAP_DEFAULT_ROLE`.
+
+Los nombres se comparan sin distinguir mayúsculas ni espacios en los extremos. Se rechaza el ingreso si el rol elegido no existe, si ninguna regla da un rol o si algún grupo del usuario carece de un único nombre legible. Si no usás el mapeo, quitá la variable: un valor vacío o con grupos repetidos impide arrancar el backend.
+
+`DRAX_LDAP_DEFAULT_TENANT` es el nombre del tenant para usuarios que no tienen uno; si no existe, se crea. Se aplica cuando la política del rol es opcional u obligatoria. Con política prohibida, el usuario queda sin tenant. Si es obligatoria y no hay tenant, se rechaza el ingreso.
 
 Con LDAP habilitado, las bases DN y una URL válida son obligatorias. Una aplicación también puede establecer las claves del enum `LdapConfig` mediante `DraxConfig`, como el resto de la configuración del framework.
 
-`DRAX_LDAP_RDN_ATTRIBUTE` define el atributo del DN de acceso y del username. Por defecto usa `cn`. Para entradas como `uid=jperez,ou=people,dc=example,dc=test`, usá `uid`. El nombre visible se obtiene de `cn` y, si falta, del username. Cambiar esta variable no migra el DN de cuentas ya vinculadas.
+`DRAX_LDAP_RDN_ATTRIBUTE` define el atributo del DN de acceso y del username. Por defecto usa `cn`. Para entradas como `uid=jperez,ou=people,dc=example,dc=test`, usá `uid`. El nombre visible se obtiene de `displayName`; si falta, de `cn` y, por último, del username. Cambiar esta variable no migra el DN de cuentas ya vinculadas.
 
 Para StartTLS usar `DRAX_LDAP_URL=ldap://...` y `DRAX_LDAP_STARTTLS=true`. Para LDAPS usar `ldaps://...` y StartTLS deshabilitado. `ldap://` sin StartTLS conserva el transporte legacy solo si se configura explícitamente; transmite credenciales sin cifrado.
 
@@ -52,15 +62,17 @@ Usar `NODE_EXTRA_CA_CERTS` al arrancar Node cuando se necesita confiar en una CA
 
 El backend registra los errores de autenticación LDAP con `[LDAP]` incluso con `DRAX_LDAP_DEBUG=false`. En un rechazo del directorio, revisá la etapa, el servidor, el DN con el usuario oculto, el código y el diagnóstico filtrado. El código 49 durante el bind indica que LDAP rechazó las credenciales. Sin más detalle del servidor, no permite distinguir un DN incorrecto de una contraseña inválida.
 
-Para ver también las etapas exitosas, activá temporalmente `DRAX_LDAP_DEBUG=true` y reiniciá el backend. Buscá las líneas del mismo `reqId`. Si aparece `External authentication skipped`, revisá el proveedor y el estado de la cuenta local. Si aparece `Bind succeeded`, el directorio aceptó las credenciales. Revisá las líneas siguientes para identificar problemas de lectura, grupo, rol o alta. El registro incluye las bases DN y los nombres de grupos y roles. Desactivá la opción al terminar.
+Para ver también las etapas exitosas, activá temporalmente `DRAX_LDAP_DEBUG=true` y reiniciá el backend. Buscá las líneas del mismo `reqId`. Si aparece `Local fallback rejected`, revisá el motivo y el estado de la cuenta local. Si aparece `Bind succeeded`, el directorio aceptó las credenciales. Revisá las líneas siguientes para identificar problemas de lectura, grupo, rol o alta. El registro incluye las bases DN y los nombres de grupos y roles. Desactivá la opción al terminar.
 
 ## Identidad y permisos
 
 El primer login válido crea un usuario con `authProvider: 'LDAP'`, `authSubject` con el DN canónico, sin password local y con el rol asignado. Mongo y SQLite persisten el mismo vínculo. Se usa el username canónico del directorio, incluyendo cuando el usuario ingresó otra combinación de mayúsculas. DN y filtros se construyen con el escape de `ldapts`.
 
-Un usuario existente conserva ID, rol, perfil y estado activo: LDAP verifica identidad, no sobrescribe las decisiones del administrador en cada ingreso. Puede ingresar aunque el directorio ya no publique `mail`; las altas nuevas requieren un email válido y no se inventa uno. Las ediciones de usuario no pueden alterar el proveedor o el identificador externo, cambiar password ni renombrar una cuenta LDAP. Tampoco puede autenticarse por email como alternativa al bind LDAP.
+Cada ingreso actualiza nombre, email y rol con los datos del directorio, y el tenant según la política del rol. Se conservan el ID, el estado activo, el teléfono y el avatar. Para cambiar el rol, modificá los grupos o el mapeo: un cambio hecho en Drax se reemplaza en el siguiente ingreso. Si el directorio deja de publicar `mail`, se conserva el email anterior; las altas nuevas requieren uno válido. Las ediciones de usuario no pueden alterar el proveedor o el identificador externo, cambiar password ni renombrar una cuenta LDAP. Tampoco puede autenticarse por email como alternativa al bind LDAP.
 
-Las cuentas locales existentes continúan con su contraseña local y no dependen de la disponibilidad del directorio. La coincidencia de username con una cuenta local nunca la convierte automáticamente en LDAP; tampoco se vincula una cuenta por coincidencia de email. La provisión se realiza desde el login, no desde el CRUD genérico de usuarios.
+Las cuentas locales entran con su contraseña local si el directorio no encuentra al usuario y rechaza el bind, o si no responde. Como un directorio puede ocultar entradas a los anónimos, Drax siempre intenta el bind antes de usar la contraseña local; por eso el directorio también recibe las credenciales de las cuentas locales.
+
+Si una cuenta local tiene el mismo username que un usuario del directorio, se vincula en el primer ingreso LDAP válido: toma su rol, nombre y email, y conserva su contraseña local. Nunca se vincula una cuenta por coincidencia de email. La provisión se realiza desde el login, no desde el CRUD genérico de usuarios.
 
 Las cuentas LDAP no pueden cambiar ni recuperar una contraseña local, ni usar un hash local importado como fallback. Deshabilitar LDAP impide nuevos logins y refresh de estas cuentas. Desactivar un usuario en Drax impide nuevos logins y refresh aunque el bind sea correcto.
 
@@ -76,7 +88,7 @@ No importar contraseñas, `userPassword`, hashes ni sesiones legacy para las cue
 
 El formulario compartido usa `POST /api/auth/login` o la mutación `auth`. El login dedicado usa `POST /api/ldap/login` o la mutación `ldapLogin`. REST admite `{username,password,rememberMe?}` y GraphQL admite `{username,password}` y devuelve `accessToken`. Credenciales inválidas, cuenta desactivada, identidad distinta, alta sin un rol válido y colisiones devuelven el `BadCredentialsError` neutral existente, HTTP 401. El controlador produce una única respuesta.
 
-Indisponibilidad de LDAP, fallo de TLS o configuración no utilizable devuelven HTTP 503 con `LdapUnavailableError` y mensaje `error.ldapUnavailable`. El error no contiene mensajes, atributos ni credenciales del proveedor. En GraphQL, la mutación dedicada devuelve `error.ldapUnavailable` para fallos LDAP. La mutación `auth` conserva su contrato de error de servidor.
+Indisponibilidad de LDAP, fallo de TLS o configuración no utilizable devuelven HTTP 503 con `LdapUnavailableError` y mensaje `error.ldapUnavailable`. El error no contiene mensajes, atributos ni credenciales del proveedor. En GraphQL, la mutación dedicada devuelve `error.ldapUnavailable` para fallos LDAP. La mutación `auth` devuelve los mismos mensajes.
 
 ## Pruebas y build
 

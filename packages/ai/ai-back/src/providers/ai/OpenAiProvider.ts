@@ -1,5 +1,4 @@
-import OpenAI from "openai";
-import { zodResponseFormat } from "openai/helpers/zod";
+import type OpenAI from "openai";
 import {BadRequestError} from "@drax/common-back";
 import type {
     IGenerateImageParams,
@@ -11,7 +10,6 @@ import type {
     IPromptTool
 } from "../../interfaces/IAIProvider.js";
 import type {AILogService} from "../../services/AILogService.js";
-import PromptAudioService from "../../services/PromptAudioService.js";
 import AbstractAiProvider from "./AbstractAiProvider.js";
 
 class OpenAiProvider extends AbstractAiProvider{
@@ -46,12 +44,22 @@ class OpenAiProvider extends AbstractAiProvider{
 
     get client(){
         if(!this._client){
+            throw new Error("OpenAI client not loaded, call loadClient() first")
+        }
+
+        return this._client
+    }
+
+    /** The SDK is an optional peer dependency: it is imported only when this provider is used. */
+    async loadClient(){
+        if(!this._client){
+            const {default: OpenAI} = await import("openai")
             this._client = new OpenAI({
                 apiKey: this._apiKey,
             });
         }
 
-        return this._client
+        return this.client
     }
 
     protected get visionModel(){
@@ -64,21 +72,26 @@ class OpenAiProvider extends AbstractAiProvider{
             throw new BadRequestError("Specify an image model or configure OPENAI_IMAGE_MODEL")
         }
 
-        const client: OpenAI = this.client
-        const response = await client.images.generate({
-            model,
-            prompt: input.prompt,
-            output_format: "png",
+        return this.withImageLog(input, model, async usage => {
+            const client: OpenAI = await this.loadClient()
+            const response = await client.images.generate({
+                model,
+                prompt: input.prompt,
+                output_format: "png",
+            })
+            usage.tokens = response.usage?.total_tokens
+            usage.inputTokens = response.usage?.input_tokens
+            usage.outputTokens = response.usage?.output_tokens
+            const images = (response.data ?? []).flatMap(image => image.b64_json
+                ? [{data: image.b64_json, contentType: "image/png"}]
+                : [])
+
+            if (!images.length) {
+                throw new Error("OpenAI returned no generated images")
+            }
+
+            return {model, encoding: "base64", images}
         })
-        const images = (response.data ?? []).flatMap(image => image.b64_json
-            ? [{data: image.b64_json, contentType: "image/png"}]
-            : [])
-
-        if (!images.length) {
-            throw new Error("OpenAI returned no generated images")
-        }
-
-        return {model, encoding: "base64", images}
     }
 
     protected buildUserContent(input: IPromptParams): string | Array<{type: 'text', text: string} | {type: 'image_url', image_url: {url: string, detail?: 'auto' | 'low' | 'high'}}> {
@@ -136,7 +149,8 @@ class OpenAiProvider extends AbstractAiProvider{
     }
 
     async generateEmbedding({text, model="text-embedding-ada-002"}: {text:string,model:string }): Promise<number[]> {
-        const response = await this.client.embeddings.create({
+        const client = await this.loadClient()
+        const response = await client.embeddings.create({
             model: model,
             input: text,
         });
@@ -159,10 +173,7 @@ class OpenAiProvider extends AbstractAiProvider{
 
         for(const toolCall of toolCalls){
             const toolName = toolCall.function?.name
-            const tool = this.findToolOrThrow(toolName, tools)
-
-            const args = this.parseToolArguments(toolCall.function?.arguments)
-            const output = await tool.execute(args)
+            const output = await this.executeTool(toolName, toolCall.function?.arguments, tools)
 
             toolMessages.push({
                 role: "tool",
@@ -193,13 +204,17 @@ class OpenAiProvider extends AbstractAiProvider{
             ]
             const tools = input.tools ?? []
             const maxIterations = input.toolMaxIterations ?? 5
+            const client = await this.loadClient()
+            const zodFormat = input.zodSchema
+                ? (await import("openai/helpers/zod")).zodResponseFormat(input.zodSchema, "event")
+                : undefined
             let output: any
 
             for(let iteration = 0; iteration < maxIterations; iteration++){
-                const chatCompletion = await this.client.chat.completions.create({
+                const chatCompletion = await client.chat.completions.create({
                     messages,
 
-                    ...(input.zodSchema ? {response_format: zodResponseFormat(input.zodSchema, "event")} : {}),
+                    ...(zodFormat ? {response_format: zodFormat} : {}),
                     ...(input.jsonSchema ? {response_format: input.jsonSchema} : {}),
                     ...(tools.length > 0 ? {tools: this.mapTools(tools)} : {}),
                     model: model,
@@ -213,7 +228,7 @@ class OpenAiProvider extends AbstractAiProvider{
                 const toolCalls = message.tool_calls ?? []
 
                 if(toolCalls.length === 0){
-                    output = message.content
+                    output = message.content ?? ""
                     break
                 }
 
@@ -228,7 +243,7 @@ class OpenAiProvider extends AbstractAiProvider{
             const endTime = performance.now()
             const time = endTime - startTime
             const endedAt = new Date()
-            const audio = await PromptAudioService.build(input, output)
+            const audio = await this.buildAudio(input, output)
 
             await this.registerPromptLog(input, {
                 model,
@@ -248,7 +263,7 @@ class OpenAiProvider extends AbstractAiProvider{
                 inputTokens,
                 outputTokens,
                 time,
-                ...(audio ? {audio} : {}),
+                ...audio,
             }
         } catch (e: any) {
             const endedAt = new Date()
@@ -258,6 +273,9 @@ class OpenAiProvider extends AbstractAiProvider{
                 systemPrompt,
                 startedAt,
                 endedAt,
+                inputTokens,
+                outputTokens,
+                tokens,
                 success: false,
                 errorMessage: e?.message,
             })

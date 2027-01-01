@@ -45,6 +45,7 @@ class BuildContextTool<T = any, C = any, U = any> extends BuilderTool<T, C, U> {
             context: {
                 userId: promptContext.input?.userId ?? promptContext.session.userId ?? null,
                 tenantId: promptContext.input?.tenantId ?? promptContext.session.tenantId ?? null,
+                permissions: [...(promptContext.input?.accessContext?.permissions ?? [])],
             },
         });
     }

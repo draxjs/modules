@@ -102,6 +102,23 @@ interface IAIPromptResponse {
     outputTokens: number
     time: number
     audio?: IAIPromptAudioResponse
+    audioError?: string
+}
+
+interface IAIGenerateImagePayload {
+    prompt: string
+    model?: string
+}
+
+interface IAIGeneratedImage {
+    data: string
+    contentType: string
+}
+
+interface IAIGenerateImageResponse {
+    model: string
+    encoding: 'base64'
+    images: IAIGeneratedImage[]
 }
 
 interface IAICrudFieldOption {
@@ -165,6 +182,9 @@ export type {
     IAIPromptAudioResponseMeta,
     IAIGenericPromptPayload,
     IAIPromptResponse,
+    IAIGenerateImagePayload,
+    IAIGeneratedImage,
+    IAIGenerateImageResponse,
     IAICrudFieldOption,
     IAICrudField,
     IAICrudPromptPayload,

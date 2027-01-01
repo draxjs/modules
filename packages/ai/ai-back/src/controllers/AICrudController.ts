@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {CommonController} from "@drax/common-back";
+import {BadRequestError, CommonController} from "@drax/common-back";
 import AiProviderFactory from "../factory/ai/AiProviderFactory.js";
 import AIPermissions from "../permissions/AIPermissions.js";
 
@@ -113,7 +113,12 @@ class AICrudController extends CommonController {
         try {
             req.rbac.assertPermission(AIPermissions.PromptCrud)
 
-            const input = PromptRequestSchema.parse(req.body ?? {})
+            const request = PromptRequestSchema.safeParse(req.body ?? {})
+            if (!request.success) {
+                throw new BadRequestError(request.error.message)
+            }
+
+            const input = request.data
             const aiProvider = AiProviderFactory.instance()
 
             const responseSchema = z.object({
@@ -152,13 +157,7 @@ class AICrudController extends CommonController {
                 }
             })
         } catch (e: any) {
-            console.error("AIController.prompt error", e)
-
-            const statusCode = e?.name === "ZodError" ? 400 : 500
-
-            return rep.status(statusCode).send({
-                message: e?.message || "AI prompt error",
-            })
+            return this.replyError(e, rep)
         }
     }
 

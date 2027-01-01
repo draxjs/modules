@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import {onMounted} from 'vue'
 import type {ComponentPublicInstance} from 'vue'
 import {useDraxAgent} from '../composables'
+import type {DraxAgentChat} from '../composables'
 import VManagerBot from './vbots/VManagerBot.vue'
 
 const props = withDefaults(defineProps<{
@@ -9,11 +11,17 @@ const props = withDefaults(defineProps<{
   initialAgentIdentifier?: string
   allowManualSelection?: boolean
   showResolvedAgent?: boolean
+  title?: string
+  welcomeMessage?: string
+  newSessionMessage?: string
+  /** Existing conversation to show, created with useDraxAgent. */
+  chat?: DraxAgentChat
 }>(), {
   compact: false,
   showTitle: true,
   allowManualSelection: true,
   showResolvedAgent: false,
+  title: 'Asistente',
 })
 
 const {
@@ -63,11 +71,17 @@ const {
   toggleVisualBot,
   visualBotButtonLabel,
   visualBotVisible,
-} = useDraxAgent(props)
+} = props.chat ?? useDraxAgent(props)
 
 function setMessagesContainer(element: Element | ComponentPublicInstance | null) {
   messagesContainer.value = element instanceof HTMLElement ? element : null
 }
+
+onMounted(() => {
+  if (messagesContainer.value) {
+    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+  }
+})
 </script>
 
 <template>
@@ -148,7 +162,7 @@ function setMessagesContainer(element: Element | ComponentPublicInstance | null)
     <template v-else>
       <header class="chatbot-task__header">
         <div v-if="showTitle || sessionId">
-          <h1 v-if="showTitle">Asistente de tareas</h1>
+          <h1 v-if="showTitle">{{ title }}</h1>
           <p v-if="sessionId">Sesion {{ sessionId.slice(0, 8) }}</p>
         </div>
 

@@ -23,6 +23,7 @@ const messages = {
           }
       },
       permission: {
+              'agentsession': 'AI Conversations',
               'agentsession:view': 'View AgentSession',
               'agentsession:create': 'Create AgentSession',
               'agentsession:update': 'Edit AgentSession',
@@ -52,6 +53,7 @@ const messages = {
           }
       },
      permission: {
+              'agentsession': 'Conversaciones de IA',
               'agentsession:view': 'Ver AgentSession',
               'agentsession:create': 'Crear AgentSession',
               'agentsession:update': 'Editar AgentSession',

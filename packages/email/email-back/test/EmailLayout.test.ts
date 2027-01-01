@@ -1,194 +1,74 @@
-import {describe, test} from "vitest";
-import {EmailLayoutService} from '../src/services/EmailLayoutService.js'
-import {EmailTransportService} from '../src/services/EmailTransportService'
-import previewEmail from 'preview-email';
-import {fileURLToPath} from "url";
-import * as path from "path";
+import {afterEach, describe, expect, test, vi} from "vitest";
+import {EmailLayoutService, EmailLayoutServiceFactory} from "../src/index.js";
+import {setEmailEnv} from "./helpers/emailEnv.js";
 
+const CENTERED = 'text-align: center; vertical-align: middle;';
 
-let body = `
-        <h2 style="font-size: 22px; color: #333333; font-weight: 600; margin: 0 0 10px 0;">Bienvenido a Nuestro Boletín</h2>
-        <p style="font-size: 16px; line-height: 1.6; color: #555555; margin: 0 0 15px 0;">Hola, nos complace anunciarte nuestras últimas novedades. En este correo te mantendremos actualizado sobre todos nuestros productos y servicios. Gracias por formar parte de nuestra comunidad.</p>
-        <p style="font-size: 16px; line-height: 1.6; color: #555555; margin: 0;">Si tienes alguna duda, no dudes en contactarnos. Estamos aquí para ayudarte.</p>
-        `
+afterEach(() => setEmailEnv());
 
-//@ts-ignore
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const templatePath = path.join(__dirname, 'template.pug');
+describe("Email layout factory", () => {
 
-describe("Email Layout", function () {
+    test("EMAIL_HEADER_CENTERED=false aligns the header to the left", () => {
+        setEmailEnv({EMAIL_HEADER_CENTERED: 'false'});
+        expect(EmailLayoutServiceFactory.instance.header).not.toContain(CENTERED);
+    });
 
+    test.each([{}, {EMAIL_HEADER_CENTERED: 'true'}])("centers the header: %o", env => {
+        setEmailEnv(env as Record<string, string>);
+        expect(EmailLayoutServiceFactory.instance.header).toContain(CENTERED);
+    });
 
-    test("Email Layout Preview Image", async () => {
+    test("EMAIL_HEADER_COLOR sets the color of the title", () => {
+        setEmailEnv({EMAIL_HEADER_TITLE: 'Title', EMAIL_HEADER_COLOR: 'lime'});
+        const {header} = EmailLayoutServiceFactory.instance;
+        expect(header).toContain('color: lime;');
+        expect(header).not.toContain('#333333');
+    });
 
-        let emailLayoutService = new EmailLayoutService({
-            headerCentered: true,
-            headerImage: 'https://media.sondeosglobal.com/media/files/cincarnato/2025/1/bannerdrax-rsDnbj.png',
-            headerImageStyle: 'height: 170px; width: auto; display: block; margin: auto;',
-            footerCopyright: 'My Company. Todos los derechos reservados.',
-            footerUnsubscribe: '<a>Unsuscribe</a>'
-        })
+    test("does not print the options", () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        setEmailEnv({EMAIL_HEADER_TITLE: 'Title'});
+        expect(EmailLayoutServiceFactory.instance.options.headerTitle).toBe('Title');
+        expect(log).not.toHaveBeenCalled();
+        log.mockRestore();
+    });
+});
 
-        const mail = {
-            from: 'from@example.com',
-            to: 'to@example.com',
-            subject: 'the subject',
-            html: emailLayoutService.html(body),
-            text: '',
+describe("Email layout", () => {
 
-        }
+    test("returns a complete document with the body", () => {
+        const html = new EmailLayoutService().html('<p>Body</p>').trim();
+        expect(html).toMatch(/^<!DOCTYPE html>/);
+        expect(html).toContain('<p>Body</p>');
+        expect(html).toMatch(/<\/body>\s*<\/html>$/);
+    });
 
-        const r = await previewEmail(mail,{ template: templatePath})
+    test("keeps the default color of the title", () => {
+        expect(new EmailLayoutService({headerTitle: 'Title'}).header).toContain('color: #333333;');
+    });
 
-        console.log("R", r)
+    test("headerTitleStyle can set its own color", () => {
+        const {header} = new EmailLayoutService({headerTitle: 'Title', headerTitleStyle: 'color: yellow;'});
+        expect(header).toContain('<h1 style="color: yellow;"');
+    });
 
-    })
+    test("shows the image instead of the logo and title", () => {
+        const {header} = new EmailLayoutService({headerImage: 'image.png', headerLogo: 'logo.png', headerTitle: 'Title'});
+        expect(header).toContain('image.png');
+        expect(header).not.toContain('logo.png');
+        expect(header).not.toContain('<h1');
+    });
 
-    test("Email Layout Preview Logo Title", async () => {
+    test("shows logo and title together", () => {
+        const {header} = new EmailLayoutService({headerLogo: 'logo.png', headerTitle: 'Title'});
+        expect(header).toContain('logo.png');
+        expect(header).toContain('Title</h1>');
+    });
 
-        let emailLayoutService = new EmailLayoutService({
-            maxWidth: '900px',
-            headerCentered: false,
-            headerBgColor: 'red',
-            headerTitle: 'Example',
-            headerTitleStyle: 'color: yellow; font-size: 28px; margin: 0; font-weight: 700;',
-            headerLogo: 'https://media.sondeosglobal.com/media/files/cincarnato/2023/11/sndlogo-H31daC.png',
-            headerLogoStyle: 'height: 70px; width: auto; display: block; margin: auto;',
-            footerBgColor: 'cyan',
-            footerCopyright: 'My Company. Todos los derechos reservados.',
-            footerContent: '<p>Some Text here.</p>',
-            footerUnsubscribe: '<a href="/">Unsuscribe</a>'
-        })
-
-
-        const mail = {
-            from: 'from@example.com',
-            to: 'to@example.com',
-            subject: 'the subject',
-            html: emailLayoutService.html(body),
-            text: ''
-        }
-
-        const r = await previewEmail(mail,{ template: templatePath})
-
-        console.log("R", r)
-
-    })
-
-    test("Email Layout Preview Logo Title default style", async () => {
-
-        let emailLayoutService = new EmailLayoutService({
-            headerCentered: false,
-            headerTitle: 'Example',
-            headerLogo: 'https://media.sondeosglobal.com/media/files/cincarnato/2023/11/sndlogo-H31daC.png',
-            footerCopyright: 'My Company. Todos los derechos reservados.',
-            footerContent: '<p>Some Text here.</p>',
-        })
-
-        const mail = {
-            from: 'from@example.com',
-            to: 'to@example.com',
-            subject: 'the subject',
-            html: emailLayoutService.html(body),
-            text: ''
-        }
-
-        const r = await previewEmail(mail,{ template: templatePath})
-
-        console.log("R", r)
-
-    })
-
-    test("Email Layout Preview Logo", async () => {
-
-        let emailLayoutService = new EmailLayoutService({
-            maxWidth: '900px',
-            headerCentered: false,
-            headerBgColor: 'red',
-            headerColor: 'yellow',
-            headerLogo: 'https://media.sondeosglobal.com/media/files/cincarnato/2023/11/sndlogo-H31daC.png',
-            footerBgColor: 'cyan',
-            footerCopyright: 'My Company. Todos los derechos reservados.',
-            footerContent: '<p>Some Text here.</p>',
-            footerUnsubscribe: '<a href="/">Unsuscribe</a>'
-        })
-
-
-        const mail = {
-            from: 'from@example.com',
-            to: 'to@example.com',
-            subject: 'the subject',
-            html: emailLayoutService.html(body),
-            text: ''
-        }
-
-        const r = await previewEmail(mail,{ template: templatePath})
-
-        console.log("R", r)
-
-    })
-
-    test("Email Layout Preview Title", async () => {
-
-        let emailLayoutService = new EmailLayoutService({
-            maxWidth: '900px',
-            headerCentered: false,
-            headerBgColor: 'red',
-            headerColor: 'yellow',
-            headerTitle: 'Example',
-            footerBgColor: 'cyan',
-            footerCopyright: 'My Company. Todos los derechos reservados.',
-            footerContent: '<p>Some Text here.</p>',
-            footerUnsubscribe: '<a href="/">Unsuscribe</a>'
-        })
-
-
-        const mail = {
-            from: 'from@example.com',
-            to: 'to@example.com',
-            subject: 'the subject',
-            html: emailLayoutService.html(body),
-            text: ''
-        }
-
-        const r = await previewEmail(mail,{ template: templatePath})
-
-        console.log("R", r)
-
-    })
-
-    //Sends a real email: it only runs with a configured account
-    test.skipIf(!process.env.EMAIL_AUTH_USERNAME || !process.env.EMAIL_AUTH_PASSWORD)("Email Layout send", async () => {
-
-        let emailLayoutService = new EmailLayoutService({
-            headerCentered: false,
-            headerImage: 'https://media.sondeosglobal.com/media/files/cincarnato/2025/1/banner-lZEeQe.png',
-            headerTitle: 'Example',
-            headerLogo: 'https://media.sondeosglobal.com/media/files/cincarnato/2023/11/sndlogo-H31daC.png',
-            footerCopyright: 'My Company. Todos los derechos reservados.',
-            footerContent: '<p>Some Text here.</p>',
-            footerUnsubscribe: '<a href="/">Unsuscribe</a>'
-        })
-
-
-        let emailService = new EmailTransportService('gmail', {
-            auth: {
-                user: process.env.EMAIL_AUTH_USERNAME,
-                pass: process.env.EMAIL_AUTH_PASSWORD
-            }
-        })
-
-        const r = await emailService.sendEmail({
-            from: 'ci.sys.virtual@gmail.com',
-            to: 'cristian.cdi@gmail.com',
-            subject: 'the subject',
-            html: emailLayoutService.html(body),
-        })
-
-        console.log("R", r)
-
-    })
-
-
-})
+    test("shows the footer parts in order", () => {
+        const {footer} = new EmailLayoutService({
+            footerCopyright: 'My Company', footerContent: '<p>Content</p>', footerUnsubscribe: '<a>Unsubscribe</a>'
+        });
+        expect(footer).toMatch(new RegExp(`&copy; ${new Date().getFullYear()} My Company.*<p>Content</p><a>Unsubscribe</a>`, 's'));
+    });
+});

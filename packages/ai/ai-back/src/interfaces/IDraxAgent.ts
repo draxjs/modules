@@ -78,6 +78,8 @@ interface DraxAgentConfig {
     operationGroup?: string;
     logToolExecution?: boolean;
     normalizeOutput?: (output: any) => string;
+    /** Shown and stored when the model returns no text. */
+    emptyOutputMessage?: string;
     sessionService?: AgentSessionService | false;
 }
 
