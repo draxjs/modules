@@ -31,3 +31,12 @@
   opacity: 1;
   background-color: var(--vp-c-brand-1);
 }
+
+.vp-doc img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}
+
+.vp-doc td:first-child code {
+  white-space: nowrap;
+}

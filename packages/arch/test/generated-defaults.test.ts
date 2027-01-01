@@ -3,6 +3,8 @@ import {test} from 'node:test';
 import type {IEntitySchema, ISchema} from '../src/interfaces/IEntitySchema';
 import {TemplateEntityCrud} from '../src/generator/templates/front/TemplateEntityCrud';
 import {TemplateCrudComponent} from '../src/generator/templates/front/TemplateCrudComponent';
+import {Templatei18n} from '../src/generator/templates/front/Templatei18n';
+import {TemplateMongoModel} from '../src/generator/templates/back/TemplateMongoModel';
 import {TemplateFastifyController} from '../src/generator/templates/back/TemplateFastifyController';
 import {TemplateRoutes} from '../src/generator/templates/back/TemplateRoutes';
 import {TemplateSchema} from '../src/generator/templates/back/TemplateSchema';
@@ -86,4 +88,25 @@ test('a self reference does not import its own crud', () => {
     assert.doesNotMatch(source, /import ExampleCrud/);
     assert.ok(source.includes('Example: ExampleCrud.instance'));
     assert.ok(source.includes('import BrandCrud from "./BrandCrud"'));
+});
+
+test('generated front code has no unused declarations', () => {
+    assert.doesNotMatch(TemplateEntityCrud(entity({name: {type: 'string'}})), /useCrudStore|store/);
+    assert.doesNotMatch(TemplateCrudComponent(entity({name: {type: 'string'}})), /formatDate/);
+    const withDate = TemplateCrudComponent(entity({birthdate: {type: 'date'}}));
+    assert.equal(count(withDate, 'import {formatDate} from "@drax/common-front"'), 1);
+    assert.ok(withDate.includes('{{formatDate(value)}}'));
+});
+
+test('array.ref, array.fullFile and repeated subfields generate code that compiles', () => {
+    const nested: ISchema = {city: {type: 'string'}};
+    const source = entity({
+        brands: {type: 'array.ref', ref: 'Brand'},
+        files: {type: 'array.fullFile'},
+        home: {type: 'object', schema: nested},
+        offices: {type: 'array.object', schema: nested},
+    });
+    assert.ok(TemplateCrudComponent(source).includes('value?.map((v: any) => v.name)'));
+    assert.match(TemplateMongoModel(source), /files: \[\{\s+filename:/);
+    assert.equal(count(Templatei18n(source), "city:'city'"), 2); // one per language
 });

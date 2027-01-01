@@ -1,30 +1,96 @@
 # Crud
 
-## Propósito
+Crud es el corazón de Drax. Le da a cada entidad el listado, el formulario, la API y el acceso a datos, y deja puntos previstos para cambiar cada parte.
 
-`crud` provee la infraestructura genérica para construir operaciones CRUD sobre backend, frontend, contratos compartidos y UI Vue reutilizable.
+Las entidades que genera [Arch](/modules/arch/) ya lo usan: sus clases heredan de Crud y agregan solo la diferencia.
 
-## Submódulos disponibles
+![Listado de personas, con filtros por fecha, columnas y botones de acción](/img/crud-listado.png)
 
-### Backend
+## Qué trae cada entidad
 
-Expone controladores, repositorios abstractos, builders de schema, exportadores y servicios base para CRUDs.
+**En la pantalla**
 
-### Frontend
+- Tabla o galería, con búsqueda, filtros, orden y columnas que elige cada usuario.
+- Formulario para crear, editar y ver, con pestañas, menú o secciones.
+- Exportación e importación en CSV y JSON.
+- Agrupación por campo, para contar y sumar sin armar un reporte.
+- Botones que aparecen según los permisos del usuario.
 
-Incluye providers REST abstractos para consumir endpoints CRUD con una API homogénea.
+**En el backend**
 
-### Share
+- Endpoints REST, documentados en Swagger.
+- Validación de entrada y salida, con errores por campo que el formulario muestra en su lugar.
+- Separación de datos por tenant y por usuario.
+- Un evento por cada cambio. La [auditoría](/modules/audit/) se apoya en ellos.
 
-Define contratos TypeScript para operaciones CRUD, paginación, exportación, filtros y metadatos de entidades.
+## La pieza que más vas a tocar
 
-### Vue
+`ProductCrud.ts` describe la pantalla completa. Cada aspecto es un *getter* que devuelve un valor:
 
-Agrupa componentes, composables, stores y helpers para renderizar CRUDs configurables en interfaz.
+```ts
+get fields(): IEntityCrudField[] {
+  return [
+    {name: 'name', type: 'string', label: 'name', default: '', md: 6},
+    {name: 'price', type: 'number', label: 'price', default: null, md: 6},
+  ]
+}
+get isImportable() { return true }
+get dialogMaxWidth() { return '900px' }
+```
 
-## Cómo se relacionan
+El componente `Crud` lee esa definición y dibuja todo:
 
-- `crud-share` define el vocabulario común de entidades, filtros, paginación y permisos.
-- `crud-back` implementa la infraestructura del servidor y serializa rutas, validación y exportación.
-- `crud-front` convierte esa API en providers REST reutilizables.
-- `crud-vue` consume providers y metadata `IEntityCrud` para montar tablas, formularios, filtros y diálogos.
+```vue
+<crud :entity="ProductCrud.instance" />
+```
+
+Para la mayoría de los cambios alcanza con editar ese archivo.
+
+## Del cambio chico al grande
+
+Casi todo se puede cambiar sin reemplazar componentes ni sobrescribir métodos. Probá en este orden y quedate con el primero que alcance.
+
+| | En la pantalla | En el backend |
+| --- | --- | --- |
+| 1 | Una opción de `EntityCrud` | Una opción del controller |
+| 2 | Una opción del campo, la columna o el filtro | El schema Zod |
+| 3 | Un slot de `Crud` | Un interceptor del service |
+| 4 | Los eventos de `Crud`, o `useCrud` | Un interceptor del controller |
+| 5 | El slot `form`, con un formulario propio | Un método y una ruta nuevos |
+| 6 | Un componente nuevo | Sobrescribir la operación |
+
+El último escalón tiene un costo: al sobrescribir una operación se pierden sus permisos, el tenant y los eventos, salvo que los repitas.
+
+Cada columna tiene su página: [Personalizar la pantalla](./pantalla) y [Lógica en el backend](./backend).
+
+## La API
+
+Sobre la ruta de la entidad, por ejemplo `/api/products`:
+
+| Pedido | Qué hace | Permiso |
+| --- | --- | --- |
+| `GET /` | Lista paginada | `view` |
+| `GET /:id` | Un registro | `view` |
+| `GET /find`, `/find-one`, `/search` | Otras búsquedas | `view` |
+| `GET /group-by` | Cantidades y sumas por campo | `view` |
+| `GET /export` | Archivo CSV o JSON | `view` |
+| `POST /` y `POST /import` | Alta e importación | `create` |
+| `PUT /:id` y `PATCH /:id` | Edición total y parcial | `update` |
+| `DELETE /:id` | Baja | `delete` |
+
+Cómo filtrar y paginar está en [Consultas y filtros](./consultas).
+
+## Lo que necesita el servidor
+
+- **Importar** requiere `@fastify/multipart`.
+- **Descargar exportaciones** requiere las `MediaRoutes` de [Media](/modules/media/).
+
+### Consultas guardadas
+
+Permiten que cada usuario guarde sus columnas y filtros, y los comparta. Son opcionales. Para activarlas, registrá `CrudSavedQueryFastifyRoutes` y `CrudSavedQueryPermissions`, de `@drax/crud-back`. Si no las querés, devolvé `false` en `isSavedQueriesEnabled`.
+
+## Para seguir
+
+- [Personalizar la pantalla](./pantalla)
+- [Lógica en el backend](./backend)
+- [Consultas y filtros](./consultas)

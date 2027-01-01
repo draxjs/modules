@@ -3,13 +3,20 @@ import {IEntitySchema, ISchema} from "../../../interfaces/IEntitySchema";
 const generateT = (schema: ISchema) => {
     let content: string = ""
     let fields: Array<string> = []
+    const keys = new Set<string>()
 
+    const addKey = (key: string) => {
+        if (!keys.has(key)) {
+            keys.add(key)
+            fields.push(`           ${key}:'${key}'`)
+        }
+    }
 
     for (const field in schema) {
-        fields.push(`           ${field}:'${field}'`)
+        addKey(field)
         if(schema[field].type === "object" || schema[field].type === "array.object"){
             for (const sfield in schema[field].schema) {
-                fields.push(`           ${sfield}: '${sfield}'`)
+                addKey(sfield)
             }
         }
     }
