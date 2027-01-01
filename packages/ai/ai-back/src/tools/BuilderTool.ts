@@ -255,7 +255,17 @@ class BuilderTool<T = any, C = any, U = any> {
     }
 
     protected toJsonSchema(schema: ZodObject<ZodRawShape>) {
-        return z.toJSONSchema(schema, {target: "openAi"});
+        return z.toJSONSchema(schema, {
+            target: "openAi",
+            // Dates nested in unions or records are not rewritten by fieldAdapter and have no JSON Schema equivalent.
+            unrepresentable: "any",
+            override: ({zodSchema, jsonSchema}) => {
+                if (zodSchema._zod.def.type === "date") {
+                    jsonSchema.type = "string";
+                    jsonSchema.format = "date-time";
+                }
+            },
+        });
     }
 
     protected getTypeName(field: any): string | undefined {
@@ -267,6 +277,13 @@ class BuilderTool<T = any, C = any, U = any> {
     }
 
     protected fieldAdapter(field: unknown): ZodTypeAny {
+        const adapted = this.adaptField(field);
+        const description = (field as any)?.description;
+        // Rebuilding a field creates a new schema, which loses the description of the original.
+        return description && adapted.description !== description ? adapted.describe(description) : adapted;
+    }
+
+    protected adaptField(field: unknown): ZodTypeAny {
         const f: any = field;
         const typeName = this.getTypeName(f);
         const defType = this.getDefType(f);

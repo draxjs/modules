@@ -4,7 +4,7 @@
 
 El router `auto` clasifica cada mensaje y, como máximo, ejecuta **un** especialista autorizado. No es un planificador: no encadena especialistas, no llama otros routers, no hace recursión ni ejecuta tareas en paralelo. Si un pedido requiere varios dominios, solicita separarlo y no ejecuta una parte por su cuenta.
 
-La integración de demostración está en `packages/zuite/zuite-back/src/setup/InitializeAgent.ts`. `SetupDrax` sigue llamando `await initializeAgent()` sin opciones: conserva los cuatro agentes manuales, sus prompts y tools, sin agregar metadata de routing ni restricciones de acceso nuevas. No registra `auto`.
+La integración de demostración está en `packages/zuite/zuite-back/src/setup/InitializeAgent.ts`. `SetupDrax` llama `await initializeAgent({router: true})`: registra los cuatro agentes manuales y el router `auto`, que clasifica con el proveedor de `AI_PROVIDER`. Sin opciones, `initializeAgent()` conserva solo los agentes manuales, sin metadata de routing ni restricciones de acceso, y no registra `auto`.
 
 ```ts
 interface InitializeAgentOptions {
@@ -15,7 +15,7 @@ interface InitializeAgentOptions {
 }
 ```
 
-Para activar el router, reemplazar la llamada de inicialización en el bootstrap de la aplicación consumidora por:
+Para usar otro proveedor o modelo de clasificación, reemplazar la llamada de inicialización en el bootstrap de la aplicación consumidora por:
 
 ```ts
 import {AiProviderFactory} from '@drax/ai-back'
@@ -190,7 +190,7 @@ Una sesión nueva tiene propietario agente/tipo. La conversación del router es 
 
 Las sesiones legacy sin owner/tipo solo pueden continuar por el camino manual de especialistas. No existe adopción implícita por un router: para pasar a `auto` se inicia una sesión nueva. No rellenar owners históricos por inferencia. Registros parcialmente etiquetados no deben tratarse como legacy para saltar controles.
 
-El CRUD HTTP de `AgentSession` no permite editar ni eliminar conversaciones gestionadas o reclamadas por un agente: historial e identidad los escribe únicamente el backend conversacional. Tampoco permite crear/importar ownership, reasignar `sessionId` ni importar sobre una sesión existente/protegida. Los registros legacy no reclamados conservan sus operaciones anteriores, salvo la identidad inmutable y los campos reservados. Este endurecimiento impide eludir al router desde el CRUD; las tareas de reconciliación o eliminación de sesiones gestionadas requieren una operación administrativa backend coordinada, no modificar estos campos desde el cliente.
+El CRUD HTTP de `AgentSession` no permite editar conversaciones gestionadas o reclamadas por un agente: historial e identidad los escribe únicamente el backend conversacional. Su dueño sí puede eliminarlas con `agentsession:delete`, salvo mientras hay una operación en curso (`SESSION_BUSY`/409); al eliminarlas se liberan el claim, la marca de persistencia indeterminada y el historial en memoria de ese proceso. Tampoco permite crear/importar ownership, reasignar `sessionId` ni importar sobre una sesión existente/protegida. Los registros legacy no reclamados conservan sus operaciones anteriores, salvo la identidad inmutable y los campos reservados. Este endurecimiento impide eludir al router desde el CRUD; las tareas de reconciliación de sesiones gestionadas requieren una operación administrativa backend coordinada, no modificar estos campos desde el cliente.
 
 - **SQLite:** `AgentSessionServiceFactory` llama al `build()` del repositorio. El builder comprueba columnas y agrega las faltantes con `ALTER TABLE`: migración aditiva e idempotente para `ownerAgentIdentifier`, `conversationType`, `lastResolvedAgentIdentifier`. Las filas antiguas quedan con `NULL`, expuesto como campo opcional. Respaldar y verificar sobre una copia de la DB antes de desplegar; compilar TypeScript no ejecuta esta migración.
 - **MongoDB:** campos opcionales aditivos del schema, sin backfill obligatorio ni conversión destructiva de documentos antiguos.
@@ -208,9 +208,13 @@ Antes de delegar se puede afirmar que no se ejecutó ninguna operación de negoc
 
 Si el turno ya se ejecutó pero falla su persistencia, `SESSION_PERSISTENCE_INDETERMINATE` bloquea la continuación en ese proceso; hay que reconciliar el resultado y la persistencia antes de continuar. El error conserva el `sessionId` solo después de validar su propietario/scope, incluso en el primer mensaje, junto con la correlación y la advertencia de incertidumbre. La UI conserva ese ID y bloquea nuevos envíos automáticos o manuales mientras el resultado sea indeterminado; abrir otra sesión es una acción explícita, no un retry ni una reconciliación. No reiniciar el proceso para «solucionarlo» ni reenviar escrituras automáticamente: el reinicio elimina la protección local, no deshace operaciones.
 
+Una tool que falla no interrumpe el turno: el proveedor le devuelve al modelo `{error}` como resultado. Solo llegan los mensajes de los errores de Drax y de Zod; el resto se informa de forma genérica y se registra en el servidor como `[drax-ai] tool:error`. Una respuesta vacía del modelo se reemplaza por `emptyOutputMessage`, para no bloquear la conversación.
+
 La clasificación usa `audioResponse: false`. En modo router, el especialista también termina su llamada con audio desactivado; una vez disponibles su texto, navegación y usage, el router sintetiza únicamente ese texto final mediante `PromptAudioService`. No hay otra llamada LLM ni reformulación. La misma infraestructura genera audio para aclaraciones/límites/errores, nunca para el JSON de clasificación.
 
 Si TTS falla después de un turno exitoso, se conservan texto, navegación, responsable y todos sus tokens; se informa `ROUTER_AUDIO_FAILED`, etapa `audio`, sin repetir tools ni síntesis. Si ya existía un error primario, se conserva y se agrega `audioFailed: true`. La UI reutiliza el audio recibido aun en respuestas HTTP no-2xx y no lo vuelve a sintetizar ante esos indicadores de fallo. Las métricas distinguen `routingTime`, `executionTime` y `audioTime`; `time`/`metrics.totalTime` de `sendMessage` incluyen resolución y persistencia de la sesión. Los errores de provider que no devuelven usage no permiten reconstruir sus tokens consumidos.
+
+Un especialista usado sin router también conserva el texto si falla el audio, con el error `AGENT_AUDIO_FAILED`.
 
 Reutiliza los providers/voces/configuración TTS existentes y las opciones de voz/navegador en la UI. Registrar el router no configura TTS ni demuestra compatibilidad de audio. Una falla de audio no indica rollback de una operación de negocio.
 
@@ -304,7 +308,8 @@ Los tests de `InitializeAgent.test.ts` preservan los casos previos y verifican I
 | Imagen/archivo sin texto descriptivo | Router pide contexto textual; no finge haber leído contenido |
 | Archivo con descripción textual suficiente | Solo metadata mínima al clasificador, adjunto original al especialista compatible |
 | IDs falsos en body, destino desconocido, scope nulo/ajeno | Ignora identidad del body, 404 sin crear agente, rechaza acceso cruzado |
-| JSON inválido, provider caído, tool fallida y falla después de escritura | HTTP no-2xx y mensaje honesto, conserva conversación cuando puede persistir, sin retry automático |
+| JSON inválido, provider caído y falla del modelo después de una escritura | HTTP no-2xx y mensaje honesto, conserva conversación cuando puede persistir, sin retry automático |
+| Tool fallida | El modelo recibe el error como resultado y lo explica; los errores internos llegan sin detalle |
 | Dos mensajes concurrentes y sesión legacy | 409 dentro del proceso; legacy manual sin adopción por `auto` |
 | Audio activado y falla TTS | Solo texto visible al TTS, error explícito sin afirmar rollback |
 

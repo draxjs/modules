@@ -1,11 +1,16 @@
+import {BadRequestError} from "@drax/common-back";
 import type {IAILogBase} from "@drax/ai-share";
 import type {
     IAIProvider,
+    IGenerateImageParams,
+    IGenerateImageResponse,
     IPromptParams,
     IPromptResponse,
     IPromptTool,
 } from "../../interfaces/IAIProvider.js";
 import type {AILogService} from "../../services/AILogService.js";
+import PromptAudioService from "../../services/PromptAudioService.js";
+import {registerAILog} from "../../utils/registerAILog.js";
 
 type PromptLogParams = {
     model: string,
@@ -19,6 +24,8 @@ type PromptLogParams = {
     success: boolean,
     errorMessage?: string,
 }
+
+type ImageUsage = Pick<IAILogBase, "tokens" | "inputTokens" | "outputTokens">
 
 abstract class AbstractAiProvider implements IAIProvider {
     protected readonly providerName: string
@@ -65,7 +72,7 @@ abstract class AbstractAiProvider implements IAIProvider {
         const tool = tools.find(t => t.name === toolName)
 
         if(!tool){
-            throw new Error(`Tool not found: ${toolName}`)
+            throw new BadRequestError(`Tool not found: ${toolName}`)
         }
 
         return tool
@@ -83,7 +90,85 @@ abstract class AbstractAiProvider implements IAIProvider {
         try{
             return JSON.parse(args)
         }catch(e){
-            throw new Error(`Invalid tool arguments: ${args}`)
+            throw new BadRequestError(`Invalid tool arguments: ${args}`)
+        }
+    }
+
+    /** A failed tool is reported to the model as its result, so it can correct the call or explain the problem. */
+    protected async executeTool(toolName: string | undefined, args: string | object | undefined, tools: IPromptTool[] = []){
+        try{
+            const tool = this.findToolOrThrow(toolName, tools)
+            return await tool.execute(this.parseToolArguments(args))
+        }catch(e: any){
+            console.error("[drax-ai] tool:error", {tool: toolName, name: e?.name, message: e?.message})
+            return {error: this.describeToolError(e)}
+        }
+    }
+
+    /** Only messages that Drax would also send to an HTTP client may reach the model. */
+    protected describeToolError(e: any): string {
+        if(e?.name === "ZodError" && Array.isArray(e.issues)){
+            return `Validation error: ${e.issues.map((issue: any) => `${issue.path?.join(".")}: ${issue.message}`).join(", ")}`
+        }
+
+        if(e?.statusCode < 500 && typeof e?.body?.message === "string"){
+            return e.body.message
+        }
+
+        return "Tool execution failed. The operation may not have been completed."
+    }
+
+    /** The answer already exists and was paid for: an audio failure must not discard it. */
+    protected async buildAudio(input: IPromptParams, output: unknown): Promise<Pick<IPromptResponse, "audio" | "audioError">> {
+        try{
+            const audio = await PromptAudioService.build(input, output)
+            return audio ? {audio} : {}
+        }catch(e: any){
+            console.error("[drax-ai] audio:error", {name: e?.name, message: e?.message})
+            return {audioError: "Unable to generate the response audio"}
+        }
+    }
+
+    protected async withImageLog(
+        input: IGenerateImageParams,
+        model: string,
+        generate: (usage: ImageUsage) => Promise<IGenerateImageResponse>,
+    ): Promise<IGenerateImageResponse> {
+        const startedAt = new Date()
+        const usage: ImageUsage = {}
+        const register = (result: Pick<IAILogBase, "success" | "output" | "errorMessage">) => {
+            const endedAt = new Date()
+            const responseTimeMS = endedAt.getTime() - startedAt.getTime()
+            return registerAILog(this._aiLogService, {
+                provider: this.providerName,
+                model,
+                operationTitle: input.operationTitle ?? "generate-image",
+                operationGroup: input.operationGroup ?? "generate-image",
+                ip: input.ip,
+                userAgent: input.userAgent,
+                input: JSON.stringify({prompt: input.prompt}),
+                ...usage,
+                startedAt,
+                endedAt,
+                responseTime: `${responseTimeMS}ms`,
+                responseTimeMS,
+                tenant: input.tenant,
+                user: input.user,
+                ...result,
+            })
+        }
+
+        try{
+            const response = await generate(usage)
+            // The images themselves are not stored, only their description.
+            await register({
+                success: true,
+                output: JSON.stringify({images: response.images.map(image => ({contentType: image.contentType}))}),
+            })
+            return response
+        }catch(e: any){
+            await register({success: false, errorMessage: e?.message})
+            throw e
         }
     }
 
@@ -178,19 +263,7 @@ abstract class AbstractAiProvider implements IAIProvider {
     }
 
     protected async registerPromptLog(input: IPromptParams, params: PromptLogParams){
-        if(!this._aiLogService){
-            return
-        }
-
-        try{
-            await this._aiLogService.create(this.buildLogPayload(input, params))
-        }catch(e: any){
-            console.error("Error registerPromptLog", {
-                name: e?.name,
-                message: e?.message,
-                stack: e?.stack,
-            })
-        }
+        await registerAILog(this._aiLogService, this.buildLogPayload(input, params))
     }
 }
 

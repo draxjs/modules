@@ -101,10 +101,18 @@ interface IPromptResponse {
     outputTokens: number;
     time: number;
     audio?: IPromptAudioResponse;
+    /** The requested audio could not be generated; the text output is still valid. */
+    audioError?: string;
 }
 interface IGenerateImageParams {
     prompt: string;
     model?: string;
+    operationTitle?: string;
+    operationGroup?: string;
+    ip?: string;
+    userAgent?: string;
+    tenant?: string | null;
+    user?: string | null;
 }
 interface IGenerateImageResponse {
     model: string;

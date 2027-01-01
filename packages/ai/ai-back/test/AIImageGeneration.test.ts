@@ -7,6 +7,9 @@ import GoogleAiProvider from "../src/providers/ai/GoogleAiProvider.js";
 import OpenAiProvider from "../src/providers/ai/OpenAiProvider.js";
 import AIRoutes from "../src/routes/AIRoutes.js";
 
+const log = vi.hoisted(() => ({create: vi.fn()}))
+vi.mock("../src/factory/services/AILogServiceFactory.js", () => ({default: {instance: log}}))
+
 const app = Fastify()
 const assertPermission = vi.fn()
 
@@ -19,6 +22,7 @@ beforeAll(async () => {
 
 afterEach(() => {
     assertPermission.mockReset()
+    log.create.mockReset()
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
     for (const key of ["AI_PROVIDER", "DRAX_DB_ENGINE", "OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_IMAGE_MODEL",
@@ -60,6 +64,12 @@ test("OpenAI uses the configured image model unless the request supplies one", a
         model: "selected-image-model", prompt: "A lighthouse", output_format: "png",
     })
     expect(selectedResponse.json().model).toBe("selected-image-model")
+    expect(log.create).toHaveBeenCalledTimes(2)
+    expect(log.create).toHaveBeenLastCalledWith(expect.objectContaining({
+        provider: "openai", model: "selected-image-model", operationTitle: "generic-ai-image",
+        input: JSON.stringify({prompt: "A lighthouse"}), success: true,
+    }))
+    expect(JSON.stringify(log.create.mock.calls)).not.toContain("aW1hZ2U=")
     expect(assertPermission).toHaveBeenCalledWith(AIPermissions.Prompt)
 })
 

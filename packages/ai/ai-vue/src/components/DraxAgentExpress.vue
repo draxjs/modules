@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref} from 'vue'
 import {useDraxAgent} from '../composables'
+import type {DraxAgentChat} from '../composables'
 import VManagerBot from './vbots/VManagerBot.vue'
 
 const props = withDefaults(defineProps<{
@@ -8,6 +9,10 @@ const props = withDefaults(defineProps<{
   initialAgentIdentifier?: string
   allowManualSelection?: boolean
   showResolvedAgent?: boolean
+  welcomeMessage?: string
+  newSessionMessage?: string
+  /** Existing conversation to show, created with useDraxAgent. */
+  chat?: DraxAgentChat
 }>(), {
   allowNavigationToggle: false,
   allowManualSelection: true,
@@ -48,7 +53,7 @@ const {
   textToSpeechSupported,
   toggleNavigation,
   toggleTextToSpeech,
-} = useDraxAgent(props)
+} = props.chat ?? useDraxAgent(props)
 
 const activePointerId = ref<number | null>(null)
 

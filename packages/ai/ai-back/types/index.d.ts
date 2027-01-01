@@ -69,6 +69,14 @@ import type { DraxAgentFastifyRoutesOptions } from "./interfaces/IDraxAgentRoute
 import type { DraxAgentConfig, DraxAgentMessageInput, DraxAgentMessageOutput, DraxAgentPromptContext, DraxAgentSession, DraxAgentSessionInput, DraxAgentToolBuilder, DraxAgentToolBuilderSource, DraxAgentToolSource, DraxAgentSystemPrompt } from "./interfaces/IDraxAgent.js";
 export { DraxAgentRouter, DraxAgentRoutingDecisionSchema } from "./agents/DraxAgentRouter.js";
 export { DraxAgentError } from "./agents/DraxAgentError.js";
+export { AbstractAiProvider } from "./providers/ai/AbstractAiProvider.js";
+export { AgentSessionModel } from "./models/AgentSessionModel.js";
+export { AgentSessionMongoRepository } from "./repository/mongo/AgentSessionMongoRepository.js";
+export { AgentSessionSqliteRepository } from "./repository/sqlite/AgentSessionSqliteRepository.js";
+export { AgentSessionService } from "./services/AgentSessionService.js";
+export { AgentSessionServiceFactory } from "./factory/services/AgentSessionServiceFactory.js";
+export type { IAgentSessionRepository } from "./interfaces/IAgentSessionRepository.js";
+export type { IPromptToolNavigation } from "./interfaces/IAIProvider.js";
 export { AgentSessionBaseSchema, AgentSessionSchema } from "./schemas/AgentSessionSchema.js";
 export type { DraxAgentErrorOptions } from "./agents/DraxAgentError.js";
 export type { DraxAgentRoutingDecision } from "./agents/DraxAgentRouter.js";

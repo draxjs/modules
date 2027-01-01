@@ -145,6 +145,12 @@ class DraxAgent {
         }
     }
 
+    /** Releases the claims of a session that was deleted from storage. Cached copies without a claim are discarded. */
+    static forgetSession(sessionId: string): void {
+        DraxAgent.sessionClaims.delete(sessionId);
+        DraxAgent.indeterminateSessions.delete(sessionId);
+    }
+
     /** Clears local history only, never the process-wide ownership or uncertain-operation claims. */
     clearSessions(): this {
         this.sessions.clear();
@@ -168,7 +174,12 @@ class DraxAgent {
             return null;
         }
         this.assertSessionClaim(input);
-        const session = this.sessions.get(this.getSessionKey(input.userId, input.tenantId, input.sessionId)) ?? null;
+        const key = this.getSessionKey(input.userId, input.tenantId, input.sessionId);
+        if (!DraxAgent.sessionClaims.has(input.sessionId)) {
+            this.sessions.delete(key);
+            return null;
+        }
+        const session = this.sessions.get(key) ?? null;
         if (session) {
             this.assertSessionOwnership(session, input);
         }
@@ -289,7 +300,15 @@ class DraxAgent {
             });
 
             stage = "normalize";
-            const assistantMessage = this.normalizeOutput(this.cloneData(response.output));
+            // Sessions reject blank messages, and by now the tools may have already run.
+            const normalized = this.normalizeOutput(this.cloneData(response.output));
+            const assistantMessage = typeof normalized === "string" && normalized.trim()
+                ? normalized
+                : this.config.emptyOutputMessage ?? "No pude generar una respuesta. Probá reformular el pedido.";
+            if (response.audioError) {
+                this.controlledError(new Error(response.audioError), "AGENT_AUDIO_FAILED",
+                    "Unable to generate the response audio.", "audio", input.correlationId);
+            }
             return {
                 ...(input.correlationId ? {correlationId: input.correlationId} : {}),
                 message: assistantMessage,
@@ -300,6 +319,10 @@ class DraxAgent {
                 outputTokens: response.outputTokens,
                 time: response.time,
                 ...(response.audio ? {audio: response.audio} : {}),
+                ...(response.audioError ? {error: {
+                    code: "AGENT_AUDIO_FAILED", stage: "audio", statusCode: 502, operationMayHaveCompleted: false, audioFailed: true,
+                    message: "No se pudo generar el audio de la respuesta. El texto y el resultado de la operación se conservan.",
+                }} : {}),
             };
         } catch (error) {
             throw this.controlledError(error, "AGENT_TURN_FAILED", "Unable to execute the agent turn.", stage, input.correlationId);
@@ -876,7 +899,11 @@ class DraxAgent {
             return output;
         }
 
-        if (output?.message && typeof output.message === "string") {
+        if (output === null || output === undefined) {
+            return "";
+        }
+
+        if (output.message && typeof output.message === "string") {
             return output.message;
         }
 

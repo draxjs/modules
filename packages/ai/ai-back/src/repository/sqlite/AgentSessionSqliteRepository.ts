@@ -35,8 +35,8 @@ class AgentSessionSqliteRepository extends AbstractSqliteRepository<IAgentSessio
     ]
 
     async prepareItem(item: any) {
-        // Columns added by build() are NULL on legacy rows; keep the opt-in contract optional.
-        for (const field of ['ownerAgentIdentifier', 'conversationType', 'lastResolvedAgentIdentifier']) {
+        // SQLite returns unset columns as NULL, but these fields are optional, not nullable.
+        for (const field of ['ownerAgentIdentifier', 'conversationType', 'lastResolvedAgentIdentifier', 'title']) {
             if (item[field] === null) {
                 delete item[field]
             }

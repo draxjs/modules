@@ -1,5 +1,5 @@
-import OpenAI from "openai";
 import {toJSONSchema} from "zod";
+import {BadRequestError} from "@drax/common-back";
 import type {
     IPromptContentPart,
     IPromptMessage,
@@ -8,7 +8,6 @@ import type {
     IPromptTool
 } from "../../interfaces/IAIProvider.js";
 import type {AILogService} from "../../services/AILogService.js";
-import PromptAudioService from "../../services/PromptAudioService.js";
 import AbstractAiProvider from "./AbstractAiProvider.js";
 
 class DeepSeekAiProvider extends AbstractAiProvider{
@@ -46,13 +45,23 @@ class DeepSeekAiProvider extends AbstractAiProvider{
 
     get client(){
         if(!this._client){
+            throw new Error("DeepSeek client not loaded, call loadClient() first")
+        }
+
+        return this._client
+    }
+
+    /** The SDK is an optional peer dependency: it is imported only when this provider is used. */
+    async loadClient(){
+        if(!this._client){
+            const {default: OpenAI} = await import("openai")
             this._client = new OpenAI({
                 apiKey: this._apiKey,
                 baseURL: this._baseUrl,
             });
         }
 
-        return this._client
+        return this.client
     }
 
     protected get visionModel(){
@@ -113,8 +122,13 @@ class DeepSeekAiProvider extends AbstractAiProvider{
         }))
     }
 
-    async generateEmbedding({text, model="text-embedding-ada-002"}: {text:string,model:string }): Promise<number[]> {
-        const response = await this.client.embeddings.create({
+    async generateEmbedding({text, model}: {text:string,model:string }): Promise<number[]> {
+        if(!model){
+            throw new BadRequestError("DeepSeek has no default embedding model, specify one")
+        }
+
+        const client = await this.loadClient()
+        const response = await client.embeddings.create({
             model: model,
             input: text,
         });
@@ -185,10 +199,7 @@ ${JSON.stringify(jsonSchema, null, 2)}`
 
         for(const toolCall of toolCalls){
             const toolName = toolCall.function?.name
-            const tool = this.findToolOrThrow(toolName, tools)
-
-            const args = this.parseToolArguments(toolCall.function?.arguments)
-            const output = await tool.execute(args)
+            const output = await this.executeTool(toolName, toolCall.function?.arguments, tools)
 
             toolMessages.push({
                 role: "tool",
@@ -220,10 +231,11 @@ ${JSON.stringify(jsonSchema, null, 2)}`
             const tools = input.tools ?? []
             const maxIterations = input.toolMaxIterations ?? 5
             const responseFormat = this.normalizeResponseFormat(input)
+            const client = await this.loadClient()
             let output: any
 
             for(let iteration = 0; iteration < maxIterations; iteration++){
-                const chatCompletion = await this.client.chat.completions.create({
+                const chatCompletion = await client.chat.completions.create({
                     messages,
 
                     ...(responseFormat ? {response_format: responseFormat} : {}),
@@ -239,7 +251,7 @@ ${JSON.stringify(jsonSchema, null, 2)}`
                 const toolCalls = message.tool_calls ?? []
 
                 if(toolCalls.length === 0){
-                    output = message.content
+                    output = message.content ?? ""
                     break
                 }
 
@@ -254,7 +266,7 @@ ${JSON.stringify(jsonSchema, null, 2)}`
             const endTime = performance.now()
             const time = endTime - startTime
             const endedAt = new Date()
-            const audio = await PromptAudioService.build(input, output)
+            const audio = await this.buildAudio(input, output)
 
             await this.registerPromptLog(input, {
                 model,
@@ -274,7 +286,7 @@ ${JSON.stringify(jsonSchema, null, 2)}`
                 inputTokens,
                 outputTokens,
                 time,
-                ...(audio ? {audio} : {}),
+                ...audio,
             }
         } catch (e: any) {
             const endedAt = new Date()
@@ -284,6 +296,9 @@ ${JSON.stringify(jsonSchema, null, 2)}`
                 systemPrompt,
                 startedAt,
                 endedAt,
+                inputTokens,
+                outputTokens,
+                tokens,
                 success: false,
                 errorMessage: e?.message,
             })

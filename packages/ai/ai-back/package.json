@@ -19,9 +19,12 @@
   "license": "ISC",
   "dependencies": {
     "@drax/ai-share": "^3.79.0",
+    "@drax/common-back": "^3.79.0",
     "@drax/crud-back": "^3.79.0",
+    "@drax/crud-share": "^3.79.0",
     "mongoose": "^8.23.0",
-    "mongoose-paginate-v2": "^1.8.3"
+    "mongoose-paginate-v2": "^1.8.3",
+    "mongoose-unique-validator": "^5.0.1"
   },
   "peerDependencies": {
     "@google/genai": "^1.52.0",
@@ -31,7 +34,16 @@
     "zod": "^4.3.6"
   },
   "peerDependenciesMeta": {
-    "zod": {
+    "@google/genai": {
+      "optional": true
+    },
+    "jsdom": {
+      "optional": true
+    },
+    "office-text-extractor": {
+      "optional": true
+    },
+    "openai": {
       "optional": true
     }
   },

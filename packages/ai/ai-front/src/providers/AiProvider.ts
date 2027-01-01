@@ -2,6 +2,8 @@ import {AbstractBaseRestProvider} from "@drax/crud-front";
 import type {
   IAICrudPromptPayload,
   IAICrudPromptResponse,
+  IAIGenerateImagePayload,
+  IAIGenerateImageResponse,
   IAIGenericPromptPayload,
   IAIPromptResponse,
 } from "@drax/ai-share";
@@ -23,6 +25,10 @@ class AiProvider extends AbstractBaseRestProvider {
 
   async promptGeneric(payload: IAIGenericPromptPayload): Promise<IAIPromptResponse> {
     return await this.httpClient.post(`${this.basePath}/prompt/generic`, payload, { timeout: 360000 }) as IAIPromptResponse
+  }
+
+  async generateImage(payload: IAIGenerateImagePayload): Promise<IAIGenerateImageResponse> {
+    return await this.httpClient.post(`${this.basePath}/images/generate`, payload, { timeout: 360000 }) as IAIGenerateImageResponse
   }
 
   async promptCrud(payload: IAICrudPromptPayload): Promise<IAICrudPromptResponse> {

@@ -1,7 +1,26 @@
 <script setup lang="ts">
 import {computed, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
-import DraxAgent from './DraxAgent.vue'
-import DraxAgentExpress from './DraxAgentExpress.vue'
+import {useAuth} from '@drax/identity-vue'
+import DraxAgentPanel from './DraxAgentPanel.vue'
+
+const props = withDefaults(defineProps<{
+  title?: string
+  /** Permission required to show the button; false shows it always. */
+  permission?: string | false
+  initialAgentIdentifier?: string
+  allowManualSelection?: boolean
+  showResolvedAgent?: boolean
+  welcomeMessage?: string
+  newSessionMessage?: string
+}>(), {
+  title: 'Asistente',
+  permission: 'agent:session',
+  allowManualSelection: true,
+  showResolvedAgent: false,
+})
+
+const {hasPermission} = useAuth()
+const allowed = computed(() => props.permission === false || hasPermission(props.permission))
 
 const PANEL_MARGIN = 16
 const PANEL_INITIAL_TOP = 72
@@ -276,19 +295,20 @@ onBeforeUnmount(() => {
 
 <template>
   <v-btn
+    v-if="allowed"
     icon
     class="mr-2"
-    aria-label="Asistente de tareas"
+    :aria-label="title"
     @click="openAgentPanel"
   >
     <v-icon>mdi-robot-outline</v-icon>
     <v-tooltip activator="parent" location="bottom">
-      Asistente de tareas
+      {{ title }}
     </v-tooltip>
   </v-btn>
 
   <v-card
-    v-if="chatbotTaskPanel"
+    v-if="allowed && chatbotTaskPanel"
     class="drax-agent-button__panel"
     :class="{
       'drax-agent-button__panel--fullscreen': panelFullscreen,
@@ -304,7 +324,7 @@ onBeforeUnmount(() => {
       @pointerdown="startPanelDrag"
     >
       <v-icon class="drax-agent-button__drag-icon" icon="mdi-drag" />
-      <v-toolbar-title>Asistente de tareas</v-toolbar-title>
+      <v-toolbar-title>{{ title }}</v-toolbar-title>
       <v-spacer />
       <v-btn-toggle
         v-model="agentViewMode"
@@ -344,8 +364,8 @@ onBeforeUnmount(() => {
       </v-btn>
       <v-btn
         icon
-        aria-label="Minimizar asistente de tareas"
-        title="Minimizar asistente de tareas"
+        aria-label="Minimizar asistente"
+        title="Minimizar asistente"
         @pointerdown.stop
         @click="minimizeAgentPanel"
       >
@@ -353,7 +373,7 @@ onBeforeUnmount(() => {
       </v-btn>
       <v-btn
         icon
-        aria-label="Cerrar asistente de tareas"
+        aria-label="Cerrar asistente"
         @pointerdown.stop
         @click="closeAgentPanel"
       >
@@ -369,23 +389,22 @@ onBeforeUnmount(() => {
         v-if="panelMinimized"
         class="drax-agent-button__restore-button"
         type="button"
-        aria-label="Restaurar asistente de tareas"
-        title="Restaurar asistente de tareas"
+        aria-label="Restaurar asistente"
+        title="Restaurar asistente"
         @pointerdown.stop
         @click="restoreAgentPanel"
       >
         <v-icon icon="mdi-window-restore" size="18" />
       </button>
 
-      <DraxAgent
-        v-if="panelMinimized || agentViewMode === 'agent'"
-        :show-title="false"
-        :compact="panelMinimized"
-      />
-
-      <DraxAgentExpress
-        v-else
-        :allow-navigation-toggle="true"
+      <DraxAgentPanel
+        :mode="agentViewMode"
+        :minimized="panelMinimized"
+        :initial-agent-identifier="initialAgentIdentifier"
+        :allow-manual-selection="allowManualSelection"
+        :show-resolved-agent="showResolvedAgent"
+        :welcome-message="welcomeMessage"
+        :new-session-message="newSessionMessage"
       />
     </v-card-text>
 
@@ -393,7 +412,7 @@ onBeforeUnmount(() => {
       v-if="!panelFullscreen && !panelMinimized"
       class="drax-agent-button__resize-handle"
       type="button"
-      aria-label="Redimensionar asistente de tareas"
+      aria-label="Redimensionar asistente"
       @pointerdown.stop="startPanelResize"
     >
       <v-icon icon="mdi-resize-bottom-right" size="18" />

@@ -43,6 +43,17 @@ class AILogSqliteRepository extends AbstractSqliteRepository<IAILog, IAILogBase,
 {name: "user", type: "TEXT", unique: false, primary: false}
     ]
 
+    async prepareItem(item: any) {
+        // SQLite returns unset columns as NULL, but these fields are optional, not nullable.
+        for (const field of ['provider', 'model', 'operationTitle', 'operationGroup', 'ip', 'userAgent', 'input',
+            'inputImages', 'inputFiles', 'responseTime', 'output', 'success', 'errorMessage']) {
+            if (item[field] === null) {
+                delete item[field]
+            }
+        }
+        return item
+    }
+
 }
 
 export default AILogSqliteRepository

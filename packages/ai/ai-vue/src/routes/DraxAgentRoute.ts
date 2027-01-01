@@ -3,14 +3,14 @@ import DraxAgentPage from "../pages/DraxAgentPage.vue";
 import DraxAgentExpressPage from "../pages/DraxAgentExpressPage.vue";
 
 
-const AILogCrudRoute = [
+const DraxAgentRoute = [
   {
     name: 'DraxAgentPage',
     path: '/drax-agent',
     component: DraxAgentPage,
     meta: {
       auth: true,
-      permission: 'ailog:manage',
+      permission: 'agent:session',
     }
   },
   {
@@ -19,10 +19,10 @@ const AILogCrudRoute = [
     component: DraxAgentExpressPage,
     meta: {
       auth: true,
-      permission: 'ailog:manage',
+      permission: 'agent:session',
     }
   },
 ]
 
-export default AILogCrudRoute
-export { AILogCrudRoute }
+export default DraxAgentRoute
+export { DraxAgentRoute }
