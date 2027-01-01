@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-submodule_path=".agent"
+submodule_path=".agents"
 submodule_url="https://github.com/draxjs/ai-skills.git"
 submodule_branch="main"
 backup_created=""
@@ -10,13 +10,15 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --help|-h)
             cat <<'EOF'
-Usage: ./init-agent-skills.sh
+Usage: ./skills-init.sh
 
-Initializes the shared Drax AI skills submodule at .agent.
+Initializes the shared Drax AI skills submodule at .agents.
 
-If .agent is already configured as a submodule, the script initializes and synchronizes it.
-If .agent is still a local folder, the script moves it to a timestamped backup folder and
-adds https://github.com/draxjs/ai-skills.git as the .agent submodule.
+If .agents is already configured as a submodule, the script initializes and synchronizes it.
+If .agents is still a local folder, the script moves it to a timestamped backup folder and
+adds https://github.com/draxjs/ai-skills.git as the .agents submodule.
+
+It also links every skill in .claude/skills, where Claude Code looks for them.
 EOF
             exit 0
             ;;
@@ -48,15 +50,18 @@ has_agent_submodule_config() {
 if is_agent_submodule || has_agent_submodule_config; then
     git submodule sync "$submodule_path"
     git submodule update --init --recursive "$submodule_path"
-    git config -f .gitmodules "submodule.$submodule_path.branch" "$submodule_branch"
+    # The submodule name can differ from its path.
+    submodule_key="$(git config -f .gitmodules --get-regexp "submodule\\..*\\.path" | awk -v path="$submodule_path" '$2 == path {print $1}')"
+    git config -f .gitmodules "${submodule_key%.path}.branch" "$submodule_branch"
     git add .gitmodules "$submodule_path"
+    ./skills-link.sh
     echo "$submodule_path is configured as a submodule."
     echo "Current commit: $(git -C "$submodule_path" rev-parse --short HEAD)"
     exit 0
 fi
 
 if [[ -e "$submodule_path" || -L "$submodule_path" ]]; then
-    backup_path=".agent.local-backup-$(date +%Y%m%d%H%M%S)"
+    backup_path=".agents.local-backup-$(date +%Y%m%d%H%M%S)"
     mv "$submodule_path" "$backup_path"
     backup_created="$backup_path"
 
@@ -68,6 +73,7 @@ fi
 git submodule add -b "$submodule_branch" "$submodule_url" "$submodule_path"
 git submodule update --init --recursive "$submodule_path"
 git add .gitmodules "$submodule_path"
+./skills-link.sh
 
 echo "$submodule_path was added as a submodule from $submodule_url."
 echo "Current commit: $(git -C "$submodule_path" rev-parse --short HEAD)"

@@ -20,11 +20,12 @@ while [[ $# -gt 0 ]]; do
             ;;
         --help|-h)
             cat <<'EOF'
-Usage: ./update-agent-skills.sh [--commit] [--message "Commit message"]
+Usage: ./skills-update.sh [--commit] [--message "Commit message"]
 
-Initializes and synchronizes the .agent submodule with the shared Drax AI skills repository.
+Initializes and synchronizes the .agents submodule with the shared Drax AI skills repository.
 
-By default, it stages the updated .agent pointer when it changes.
+By default, it stages the updated .agents pointer when it changes,
+and keeps the skill links in .claude/skills up to date.
 Use --commit to also create the commit in this scaffold repository.
 EOF
             exit 0
@@ -51,39 +52,45 @@ if [[ ! -f ".gitmodules" ]]; then
     exit 1
 fi
 
-if ! git config --file .gitmodules --get-regexp "submodule\\..*\\.path" | grep -q "[[:space:]]\\.agent$"; then
-    echo "The .agent submodule is not configured in .gitmodules." >&2
+if ! git config --file .gitmodules --get-regexp "submodule\\..*\\.path" | grep -q "[[:space:]]\\.agents$"; then
+    echo "The .agents submodule is not configured in .gitmodules." >&2
     exit 1
 fi
 
-before="$(git rev-parse "HEAD:.agent" 2>/dev/null || true)"
+before="$(git rev-parse "HEAD:.agents" 2>/dev/null || true)"
 
-git submodule sync .agent
-git submodule update --init --recursive .agent
+git submodule sync .agents
+git submodule update --init --recursive .agents
 
-if [[ -n "$(git -C .agent status --short)" ]]; then
-    echo "The .agent submodule has local changes. Commit, stash, or discard them before syncing." >&2
+if [[ -n "$(git -C .agents status --short)" ]]; then
+    echo "The .agents submodule has local changes. Commit, stash, or discard them before syncing." >&2
     exit 1
 fi
 
-git submodule update --remote .agent
+git submodule update --remote .agents
+./skills-link.sh
 
-after="$(git -C .agent rev-parse HEAD)"
+after="$(git -C .agents rev-parse HEAD)"
 
 if [[ "$before" == "$after" ]]; then
-    echo ".agent is already synchronized at ${after:0:12}."
+    echo ".agents is already synchronized at ${after:0:12}."
     exit 0
 fi
 
-git add .agent
+git add .agents
 
 if [[ "$create_commit" == "true" ]]; then
-    git commit -m "$commit_message" -- .agent
-    echo ".agent synchronized from ${before:0:12} to ${after:0:12}."
+    # Include only the skill links, not other staged changes.
+    commit_paths=(.agents)
+    while IFS= read -r path; do
+        commit_paths+=("$path")
+    done < <(git diff --cached --raw --no-renames -- .claude/skills | awk -F'\t' '$1 ~ /^:120000 / || $1 ~ /^:[0-9]+ 120000 / {print $2}')
+    git commit -m "$commit_message" -- "${commit_paths[@]}"
+    echo ".agents synchronized from ${before:0:12} to ${after:0:12}."
     exit 0
 fi
 
-echo ".agent synchronized from ${before:0:12} to ${after:0:12}."
+echo ".agents synchronized from ${before:0:12} to ${after:0:12}."
 echo "The updated submodule pointer is staged."
 echo "Commit it with:"
 echo "git commit -m \"$commit_message\""

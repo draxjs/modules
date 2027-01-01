@@ -1,4 +1,4 @@
 [submodule ".agent"]
-	path = .agent
+	path = .agents
 	url = https://github.com/draxjs/ai-skills.git
 	branch = main
