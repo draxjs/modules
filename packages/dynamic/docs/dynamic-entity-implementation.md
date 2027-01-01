@@ -69,12 +69,12 @@ La migración conserva la colección de origen. Copia definiciones compatibles c
 
 - El catálogo muestra las definiciones publicadas del tenant activo y las compartidas. Al crear una definición desde un tenant, Identity lo asigna automáticamente. Desde una sesión sin tenant, quien tenga `tenant:manage` puede asignarlo al crear o editar. Los permisos de registros se aplican por operación en el contexto de la sesión. Cambiar el tenant de una definición modifica dónde está disponible, y los registros siguen asociados a su contexto original. En colecciones publicadas con el validador anterior, la primera alta o importación sin tenant actualiza el validador mediante `collMod`. La cuenta de MongoDB necesita permiso para esa operación. Zuite usa las rutas y permisos nuevos. La transición de datos se hace mediante la migración explícita.
 - Las colecciones `dynamic_*` quedan reservadas a su definición. La marca de propiedad se escribe al crear la colección. Si la publicación se interrumpe, se puede pulsar **Publicar** otra vez para completar los índices y habilitar los registros.
-- Los archivos generados se guardan en GridFS. Cada descarga valida entidad, tenant y permiso de exportación o importación según el archivo solicitado.
+- Los archivos generados se guardan en GridFS. Cada descarga valida entidad, tenant y permiso de exportación o importación según el archivo solicitado. Los archivos vencen a las 24 horas y se eliminan al borrar todos los registros del tenant. La importación acepta archivos de hasta `DRAX_MAX_UPLOAD_SIZE` bytes, o 10 MB si la variable no está definida.
 - La agrupación sigue el contrato de Crud para campos numéricos, que se suman por grupo. Los subcampos de objetos simples admiten rutas con punto. Los subcampos de arreglos de objetos se validan como parte de cada elemento, y el arreglo se presenta como una unidad.
 
 ## Índices y campos únicos
 
-Activá **Indexar** en el borrador para crear un índice compuesto por tenant y campo al publicar. Los campos escalares, los arreglos de valores y los subcampos de objetos simples admiten esta opción. **Único** ya crea el índice correspondiente, aunque **Indexar** también esté activado. Cambiar los índices después de publicar requiere una migración.
+Activá **Indexar** en el borrador para crear un índice compuesto por tenant y campo al publicar. Los campos escalares, los arreglos de valores y los subcampos de objetos simples admiten esta opción. **Único** ya crea el índice correspondiente, aunque **Indexar** también esté activado. Una entidad admite hasta 62 campos indexados o únicos. Cambiar los índices después de publicar requiere una migración.
 
 Activá **Único** en un campo escalar del borrador. La publicación crea un índice único por campo y tenant. Los registros con `tenant: null` forman su propio grupo. Los campos opcionales admiten varios registros que omitan el valor o envíen `null`. En un alta, omitir un campo aplica su valor por defecto si está configurado. Enviar `null` guarda ese valor. Los valores enviados se comparan según su tipo y las reglas de comparación de MongoDB de la colección.
 
@@ -91,7 +91,7 @@ Elegí `date` para una fecha de calendario o `datetime` para una fecha con hora.
 | Mes/día/año | `12/03/2026` | `12/03/2026 08:30:20` |
 | Año/mes/día | `2026/12/03` | `2026/12/03 08:30:20` |
 
-Las escrituras y las importaciones aceptan ISO 8601 y el formato configurado. Un `datetime` requiere hora. MongoDB conserva los valores como fechas BSON, por lo que el orden sigue siendo cronológico. El formato se puede editar después de publicar. Los campos `date` previos sin formato configurado siguen usando el timestamp ISO completo hasta que se seleccione un formato.
+Las escrituras y las importaciones aceptan ISO 8601 y el formato configurado. Un `datetime` requiere hora. MongoDB conserva los valores como fechas BSON, por lo que el orden sigue siendo cronológico. Después de publicar, el formato se puede editar mientras la entidad no tenga registros o esté archivada. Con registros y publicada, el cambio devuelve `409`. Los campos `date` previos sin formato configurado siguen usando el timestamp ISO completo hasta que se seleccione un formato.
 
 
 ## Permisos de las definiciones

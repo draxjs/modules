@@ -4,7 +4,7 @@ import {useI18n} from 'vue-i18n'
 import {useCrudStore} from '@drax/crud-vue'
 import {
   dynamicDateFormats, dynamicFieldTypes, hasValidDynamicOption, isDynamicDate,
-  multipleOptionsRequired, supportsDynamicIndex, supportsDynamicUnique,
+  multipleOptionsRequired, resolveDynamicFieldDefault, supportsDynamicIndex, supportsDynamicUnique,
 } from '@drax/dynamic-share'
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share'
 
@@ -15,8 +15,10 @@ const props = withDefaults(defineProps<{
   underArray?: boolean
   uniqueLocked?: boolean
   published?: boolean
+  archived?: boolean
   hasRecords?: boolean
   newFields?: WeakSet<DynamicField>
+  optionalFields?: WeakSet<DynamicField>
   path?: string
 }>(), {
   depth: 0,
@@ -41,10 +43,25 @@ const field = computed(() => selectedField.value && fields.value.includes(select
 const isExisting = (item: DynamicField) => props.published && !props.newFields.has(item)
 const existing = computed(() => field.value && isExisting(field.value))
 const valuesLocked = computed(() => existing.value && props.hasRecords)
+// A default that never applied can be corrected even when the values are locked.
+const defaultLocked = computed(() => valuesLocked.value &&
+  !(field.value?.default !== undefined && resolveDynamicFieldDefault(field.value) === undefined))
+// Archived entities can have records, so a field can only stop being required.
+const initiallyOptional = props.optionalFields ?? reactive(new WeakSet<DynamicField>())
+if (!props.optionalFields) collectOptional(fields.value)
+const requiredLocked = computed(() => props.published && (props.hasRecords ||
+  (props.archived && field.value && (!existing.value || initiallyOptional.has(field.value)))))
 const selectedIndex = computed(() => field.value ? fields.value.indexOf(field.value) : -1)
 const editorId = useId()
 const keys = new WeakMap<DynamicField, number>()
 let nextKey = 0
+
+function collectOptional(items: DynamicField[]) {
+  for (const item of items) {
+    if (!item.required) initiallyOptional.add(item)
+    collectOptional(item.fields ?? [])
+  }
+}
 
 function typeLabel(type: string) {
   return t('dynamicentity.fieldTypes.' + type)
@@ -141,6 +158,10 @@ function enabled(field: DynamicField, flag: typeof toggles[number]) {
   if (flag === 'groupable') return type.group && !(props.depth === 0 && field.name === 'count')
   return true
 }
+function setDefault(field: DynamicField, value: string) {
+  field.default = value || undefined
+  store.clearFieldInputErrors(`${fieldPath.value}.default`)
+}
 function defaultText(field: DynamicField) {
   const value = field.default
   if (value === undefined) return ''
@@ -221,7 +242,7 @@ function defaultText(field: DynamicField) {
                         :label="t('dynamicentity.field.type')" @update:model-value="changeType(field, $event as DynamicFieldType)" />
             </div>
             <div class="d-flex flex-wrap gc-4 mt-2">
-              <v-switch v-model="field.required" :disabled="published && hasRecords" :readonly="props.readonly" :label="t('dynamicentity.field.required')" />
+              <v-switch v-model="field.required" :disabled="requiredLocked" :readonly="props.readonly" :label="t('dynamicentity.field.required')" />
               <v-switch v-if="!underArray" v-model="field.column" :readonly="props.readonly"
                         :label="t('dynamicentity.field.column')" />
             </div>
@@ -231,9 +252,9 @@ function defaultText(field: DynamicField) {
               <h4 class="text-subtitle-2 mb-3">{{ t('dynamicentity.fieldEditor.values') }}</h4>
               <v-row dense>
                 <v-col cols="12" sm="6">
-                  <v-text-field :model-value="defaultText(field)" :readonly="props.readonly" :disabled="valuesLocked"
-                                :label="t('dynamicentity.field.default')"
-                                @update:model-value="field.default = $event || undefined" />
+                  <v-text-field :model-value="defaultText(field)" :readonly="props.readonly" :disabled="defaultLocked"
+                                :label="t('dynamicentity.field.default')" :error="store.getFieldInputErrors(`${fieldPath}.default`).length > 0"
+                                @update:model-value="setDefault(field, $event)" />
                 </v-col>
                 <v-col v-if="isDynamicDate(field.type)" cols="12" sm="6">
                   <v-select :model-value="field.dateFormat"
@@ -268,7 +289,8 @@ function defaultText(field: DynamicField) {
 
           <dynamic-field-editor v-if="nested(field) && field.fields" v-model="field.fields" class="mt-4"
                                 :entity-name="entityName" :path="`${path}.${selectedIndex}.fields`"
-                                :published="published" :has-records="hasRecords" :new-fields="newFields"
+                                :published="published" :archived="archived" :has-records="hasRecords"
+                                :new-fields="newFields" :optional-fields="initiallyOptional"
                                 :depth="depth + 1" :readonly="props.readonly" :unique-locked="uniqueLocked"
                                 :under-array="underArray || field.type === 'array.object'" />
         </v-sheet>

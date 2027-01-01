@@ -3,6 +3,8 @@ import {after, before, describe, it} from 'node:test';
 import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
 import {COMMON, CommonConfig, DraxConfig, mongoose} from '@drax/common-back';
+import {CrudEventEmitter} from '@drax/crud-back';
+import type {IDraxCrudEvent} from '@drax/crud-share';
 import {Rbac, TenantPermissions} from '@drax/identity-back';
 import {dynamicRecordSchema} from '@drax/dynamic-share';
 import {
@@ -23,18 +25,22 @@ const permissions = [View, Create, Update, Delete];
 const definitions = Object.values(DynamicEntityPermissions);
 const scopedDefinitions = definitions.filter(permission => permission !== DynamicEntityPermissions.CreateGlobal);
 
-it('saves plain-text defaults and only applies defaults that match the record field type', () => {
+it('saves plain-text defaults as entered and rejects those that never apply', () => {
     const fields = [
         {name: 'label', label: 'Label', type: 'longString', default: 'Texto sin comillas'},
         {name: 'amount', label: 'Amount', type: 'number', default: '42'},
-        {name: 'extra', label: 'Extra', type: 'number', default: 'Texto sin comillas'},
         {name: 'legacy', label: 'Legacy', type: 'boolean', default: false},
     ];
     const input = DynamicEntityInputSchema.parse({...definition, fields});
     assert.deepEqual(input.fields.map(field => field.default), fields.map(field => field.default));
     const records = dynamicRecordSchema(input.fields, true);
     assert.deepEqual(records.parse({}), {label: 'Texto sin comillas', amount: 42, legacy: false});
-    assert.equal(records.safeParse({extra: 'Texto sin comillas'}).success, false);
+    for (const field of [{type: 'number', default: 'abc'}, {type: 'boolean', default: 'si'}, {type: 'date', default: '31/02/2026'},
+        {type: 'enum', options: ['A'], default: 'B'}, {type: 'string', maxLength: 2, default: 'abc'}]) {
+        const result = DynamicEntityInputSchema.safeParse({...definition, fields: [{name: 'extra', label: 'Extra', ...field}]});
+        assert.deepEqual(result.error?.issues.map(({path, message}) => [path.join('.'), message]),
+            [['fields.0.default', 'validation.dynamic_default']]);
+    }
 });
 
 describe('DynamicEntity with Fastify and MongoDB', () => {
@@ -472,6 +478,166 @@ describe('DynamicEntity with Fastify and MongoDB', () => {
         assert.equal((await request('GET', imported.url, 'create'))[1].status, 'error');
         await request('GET', imported.url, 'view', undefined, 404);
         await request('GET', imported.url, 'b', undefined, 404);
+    });
+
+    async function publish(identifier: string, fields: object[]) {
+        const entity = await request('POST', path, 'admin', {identifier, label: identifier, collection: identifier, fields});
+        await request('POST', `${path}/${entity._id}/publish`, 'admin', {});
+        return {entity, url: `${path}/global/${identifier}/records`};
+    }
+
+    async function captureEvents(action: () => Promise<unknown>) {
+        const events: IDraxCrudEvent[] = [];
+        const listener = (event: IDraxCrudEvent) => events.push(event);
+        CrudEventEmitter.getInstance().on('crud:event', listener);
+        try {
+            await action();
+        } finally {
+            CrudEventEmitter.getInstance().off('crud:event', listener);
+        }
+        return events;
+    }
+
+    it('limits indexed fields and recovers drafts blocked by the MongoDB limit', async () => {
+        const fields = Array.from({length: 63}, (_, index) => ({
+            name: 'f' + index, label: 'F' + index, type: 'string', indexed: index % 2 === 0, unique: index % 2 === 1,
+        }));
+        const input = {identifier: 'indexes', label: 'Indexes', collection: 'indexes', fields};
+        const expected = [{field: 'fields', reason: 'validation.dynamic_indexes_limit'}];
+        assert.deepEqual((await request('POST', path, 'admin', input, 422)).inputErrors, expected);
+
+        const draft = await request('POST', path, 'admin', {...input, fields: fields.slice(1)});
+        const url = path + '/' + draft._id;
+        // Simulate a draft blocked before the limit was validated.
+        const stored = mongoose.connection.db.collection('DynamicEntity');
+        const filter = {_id: new mongoose.Types.ObjectId(draft._id)};
+        await stored.updateOne(filter, {$set: {fields, provisioning: true}});
+        await mongoose.connection.db.createCollection(draft.collection, {validator: {$jsonSchema: {
+            bsonType: 'object', required: ['tenant'], properties: {tenant: {bsonType: ['objectId', 'null']}},
+            description: 'DynamicEntity:' + draft._id,
+        }}});
+        const collection = mongoose.connection.db.collection(draft.collection);
+        await assert.rejects(collection.createIndexes(Array.from({length: 64}, (_, index) => ({key: {['f' + index]: 1}}))));
+        assert.equal((await collection.indexes()).length, 1);
+        await request('PUT', url, 'admin', {...input, fields: fields.slice(1)}, 409);
+        assert.deepEqual((await request('POST', url + '/publish', 'admin', {}, 422)).inputErrors, expected);
+        await request('PUT', url, 'admin', {...input, fields: fields.slice(1)});
+        assert.equal((await request('POST', url + '/publish', 'admin', {})).status, 'published');
+        assert.equal((await collection.indexes()).length, 64);
+    });
+
+    it('filters fields whose names contain accents and symbols', async () => {
+        const names = ['Año', 'sub-tipo', 'Código (á)/#:'.replace(' ', '_')];
+        const {url} = await publish('symbols', [
+            ...names.map(name => ({name, label: name, type: 'string', filterable: true})),
+            {name: 'hidden', label: 'Hidden', type: 'string'},
+        ]);
+        const match = await request('POST', url, 'a', Object.fromEntries(names.map(name => [name, 'ñ|;'])));
+        await request('POST', url, 'a', Object.fromEntries(names.map(name => [name, 'other'])));
+        const query = (filters: string) => url + '?' + new URLSearchParams({filters});
+        const value = encodeURIComponent('ñ|;');
+        for (const name of names) {
+            assert.deepEqual((await request('GET', query(`${name};eq;${value}`))).items.map(item => item._id), [match._id]);
+            const field = encodeURIComponent(name);
+            assert.deepEqual((await request('GET', `${url}/find-by/${field}/${value}`)).map(item => item._id), [match._id]);
+            assert.equal((await request('GET', `${url}/find-one-by/${field}/${value}`))._id, match._id);
+        }
+        // An omitted value is ignored without shifting the fields of the other filters.
+        const combined = `Año;eq;|sub-tipo;eq;${value};one|Año;eq;missing;one`;
+        assert.deepEqual((await request('GET', query(combined))).items.map(item => item._id), [match._id]);
+        for (const filters of ['Año', ';eq;x', 'Año;eq;x|', 'Año;where;x', '0;eq;x', 'hidden;eq;x', 'Año;eq;x;g;extra']) {
+            await request('GET', query(filters), 'a', undefined, 400);
+        }
+        await request('GET', `${url}/find-by/hidden/x`, 'a', undefined, 400);
+        await request('GET', `${url}/find-by/$where/x`, 'a', undefined, 400);
+    });
+
+    it('emits events for publication, archiving, imports and bulk deletion', async () => {
+        const input = {identifier: 'audited', label: 'Audited', collection: 'audited', fields: config};
+        const entity = await request('POST', path, 'admin', input);
+        const url = path + '/global/audited/records';
+        for (const [action, before, after] of [['publish', 'draft', 'published'], ['archive', 'published', 'archived'], ['publish', 'archived', 'published']]) {
+            const events = await captureEvents(async () => {
+                await request('POST', `${path}/${entity._id}/${action}`, 'admin', {});
+                await request('POST', `${path}/${entity._id}/${action}`, 'admin', {});
+            });
+            assert.deepEqual(events.map(event => [event.action, event.entity, event.preItem.status, event.postItem.status]),
+                [['updated', 'DynamicEntity', before, after]]);
+        }
+        const imported = await captureEvents(() => request('POST', url + '/import', 'create', [{label: 'One'}, {}, {label: 'Two'}]));
+        assert.deepEqual(imported.map(event => [event.action, event.entity, event.postItem.label]),
+            [['created', 'DynamicEntityRecord', 'One'], ['created', 'DynamicEntityRecord', 'Two']]);
+        assert(imported.every(event => event.postItem._id && event.user.id === 'test-user'));
+        const deleted = await captureEvents(async () => {
+            await request('DELETE', url + '/all', 'bulkDelete');
+            await request('DELETE', url + '/all', 'bulkDelete');
+        });
+        assert.deepEqual(deleted.map(event => [event.action, event.entity, event.detail]), [
+            ['deletedAll', 'DynamicEntityRecord', 'User test-user deleted all DynamicEntityRecord in global/audited (2).'],
+        ]);
+    });
+
+    it('removes generated files after bulk deletion and expiration', async () => {
+        const {url} = await publish('files', config);
+        const files = mongoose.connection.db.collection('DynamicEntityFile.files');
+        const chunks = mongoose.connection.db.collection('DynamicEntityFile.chunks');
+        const fileId = (file: {url: string}) => new mongoose.Types.ObjectId(file.url.split('/').pop());
+        const report = await request('POST', url + '/import', 'create', [{label: 'One'}]);
+        const exported = await request('GET', url + '/export', 'a');
+        const other = await request('GET', url + '/export', 'b');
+        await request('GET', exported.url, 'a');
+        await request('DELETE', url + '/all', 'bulkDelete');
+        await request('GET', exported.url, 'a', undefined, 404);
+        await request('GET', report.url, 'create', undefined, 404);
+        assert.equal(await chunks.countDocuments({files_id: {$in: [fileId(exported), fileId(report)]}}), 0);
+        await request('GET', other.url, 'b');
+
+        await files.updateOne({_id: fileId(other)}, {$set: {uploadDate: new Date(Date.now() - 25 * 60 * 60 * 1000)}});
+        await request('GET', other.url, 'b', undefined, 404);
+        const recent = await request('GET', url + '/export', 'a');
+        assert.equal(await files.countDocuments({_id: fileId(other)}), 0);
+        await request('GET', recent.url, 'a');
+    });
+
+    it('allows correcting a saved default that never applied', async () => {
+        const fields = [{name: 'amount', label: 'Amount', type: 'number', default: '5'}];
+        const {entity, url} = await publish('defaults', fields);
+        await request('POST', url, 'a', {amount: 1});
+        await mongoose.connection.db.collection('DynamicEntity').updateOne(
+            {_id: new mongoose.Types.ObjectId(entity._id)}, {$set: {'fields.0.default': 'abc'}},
+        );
+        const save = (value: unknown, status = 200) => request('PUT', path + '/' + entity._id, 'admin',
+            {identifier: 'defaults', label: 'defaults', collection: 'defaults', fields: [{...fields[0], default: value}]}, status);
+        await save('abc', 422);
+        await save('7', 409);
+        await save(undefined);
+    });
+
+    it('explains rejected import files and accepts JSON with a BOM', async () => {
+        const {url} = await publish('uploads', config);
+        const send = async (content: string, status: number, field = 'filename="data.json"') => {
+            const response = await server.inject({
+                method: 'POST', url: url + '/import',
+                headers: {authorization: 'create', 'content-type': 'multipart/form-data; boundary=upload'},
+                payload: field ? `--upload\r\nContent-Disposition: form-data; name="file"; ${field}\r\n` +
+                    `Content-Type: application/json\r\n\r\n${content}\r\n--upload--\r\n` : '--upload--\r\n',
+            });
+            assert.equal(response.statusCode, status, response.body);
+            return response.json();
+        };
+        assert.equal((await send('\uFEFF[{"label":"One"}]', 200)).successCount, 1);
+        assert.equal((await send('x'.repeat(10 * 1024 * 1024 + 1), 400)).message, 'El archivo supera el máximo de 10 MB');
+        const content = '[{"label":"Two"}]';
+        DraxConfig.set(CommonConfig.MaxUploadSize, content.length);
+        try {
+            assert.equal((await send(content, 200)).successCount, 1);
+            await send(content + ' ', 400);
+            DraxConfig.set(CommonConfig.MaxUploadSize, 1.5 * 1024 * 1024);
+            assert.equal((await send('x'.repeat(2 * 1024 * 1024), 400)).message, 'El archivo supera el máximo de 1.5 MB');
+        } finally {
+            DraxConfig.set(CommonConfig.MaxUploadSize, undefined);
+        }
+        assert.equal((await send('', 400, '')).message, 'Import file is required');
     });
 
     async function importCsv(content: string, query = '', url = records, status = 200) {

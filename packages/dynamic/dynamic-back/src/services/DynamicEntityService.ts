@@ -3,15 +3,21 @@ import {AbstractService} from '@drax/crud-back';
 import {TenantServiceFactory} from '@drax/identity-back';
 import type {IDraxFieldFilter} from '@drax/crud-share';
 import {NotFoundError, UnauthorizedError, ValidationError} from '@drax/common-back';
-import {dynamicFieldPaths, dynamicGlobalScope, dynamicScopedCollectionPrefix, normalizeDynamicTenantName} from '@drax/dynamic-share';
+import {
+    dynamicFieldPaths, dynamicGlobalScope, dynamicScopedCollectionPrefix, normalizeDynamicTenantName, resolveDynamicFieldDefault,
+} from '@drax/dynamic-share';
 import type {DynamicEntityInput, DynamicField} from '@drax/dynamic-share';
 import type {StoredDynamicEntity} from '../interfaces/DynamicEntityRepository.js';
 import type {DynamicEntityMongoRepository} from '../repository/mongo/DynamicEntityMongoRepository.js';
-import {DynamicEntityInputSchema, DynamicPhysicalCollectionSchema, parseDynamicEntitySchema, PublishDynamicEntitySchema} from '../schemas/DynamicEntitySchema.js';
+import {
+    DynamicEntityInputSchema, DynamicPhysicalCollectionSchema, exceedsIndexLimit, parseDynamicEntitySchema, PublishDynamicEntitySchema,
+} from '../schemas/DynamicEntitySchema.js';
 import {DynamicEntityConflict} from './DynamicEntityConflict.js';
 
-function fieldConstraints({required, dateFormat, default: value, options, min, max, minLength, maxLength}: DynamicField) {
-    return {required, dateFormat, value, options, min, max, minLength, maxLength};
+function fieldConstraints(field: DynamicField) {
+    const {required, dateFormat, options, min, max, minLength, maxLength} = field;
+    // A default that never applied can be corrected or removed.
+    return {required, dateFormat, value: resolveDynamicFieldDefault(field), options, min, max, minLength, maxLength};
 }
 
 function assertCompatible(previous: DynamicField[], next: DynamicField[], state: 'archived' | 'empty' | 'populated') {
@@ -144,6 +150,10 @@ export class DynamicEntityService extends AbstractService<StoredDynamicEntity, D
         let current = await this.current(id, tenantId);
         if (current.status === 'published') return current;
         const {identifier, label, collection, fields} = current;
+        // No index was created for this draft, so it can be edited again.
+        if (current.status === 'draft' && current.provisioning && exceedsIndexLimit(fields)) {
+            await this.repository.change(current, {$unset: {provisioning: 1}});
+        }
         parseDynamicEntitySchema(PublishDynamicEntitySchema, {identifier, label, collection, fields});
         await this.repository.ensureIndexes();
         if (current.status === 'draft' && !current.provisioning) {

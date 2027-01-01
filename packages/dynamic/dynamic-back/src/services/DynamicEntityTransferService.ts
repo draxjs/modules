@@ -3,7 +3,7 @@ import {z} from 'zod';
 import {format, parseString} from 'fast-csv';
 import {BadRequestError, ValidationError} from '@drax/common-back';
 import {dynamicFieldPaths, formatDynamicRecordDates} from '@drax/dynamic-share';
-import type {DynamicEntityRecordInput, DynamicField} from '@drax/dynamic-share';
+import type {DynamicEntityRecord, DynamicEntityRecordInput, DynamicField} from '@drax/dynamic-share';
 import type {IDraxFindOptions} from '@drax/crud-share';
 import type {DynamicEntityRecordMongoRepository} from '../repository/mongo/DynamicEntityRecordMongoRepository.js';
 import type {DynamicEntityFileMongoRepository} from '../repository/mongo/DynamicEntityFileMongoRepository.js';
@@ -126,6 +126,10 @@ export class DynamicEntityTransferService {
         return this.files.read(id, allowed);
     }
 
+    deleteFiles() {
+        return this.files.deleteAll();
+    }
+
     async export(options: ExportOptions) {
         const start = Date.now();
         const columns = this.query.exportColumns(options.headers ?? []);
@@ -209,8 +213,11 @@ export class DynamicEntityTransferService {
         return {paths, rows, delimiter, metadata, headerError};
     }
 
-    async import(content: string, kind: 'CSV' | 'JSON', separator?: string) {
+    async import(
+        content: string, kind: 'CSV' | 'JSON', separator?: string, onCreated?: (item: DynamicEntityRecord) => unknown,
+    ) {
         const start = Date.now();
+        content = content.replace(/^\uFEFF/, '');
         const csv = kind === 'CSV' ? await this.csv(content, separator) : undefined;
         const service = csv ? this.service.withCreateErrorMap(csvValidationError) : this.service;
         let rows: unknown[];
@@ -251,7 +258,8 @@ export class DynamicEntityTransferService {
                 } else {
                     input = row as DynamicEntityRecordInput;
                 }
-                await service.create(input);
+                const item = await service.create(input);
+                onCreated?.(item);
                 successCount++;
                 results.push({row: index + 1, status: 'success'});
             } catch (error) {

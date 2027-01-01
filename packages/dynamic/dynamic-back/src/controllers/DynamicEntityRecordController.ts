@@ -2,10 +2,11 @@ import {Readable} from 'node:stream';
 import {StringDecoder} from 'node:string_decoder';
 import {AbstractFastifyController} from '@drax/crud-back';
 import type {CustomRequest} from '@drax/crud-back';
-import {BadRequestError, CommonController, ForbiddenError, UnauthorizedError} from '@drax/common-back';
+import {BadRequestError, CommonConfig, CommonController, DraxConfig, ForbiddenError, UnauthorizedError} from '@drax/common-back';
 import {dynamicEntityApiPath, objectIdPattern} from '@drax/dynamic-share';
 import type {z} from 'zod';
 import type {DynamicEntityRecord, DynamicEntityRecordInput} from '@drax/dynamic-share';
+import type {IDraxFieldFilter} from '@drax/crud-share';
 import type {FastifyReply, FastifyRequest} from 'fastify';
 import {DynamicEntityServiceFactory} from '../factory/services/DynamicEntityServiceFactory.js';
 import {DynamicEntityRecordServiceFactory} from '../factory/services/DynamicEntityRecordServiceFactory.js';
@@ -36,6 +37,7 @@ async function* jsonText(stream: Readable) {
     }
 }
 
+const defaultImportSize = 10 * 1024 * 1024;
 const {View, Create, Update, Delete, DeleteAll} = DynamicEntityRecordPermissions;
 
 function parseRequest<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -95,7 +97,7 @@ export class DynamicEntityRecordController extends CommonController {
                 });
                 const {records, transfer} = DynamicEntityRecordServiceFactory.forRequest(entity, tenant);
                 const basePath = dynamicEntityApiPath(entity.tenantSlug, entity.identifier) + '/records';
-                const crud = new DynamicRecordCrudController(records, transfer, basePath);
+                const crud = new DynamicRecordCrudController(records, transfer, basePath, `${entity.tenantSlug}/${entity.identifier}`);
                 return await crud[action](req, reply);
             } catch (error) {
                 return this.replyError(error, reply);
@@ -129,16 +131,42 @@ class DynamicRecordCrudController extends AbstractFastifyController<DynamicEntit
         private records: DynamicEntityRecordService,
         private transfer: DynamicEntityTransferService,
         private basePath: string,
+        private entityKey: string,
     ) {
         super(records, DynamicEntityRecordPermissions, 'DynamicEntityRecord');
     }
+
+    // Entity fields admit letters and symbols that Crud rejects. DynamicRecordQuery checks them against the definition.
+    protected parseFilters(stringFilters: string): IDraxFieldFilter[] {
+        if (!stringFilters) return [];
+        const fields: string[] = [];
+        const aliased = stringFilters.split('|').map((filter, index) => {
+            const end = filter.indexOf(';');
+            if (end < 1) throw new BadRequestError('Invalid filters format');
+            fields.push(filter.slice(0, end));
+            return index + filter.slice(end);
+        }).join('|');
+        return super.parseFilters(aliased).map(filter => ({...filter, field: fields[Number(filter.field)]}));
+    }
+
+    protected assertFieldName() {}
 
     all() {
         return this.records.fetchAll();
     }
 
-    async deleteAll() {
+    async deleteAll(request: CustomRequest) {
+        // Exports hold copies of the records.
+        await this.transfer.deleteFiles();
         const deletedCount = await this.records.deleteAll();
+        if (deletedCount) {
+            const requestData = this.extractRequestData(request);
+            this.eventEmitter.emitCrudEvent({
+                action: 'deletedAll', entity: this.entityName, preItem: null, postItem: null, timestamp: new Date(),
+                detail: `User ${requestData.user.username} deleted all ${this.entityName} in ${this.entityKey} (${deletedCount}).`,
+                ...requestData,
+            });
+        }
         return {deletedCount};
     }
 
@@ -161,12 +189,17 @@ class DynamicRecordCrudController extends AbstractFastifyController<DynamicEntit
         let format = request.query.format;
         let content: string;
         if (multipart.isMultipart?.()) {
+            const fileSize: number = DraxConfig.getOrLoad(CommonConfig.MaxUploadSize, 'number') ?? defaultImportSize;
             try {
-                const upload = await multipart.file({limits: {fileSize: 10 * 1024 * 1024}});
+                const upload = await multipart.file({limits: {fileSize}});
                 if (!upload) throw new BadRequestError('Import file is required');
                 format ??= upload.filename.split('.').pop()?.toUpperCase();
                 content = (await upload.toBuffer()).toString('utf8');
-            } catch {
+            } catch (error) {
+                if (error instanceof BadRequestError) throw error;
+                if (error.code === 'FST_REQ_FILE_TOO_LARGE') {
+                    throw new BadRequestError(`El archivo supera el máximo de ${Number((fileSize / 1024 / 1024).toFixed(2))} MB`);
+                }
                 throw new BadRequestError('Unable to read the import file');
             }
         } else if (Array.isArray(request.body)) {
@@ -176,7 +209,8 @@ class DynamicRecordCrudController extends AbstractFastifyController<DynamicEntit
             throw new BadRequestError('Import file or JSON array is required');
         }
         if (format !== 'CSV' && format !== 'JSON') throw new BadRequestError('Invalid import format');
-        const {id, ...response} = await this.transfer.import(content, format, request.query.separator);
+        const {id, ...response} = await this.transfer.import(content, format, request.query.separator,
+            item => this.onCreated(request, item));
         return {...response, url: `${this.basePath}/files/${id}`};
     }
 

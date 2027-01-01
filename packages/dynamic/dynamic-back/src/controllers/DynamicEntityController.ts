@@ -110,8 +110,11 @@ export class DynamicEntityController extends AbstractFastifyController<StoredDyn
     async transition(action: 'publish' | 'archive', request: CustomRequest, reply: FastifyReply) {
         try {
             this.assertUpdatePermission(request);
-            this.assertTenant(await this.definitions.findById(request.params.id), request.rbac);
-            return await this.definitions[action](request.params.id, request.rbac.tenantId);
+            const before = await this.definitions.findById(request.params.id);
+            this.assertTenant(before, request.rbac);
+            const item = await this.definitions[action](request.params.id, request.rbac.tenantId);
+            if (item.status !== before.status) this.onUpdated(request, before, item);
+            return item;
         } catch (error) {
             return this.replyError(error, reply);
         }
