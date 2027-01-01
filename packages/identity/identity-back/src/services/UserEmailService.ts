@@ -1,4 +1,4 @@
-import {EmailTransportConfig, EmailLayoutServiceFactory, EmailTransportServiceFactory} from "@drax/email-back"
+import {EmailLayoutServiceFactory, EmailTransportServiceFactory} from "@drax/email-back"
 import {CommonConfig, DraxConfig} from "@drax/common-back";
 import type {SendMailOptions} from "nodemailer";
 
@@ -21,11 +21,8 @@ class UserEmailService {
         <a href="${baseurl}/api/users/verify-email/${emailCode}" style="color: #333333; text-decoration: none; border: 1px solid #333333; padding: 10px 20px; text-align: center; text-decoration: none; display: inline-block;">Verificar Email</a>
         `
 
-        const emailFrom = DraxConfig.getOrLoad(EmailTransportConfig.authUsername)
-
         const emailOptions : SendMailOptions = {
             subject: "Verificación de Email",
-            from: emailFrom,
             to: emailTo,
             html: emailLayout.html(body)
         }
@@ -58,11 +55,8 @@ class UserEmailService {
      
         `
 
-        const emailFrom = DraxConfig.getOrLoad(EmailTransportConfig.authUsername)
-
         const emailOptions : SendMailOptions = {
             subject: "Recuperación de Contraseña",
-            from: emailFrom,
             to: emailTo,
             html: emailLayout.html(body)
         }

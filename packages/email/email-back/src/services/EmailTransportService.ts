@@ -1,9 +1,7 @@
 import nodemailer from 'nodemailer';
 
 import type {Transporter, SendMailOptions} from "nodemailer";
-import type SMTPPool from "nodemailer/lib/smtp-pool";
-import type SMTPTransport from "nodemailer/lib/smtp-transport";
-import type {TransportGmailConfig, TransportSmtpConfig} from "../interfaces/ITransportConfig";
+import type {TransportAuth, TransportGmailConfig, TransportSmtpConfig} from "../interfaces/ITransportConfig.js";
 
 
 class EmailTransportService {
@@ -27,44 +25,46 @@ class EmailTransportService {
 
 
     prepareTransportGmail(config: TransportGmailConfig): any {
-        this.transporter = nodemailer.createTransport({
+        this.transporter = this.createTransporter({
             service: 'gmail',
-            auth: {
-                user: config.auth.user,
-                pass: config.auth.pass
-            }
-        });
+            auth: this.prepareAuth(config.auth)
+        }, config);
     }
 
 
     prepareTransportSmtp(config: TransportSmtpConfig): any {
-        const transportConfig: SMTPTransport.Options | SMTPPool.Options = {
-            host: config.host,
-            port: config.port,
-            secure: config.secure,
+        //Nodemailer replaces the host, port and secure options with those of the service
+        const server = config.service && !config.host
+            ? {service: config.service}
+            : {host: config.host, port: config.port, secure: config.secure};
+
+        this.transporter = this.createTransporter({
+            ...server,
             ignoreTLS: config.ignoreTLS,
-            auth: (config.auth?.user && config.auth?.pass) ? {
-                type: config.auth.type ? config.auth.type : 'login',
-                user: config.auth.user,
-                pass: config.auth.pass
-            } : undefined
-        };
-
-        if (config.rateDelta !== undefined || config.rateLimit !== undefined) {
-            this.transporter = nodemailer.createTransport({
-                ...transportConfig,
-                pool: true,
-                rateDelta: config.rateDelta,
-                rateLimit: config.rateLimit
-            });
-            return;
-        }
-
-        this.transporter = nodemailer.createTransport(transportConfig);
+            auth: this.prepareAuth(config.auth)
+        }, config);
     }
 
 
-    sendEmail(options: SendMailOptions): Promise<any> {
+    private prepareAuth(auth: TransportAuth | null) {
+        if (auth?.type === 'oauth2') {
+            return {...auth};
+        }
+        return auth?.user && auth?.pass ? {type: 'login', user: auth.user, pass: auth.pass} : undefined;
+    }
+
+
+    private createTransporter(options: Record<string, any>, {rateDelta, rateLimit}: TransportGmailConfig | TransportSmtpConfig): Transporter {
+        //The rate limit only works with a pool of connections
+        if (rateDelta !== undefined || rateLimit !== undefined) {
+            //Each connection sends its first email before checking the limit: there cannot be more connections than emails allowed
+            options = {...options, pool: true, maxConnections: Math.min(rateLimit || 5, 5), rateDelta, rateLimit};
+        }
+        return nodemailer.createTransport(options);
+    }
+
+
+    async sendEmail(options: SendMailOptions): Promise<any> {
 
         if(!this.transporter){
             throw new Error('Transporter is not initialized')
@@ -82,11 +82,10 @@ class EmailTransportService {
             throw new Error('No subject provided')
         }
 
-        if(!options.from){
-            options.from = this.transporterConfig.auth.user
-        }
-
-        return this.transporter.sendMail(options);
+        return this.transporter.sendMail({
+            ...options,
+            from: options.from || this.transporterConfig.from || this.transporterConfig.auth?.user
+        });
     }
 
 }

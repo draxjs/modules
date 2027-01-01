@@ -15,5 +15,4 @@
 
 - `EmailLayoutServiceFactory`
 - `EmailTransportServiceFactory`
-- `EmailTransportConfig.authUsername`
 - `CommonConfig.BaseUrl`

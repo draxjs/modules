@@ -1,4 +1,4 @@
-import {IEmailLayout} from "../interfaces/IEmailLayout";
+import type {IEmailLayout} from "../interfaces/IEmailLayout.js";
 
 
 class EmailLayoutService {
@@ -11,11 +11,11 @@ class EmailLayoutService {
             maxWidth: "800px",
             headerCentered: true,
             headerBgColor: "#f4f4f4",
-            headerColor: "#111111",
+            headerColor: "#333333",
             headerImage: "",
             headerImageStyle: "width: auto; height: auto; display: block; margin: 0 auto;",
             headerTitle: "",
-            headerTitleStyle: "font-size: 28px; color: #333333; margin: 10px; font-weight: 700; display: inline-block;",
+            headerTitleStyle: "font-size: 28px; margin: 10px; font-weight: 700; display: inline-block;",
             headerLogo: "",
             headerLogoStyle: "max-height: 50px; display: block; margin: 10px auto;",
             footerBgColor: "#f4f4f4",
@@ -35,7 +35,7 @@ class EmailLayoutService {
 
     get header() {
         let header = `<tr style="background-color: ${this.options.headerBgColor}">
-        <td style="${this.options.headerCentered ? 'text-align: center;' : ''} vertical-align: middle;">`
+        <td style="${this.options.headerCentered ? 'text-align: center;' : ''} vertical-align: middle; color: ${this.options.headerColor};">`
 
         if (this.options.headerImage) {
             header += `<img src="${this.options.headerImage}" 
@@ -43,7 +43,7 @@ class EmailLayoutService {
                             style="${this.options.headerImageStyle}"
                         />`
         } else if (this.options.headerLogo && this.options.headerTitle) {
-            header += `<table style="display: inline-table; text-align: left;">
+            header += `<table style="display: inline-table; text-align: left; color: ${this.options.headerColor};">
                         <tr>
                           <td style="vertical-align: middle; padding: 10px;">
                             <img src="${this.options.headerLogo}" 
@@ -112,7 +112,8 @@ class EmailLayoutService {
                 <!-- FOOTER -->
                 ${this.footer}
             </table>
-            </body>`
+            </body>
+            </html>`
     }
 
 
