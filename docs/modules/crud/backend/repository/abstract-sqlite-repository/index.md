@@ -84,7 +84,9 @@ La implementación SQL de `groupBy`:
 - detecta campos numéricos si el tipo es `INTEGER`, `REAL` o `NUMERIC`
 - suma campos numéricos con `SUM(...)`
 - agrupa fechas usando `strftime(...)` según `dateFormat`
+- agrupa por campos internos de una columna de `jsonFields`, como `user.username`, y devuelve esas columnas como objetos
 - agrega `COUNT(*) as count`
+- carga las relaciones de `populateFields` incluidas en `fields`, sin sus columnas de contraseñas, secretos, tokens ni códigos de verificación
 - ordena siempre por `count DESC`
 
 ## Particularidades visibles en código

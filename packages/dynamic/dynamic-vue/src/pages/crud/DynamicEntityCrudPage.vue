@@ -248,7 +248,8 @@ async function transition(item: DynamicEntity, action: 'publish' | 'archive') {
     <template #field.fields="{form, modelValue, setValue}">
       <v-alert v-if="recordCheckFailed" type="warning" class="mb-3">{{ t('dynamicentity.recordCheckFailed') }}</v-alert>
       <dynamic-field-editor :entity-name="entity.name" :model-value="modelValue ?? []"
-                            :published="!!publishedId" :has-records="hasRecords"
+                            :published="operation === 'edit' && form.status !== 'draft'" :archived="form.status === 'archived'"
+                            :has-records="form.status === 'published' && hasRecords"
                             :unique-locked="operation === 'edit' && form.status !== 'draft'"
                             :readonly="operation === 'view' || operation === 'delete'" @update:model-value="setValue" />
     </template>

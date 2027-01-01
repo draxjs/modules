@@ -6,6 +6,7 @@ const messages = {
                 created: 'Created',
                 updated: 'Updated',
                 deleted: 'Deleted',
+                exported: 'Exported',
                 loggedIn: 'Logged In',
                 loggedOut: 'Logged Out',
             }
@@ -18,6 +19,7 @@ const messages = {
                 created: 'Creado',
                 updated: 'Actualizado',
                 deleted: 'Eliminado',
+                exported: 'Exportado',
                 loggedIn: 'Iniciado Sesión',
                 loggedOut: 'Cerrado Sesión',
             }

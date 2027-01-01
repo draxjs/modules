@@ -2,14 +2,14 @@
 
 ## Propósito
 
-`createAuditDashboard()` devuelve la configuración de un `IDashboardBase` para explorar auditoría por agrupaciones.
+`createAuditDashboard(t)` recibe la función de traducción y devuelve la configuración de un `IDashboardBase` para explorar auditoría por agrupaciones.
 
 ## Cards incluidas
 
-- `User Entity Action`: tabla agrupada por `user`, `entity` y `action`
-- `User Audits`: pie chart agrupado por `user`
-- `Entity Audits`: pie chart agrupado por `entity`
-- `Action Audits`: pie chart agrupado por `action`
+- `audit.card.userEntityAction`: tabla agrupada por `user`, `entity` y `action`
+- `audit.card.user`: pie chart agrupado por `user`
+- `audit.card.entity`: pie chart agrupado por `entity`
+- `audit.card.action`: pie chart agrupado por `action`
 
 ## Detalles
 

@@ -42,8 +42,10 @@ class AuditCrud extends EntityCrud implements IEntityCrud {
             {title: 'createdAt',key:'createdAt', align: 'start'},
             {title: 'action',key:'action', align: 'start'},
             {title: 'entity',key:'entity', align: 'start'},
+            {title: 'resourceId',key:'resourceId', align: 'start'},
             {title: 'tenant',key:'tenant', align: 'start'},
             {title: 'user',key:'user', align: 'start'},
+            {title: 'apiKey',key:'apiKey', align: 'start'},
             {title: 'ip',key:'ip', align: 'start'},
             {title: 'userAgent',key:'userAgent', align: 'start'},
             {title: 'changes',key:'changes', align: 'start'},
@@ -54,10 +56,7 @@ class AuditCrud extends EntityCrud implements IEntityCrud {
     }
 
     get selectedHeaders(): string[] {
-        return this.headers
-            .filter(header => ['detail','sessionId','requestId','userAgent','ip'].includes(header.key))
-            .map(header => header.key)
-
+        return ['createdAt', 'action', 'entity', 'tenant', 'user', 'changes']
     }
 
     get actionHeaders(): IEntityCrudHeader[] {
@@ -99,12 +98,13 @@ class AuditCrud extends EntityCrud implements IEntityCrud {
         return [
             {name: 'action', type: 'string', label: 'action', default: ''},
             {name: 'entity', type: 'string', label: 'entity', default: ''},
+            {name: 'resourceId', type: 'string', label: 'resourceId', default: ''},
             {
                 name: 'user',
                 type: 'object',
                 label: 'user',
                 refDisplay:'username',
-                default: {"id": "''", "username": "''", "rolName": "''"},
+                default: {"id": "", "username": "", "rolName": ""},
                 objectFields: [{name: 'id', type: 'string', label: 'id', default: ''},
                     {name: 'username', type: 'string', label: 'username', default: ''},
                     {name: 'rolName', type: 'string', label: 'rolName', default: ''}]
@@ -127,7 +127,15 @@ class AuditCrud extends EntityCrud implements IEntityCrud {
                 name: 'tenant',
                 type: 'object',
                 label: 'tenant',
-                default: {"id": "''", "name": "''"},
+                default: {"id": "", "name": ""},
+                objectFields: [{name: 'id', type: 'string', label: 'id', default: ''},
+                    {name: 'name', type: 'string', label: 'name', default: ''}]
+            },
+            {
+                name: 'apiKey',
+                type: 'object',
+                label: 'apiKey',
+                default: {"id": "", "name": ""},
                 objectFields: [{name: 'id', type: 'string', label: 'id', default: ''},
                     {name: 'name', type: 'string', label: 'name', default: ''}]
             }
@@ -136,17 +144,19 @@ class AuditCrud extends EntityCrud implements IEntityCrud {
 
     get filters(): IEntityCrudFilter[] {
         return [
-            //{name: '_id', type: 'string', label: 'ID', default: '', operator: 'eq' },
+            {name: 'createdAt', type: 'date', label: 'createdAt', default: null, operator: 'range', endOfDay: true},
             {name: 'action', type: 'string', label: 'action', default: '', operator: 'eq'},
             {name: 'entity', type: 'string', label: 'entity', default: '', operator: 'eq'},
+            {name: 'resourceId', type: 'string', label: 'resourceId', default: '', operator: 'eq'},
             {name: 'tenant.name', type: 'string', label: 'tenant', default: '', operator: 'eq'},
             {
                 name: 'user.username',
                 type: 'string',
-                label: 'Username',
+                label: 'username',
                 default: '',
                 operator:'eq'
             },
+            {name: 'apiKey.name', type: 'string', label: 'apiKey', default: '', operator: 'eq'},
             {name: 'ip', type: 'string', label: 'ip', default: '', operator: 'eq'},
             {name: 'userAgent', type: 'string', label: 'userAgent', default: '', operator: 'eq'},
         ]
@@ -186,8 +196,10 @@ class AuditCrud extends EntityCrud implements IEntityCrud {
             'createdAt',
             'action',
             'entity',
+            'resourceId',
             'tenant',
             'user',
+            'apiKey',
             'ip',
             'userAgent',
             'changes',
@@ -203,8 +215,10 @@ class AuditCrud extends EntityCrud implements IEntityCrud {
             'audit.field.createdAt',
             'audit.field.action',
             'audit.field.entity',
+            'audit.field.resourceId',
             'audit.field.tenant',
             'audit.field.user',
+            'audit.field.apiKey',
             'audit.field.ip',
             'audit.field.userAgent',
             'audit.field.changes',

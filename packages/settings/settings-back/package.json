@@ -32,7 +32,8 @@
     "@drax/crud-back": "^3.79.0",
     "@drax/crud-share": "^3.79.0",
     "@drax/email-back": "^3.79.0",
-    "@drax/identity-share": "^3.79.0"
+    "@drax/identity-share": "^3.79.0",
+    "mongoose-lean-virtuals": "^1.1.0"
   },
   "peerDependencies": {
     "better-sqlite3": "^11.0.0 || ^12.0.0",

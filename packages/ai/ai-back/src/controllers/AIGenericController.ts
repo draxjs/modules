@@ -106,7 +106,7 @@ class AIGenericController extends CommonController {
                 return reply.status(400).send({message: e.message})
             }
 
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -136,7 +136,7 @@ class AIGenericController extends CommonController {
                 })
             }
 
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 

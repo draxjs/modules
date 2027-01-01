@@ -22,6 +22,8 @@ const {t} = useI18n()
 
 const emit = defineEmits(['update:modelValue', 'save', 'cancel']);
 
+const DEFAULT_HEIGHT = 450
+
 // Create a local reactive copy
 const form = ref<IDashboardCard>(JSON.parse(JSON.stringify(props.modelValue)));
 
@@ -87,7 +89,7 @@ watch(() => props.modelValue, (newVal) => {
 
 // Ensure nested objects exist to avoid v-model errors
 const ensureStructure = () => {
-  if (!form.value.layout) form.value.layout = {cols: 12, sm: 12, md: 12, lg: 12, height: 450, cardVariant: 'elevated'};
+  if (!form.value.layout) form.value.layout = {cols: 12, sm: 12, md: 12, lg: 12, height: DEFAULT_HEIGHT, cardVariant: 'elevated'};
   if (!form.value.groupBy) form.value.groupBy = {fields: [], dateFormat: 'day', render: 'pie'};
   if (!form.value.paginate) form.value.paginate = {columns: [], orderBy: '', order: ''};
   if (!form.value.filters) form.value.filters = [];
@@ -96,6 +98,9 @@ ensureStructure();
 
 const save = () => {
   const payload = form.value
+  //El campo de texto entrega la altura como string, y al limpiar un select queda null
+  payload.layout!.height = Number(payload.layout!.height) || DEFAULT_HEIGHT
+  payload.groupBy!.dateFormat = payload.groupBy!.dateFormat || 'day'
   payload.filters = expandRangeFilters(filters.value
       .filter((filter: IEntityCrudFilter) => filter.name && filter.operator)
       .map((filter: IEntityCrudFilter) => ({
@@ -184,7 +189,7 @@ const {
 
 
           <v-col cols="12" md="6" lg="6">
-            <v-text-field v-if="form.layout" v-model="form.layout!.height" label="Altura" variant="outlined"
+            <v-text-field v-if="form.layout" v-model="form.layout!.height" type="number" min="1" label="Altura" variant="outlined"
                           density="compact" hide-details="auto" class="mb-3"></v-text-field>
           </v-col>
 

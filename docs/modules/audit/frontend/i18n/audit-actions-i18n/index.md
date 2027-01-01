@@ -9,6 +9,7 @@
 - `created`
 - `updated`
 - `deleted`
+- `exported`
 - `loggedIn`
 - `loggedOut`
 

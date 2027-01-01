@@ -23,7 +23,7 @@ vi.mock('./buttons/CrudCreateOnTheFlyButton.vue', () => ({
 
 const SelectStub = defineComponent({
   name: 'Selector',
-  props: ['modelValue', 'items', 'itemValue', 'itemTitle', 'multiple', 'chips'],
+  props: ['modelValue', 'items', 'itemValue', 'itemTitle', 'multiple', 'chips', 'readonly'],
   emits: ['update:modelValue', 'update:search'],
   setup(props, {slots}) {
     return () => h('div', [
@@ -58,6 +58,18 @@ function setupField(config: Record<string, any> = {}, modelValue: any = '', extr
   })
   return {wrapper, provider, getRef}
 }
+
+describe('readonly references', () => {
+  it.each(['ref', 'refvalue', 'array.ref', 'array.refvalue'].flatMap(type => [
+    [type, false, true], [type, true, true], [type, false, false], [type, true, false],
+  ] as const))('%s with noFilter=%s and readonly=%s', async (type, noFilter, readonly) => {
+    const {wrapper} = setupField({type, noFilter, addOnTheFly: true}, type.startsWith('array.') ? ['1'] : '1', {readonly})
+    await flushPromises()
+    expect(wrapper.findComponent(SelectStub).props('readonly')).toBe(readonly)
+    expect(wrapper.findComponent({name: 'CrudCreateOnTheFlyButton'}).exists()).toBe(!readonly)
+    wrapper.unmount()
+  })
+})
 
 describe('array.refvalue fields', () => {
   it.each([false, true])('selects multiple names with noFilter=%s', async noFilter => {

@@ -8,7 +8,8 @@
 
 - nombre de entidad y menú
 - labels de campos como `entity`, `user`, `action`, `changes`, `requestId` y `resourceId`
-- permisos como `audit:view`, `audit:create`, `audit:update`, `audit:delete` y `audit:manage`
+- textos del tablero: `audit.from`, `audit.to` y `audit.card.*`
+- permisos `audit:view` y `audit:manage`
 
 ## Cuándo usarlo
 

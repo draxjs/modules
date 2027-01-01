@@ -9,7 +9,13 @@ const column = (name: string): SqliteTableField => ({name, type: "TEXT", unique:
 class BrandRepository extends AbstractSqliteRepository<any, any, any> {
     protected tableName: string = "Brand";
     protected populateFields = [];
-    protected tableFields: SqliteTableField[] = [column("name")];
+    protected tableFields: SqliteTableField[] = ["name", "code", "password", "recoveryCode", "emailCode", "phoneCode", "authSubject"].map(column);
+}
+
+class BoardRepository extends AbstractSqliteRepository<any, any, any> {
+    protected tableName: string = "Board";
+    protected populateFields = [];
+    protected tableFields: SqliteTableField[] = [column("identifier"), column("title")];
 }
 
 class ItemRepository extends AbstractSqliteRepository<any, any, any> {
@@ -85,5 +91,44 @@ describe("AbstractSqliteRepository queries", () => {
 
         assert.equal(await items.delete(item._id), true);
         assert.equal(await items.delete(item._id), false);
+    });
+
+    test("update keeps a column named identifier", async () => {
+        const file = `/tmp/${randomUUID()}.db`;
+        const boards = new BoardRepository(file);
+        boards.build();
+        const board = await boards.create({identifier: "sales", title: "Sales"});
+        const other = await boards.create({identifier: "users", title: "Users"});
+
+        const updated = await boards.update(board._id, {identifier: "sales-2", title: "New"});
+        assert.equal(updated.identifier, "sales-2");
+        assert.equal(updated.title, "New");
+
+        const partial = await boards.updatePartial(board._id, {title: "Partial"});
+        assert.equal(partial.identifier, "sales-2");
+        assert.equal(partial.title, "Partial");
+        assert.equal((await boards.findById(other._id)).title, "Users");
+    });
+
+    test("groupBy populates references without exposing credentials", async () => {
+        const {brands, items} = setup();
+        const acme = await brands.create({
+            name: "Acme", code: "AC", password: "x", recoveryCode: "x", emailCode: "x", phoneCode: "x", authSubject: "x"
+        });
+        await items.create({title: "x", brand: acme._id});
+        await items.create({title: "y", brand: acme._id});
+        await items.create({title: "z"});
+
+        const result = await items.groupBy({fields: ["brand"]});
+
+        assert.equal(result.length, 2);
+        assert.equal(result[0].count, 2);
+        assert.equal(result[0].brand._id, acme._id);
+        assert.equal(result[0].brand.name, "Acme");
+        assert.equal(result[0].brand.code, "AC");
+        for (const secret of ["password", "recoveryCode", "emailCode", "phoneCode", "authSubject"]) {
+            assert.equal(secret in result[0].brand, false, secret);
+        }
+        assert.equal(result[1].brand, null);
     });
 });

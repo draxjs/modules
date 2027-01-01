@@ -33,6 +33,8 @@ const AuditSchema = new mongoose.Schema<IAudit>({
     }
 }, {timestamps: true});
 
+AuditSchema.index({createdAt: -1});
+
 AuditSchema.plugin(uniqueValidator, {message: 'validation.unique'});
 AuditSchema.plugin(mongoosePaginate);
 

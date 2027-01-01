@@ -32,7 +32,7 @@ class UserLoginFailController extends AbstractFastifyController<IUserLoginFail, 
         try {
             throw new MethodNotAllowedError()
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
         return null;
     }
@@ -41,7 +41,7 @@ class UserLoginFailController extends AbstractFastifyController<IUserLoginFail, 
         try {
             throw new MethodNotAllowedError()
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
         return null;
     }
@@ -50,7 +50,7 @@ class UserLoginFailController extends AbstractFastifyController<IUserLoginFail, 
         try {
             throw new MethodNotAllowedError()
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
         return null;
     }
@@ -59,7 +59,7 @@ class UserLoginFailController extends AbstractFastifyController<IUserLoginFail, 
         try {
             throw new MethodNotAllowedError()
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 

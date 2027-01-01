@@ -11,7 +11,7 @@ class AuditSqliteRepository extends AbstractSqliteRepository<IAudit, IAuditBase,
     protected db: any;
     protected tableName: string = 'audits';
     protected dataBaseFile: string;
-    protected searchFields: string[] = [];
+    protected searchFields: string[] = ['entity', 'action', 'sessionId', 'requestId'];
     protected booleanFields: string[] = [];
     protected jsonFields: string[] = ["changes", "user", "tenant", "apiKey"];
     protected identifier: string = '_id';
@@ -34,7 +34,15 @@ class AuditSqliteRepository extends AbstractSqliteRepository<IAudit, IAuditBase,
         {name: "updatedAt", type: "TEXT", unique: false, primary: false},
     ]
 
+    //createdAt se asigna en create, para conservar la fecha del evento
+    hasCreatedAt() {
+        return false
+    }
 
+    async create(data: IAuditBase): Promise<IAudit> {
+        const createdAt = new Date(data.createdAt ?? Date.now()).toISOString()
+        return super.create({...data, createdAt})
+    }
 
     async prepareData(data: any) {
         if (!data) {

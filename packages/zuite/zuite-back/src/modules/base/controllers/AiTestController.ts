@@ -143,7 +143,7 @@ class AiTestController extends CommonController {
                 user: request.rbac?.userId ?? null,
             })
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 

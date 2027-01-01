@@ -31,7 +31,7 @@ class AuditController extends AbstractFastifyController<IAudit, IAuditBase, IAud
         try {
             throw new MethodNotAllowedError()
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
         return null;
     }
@@ -40,7 +40,7 @@ class AuditController extends AbstractFastifyController<IAudit, IAuditBase, IAud
         try {
             throw new MethodNotAllowedError()
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
         return null;
     }
@@ -49,7 +49,7 @@ class AuditController extends AbstractFastifyController<IAudit, IAuditBase, IAud
         try {
             throw new MethodNotAllowedError()
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
         return null;
     }
@@ -58,7 +58,7 @@ class AuditController extends AbstractFastifyController<IAudit, IAuditBase, IAud
         try {
             throw new MethodNotAllowedError()
         } catch (e) {
-            this.handleError(e, reply)
+            return this.replyError(e, reply)
         }
     }
 

@@ -16,5 +16,5 @@
 ## Detalles
 
 - aplica validación regex cuando existe `setting.regex`
-- usa `CrudAutocomplete` para settings de tipo `ref`
+- usa `CrudAutocomplete` para settings de tipo `ref`, con `entityValue` (default `_id`) y `entityText` (default `name`)
 - soporta modo readonly y modo edición

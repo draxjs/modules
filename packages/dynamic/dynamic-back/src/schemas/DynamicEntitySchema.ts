@@ -1,9 +1,9 @@
 import {mongoose, ValidationError} from '@drax/common-back';
 import {z} from 'zod';
 import {
-    collectionPattern, dynamicDateFormats, dynamicFieldTypes, dynamicOptionMaxLength, dynamicValueSchema,
+    collectionPattern, dynamicDateFormats, dynamicFieldPaths, dynamicFieldTypes, dynamicOptionMaxLength,
     hasValidDynamicOption, identifierPattern, isDynamicDate, multipleOptionsRequired, objectIdPattern,
-    supportsDynamicIndex, supportsDynamicUnique,
+    resolveDynamicFieldDefault, supportsDynamicIndex, supportsDynamicUnique,
 } from '@drax/dynamic-share';
 import type {DynamicField, DynamicFieldType} from '@drax/dynamic-share';
 
@@ -94,12 +94,18 @@ function fieldsSchema(depth: number): z.ZodType<DynamicField[]> {
             if (field.sortable && !type.sort) issue('sortable');
             if (field.groupable && (!type.group || (depth === 0 && field.name === 'count'))) issue('groupable');
             if (field.type === 'array.object' && field.fields?.some(hasPresentation)) issue('fields');
-            if (field.default !== undefined && typeof field.default !== 'string' &&
-                !dynamicValueSchema(field).safeParse(field.default).success) {
+            if (field.default !== undefined && resolveDynamicFieldDefault(field) === undefined) {
                 issue('default', 'validation.dynamic_default');
             }
         });
     });
+}
+
+// MongoDB allows 64 indexes per collection. _id and tenant with _id use two of them.
+const maxFieldIndexes = 62;
+
+export function exceedsIndexLimit(fields: DynamicField[]) {
+    return dynamicFieldPaths(fields).filter(([, field]) => field.unique || field.indexed).length > maxFieldIndexes;
 }
 
 const collectionName = z.string({error: issue => issue.input == null ? 'validation.required' : 'validation.dynamic_collection'})
@@ -115,7 +121,7 @@ export const DynamicEntitySchema = z.strictObject({
     tags: z.array(z.string()).optional(),
     strictImportHeaders: z.boolean().optional(),
     collection: DynamicPhysicalCollectionSchema.optional(),
-    fields: fieldsSchema(0),
+    fields: fieldsSchema(0).refine(fields => !exceedsIndexLimit(fields), 'validation.dynamic_indexes_limit'),
 });
 
 export const DynamicEntityUpdateSchema = DynamicEntitySchema.extend({

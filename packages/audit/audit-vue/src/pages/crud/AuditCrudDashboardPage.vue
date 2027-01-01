@@ -9,7 +9,7 @@ import AuditDashboard from "../../components/AuditDashboard.vue";
 import {useI18n} from "vue-i18n";
 
 const {t, te} = useI18n();
-const store = useCrudStore();
+const store = useCrudStore(AuditCrud.instance.name);
 const tabSelected = ref('crud');
 
 </script>
@@ -40,6 +40,10 @@ const tabSelected = ref('crud');
             {{ value?.name }}
           </template>
 
+          <template v-slot:item.apiKey="{value}">
+            {{ value?.name }}
+          </template>
+
           <template v-slot:item.action="{value}">
             {{ te('audit.action.'+value) ? t('audit.action.'+value) : value }}
           </template>
@@ -53,7 +57,7 @@ const tabSelected = ref('crud');
                 <span class="new-value">{{ change.new }}</span>
               </div>
             </div>
-            <span v-else class="no-changes">Sin cambios</span>
+            <span v-else class="no-changes">{{ t('audit.noChanges') }}</span>
           </template>
 
           <template v-slot:form>

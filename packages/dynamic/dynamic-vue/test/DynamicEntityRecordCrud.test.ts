@@ -26,3 +26,14 @@ it.each([0, 32])('sends the age filter for %s in the records request', async age
     params: expect.objectContaining({filters: `edad;eq;${age}`}),
   })
 })
+
+it('includes the whole last day only in datetime ranges', () => {
+  const field = {label: 'Date', required: false, column: true, filterable: true, searchable: false, sortable: false, groupable: false}
+  const entity = new DynamicEntityRecordCrud({
+    identifier: 'eventos', label: 'Eventos', tenantSlug: 'global',
+    permissions: {view: true, create: false, update: false, delete: false},
+    fields: [{...field, name: 'day', type: 'date'}, {...field, name: 'startsAt', type: 'datetime'}],
+  }, 'test', 'Invalid value')
+  expect(entity.filters.map(({name, operator, endOfDay}) => [name, operator, endOfDay]))
+    .toEqual([['day', 'range', undefined], ['startsAt', 'range', true]])
+})

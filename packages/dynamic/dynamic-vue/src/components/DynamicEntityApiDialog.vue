@@ -164,7 +164,7 @@ const endpoints = [
           <v-card variant="tonal" :title="t('dynamicentity.api.authTitle')" class="mb-4">
             <v-card-text>
               <ul class="ps-5 d-flex flex-column ga-2">
-                <li>{{ t('dynamicentity.api.authHeader') }} <code>Authorization: Bearer &lt;token&gt;</code></li>
+                <li>{{ t('dynamicentity.api.authHeader') }} <code>Authorization: &lt;apikey&gt;</code></li>
                 <li>{{ t('dynamicentity.api.authScope') }}</li>
                 <li>{{ t('dynamicentity.api.authPermission') }}</li>
               </ul>

@@ -5,6 +5,7 @@ import sqlite from 'better-sqlite3';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {CrudEventEmitter} from '@drax/crud-back';
 import {BadRequestError, COMMON, CommonConfig, DraxConfig} from '@drax/common-back';
 
 import IdentityConfig from '../../src/config/IdentityConfig.js';
@@ -60,6 +61,7 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
     const options = () => app.inject({method: 'GET', url: '/api/auth/registration-options'});
     const count = (table: 'users' | 'tenants' | 'user_password_history') =>
         (db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as {count: number}).count;
+    const nextEvent = () => new Promise<any>(resolve => CrudEventEmitter.getInstance().once('crud:event', resolve));
     const validation = (response: Awaited<ReturnType<typeof register>>, field: string, reason: string) => {
         expect(response.statusCode).toBe(422);
         expect(response.json()).toMatchObject({inputErrors: expect.arrayContaining([expect.objectContaining({field, reason})])});
@@ -177,9 +179,12 @@ describe('Registration tenant endpoints (source routes, Fastify and SQLite)', ()
 
     it('creates a trimmed tenant and persists the association, server role and inactive user', async () => {
         const body = payload({tenantName: '  New Company  '});
+        const event = nextEvent();
         const response = await register(body);
         expect(response.statusCode).toBe(200);
         expect(response.json()).toEqual({success: true, message: 'User registered successfully.', verificationEmailSent: true});
+        //Sin id y username, la auditoria rechaza el evento
+        expect(await event).toMatchObject({action: 'register', user: {id: expect.any(String), username: body.username}});
         const tenant = await TenantServiceFactory().findByName('New Company');
         const user = await UserServiceFactory().findByUsername(body.username);
         expect(user.tenant?._id.toString()).toBe(tenant._id.toString());

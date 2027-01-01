@@ -22,5 +22,6 @@
 
 - headers para fecha, acción, entidad, tenant, usuario y metadatos técnicos
 - fields para objetos anidados como `user`, `changes` y `tenant`
-- filtros por acción, entidad, tenant, usuario, IP y user agent
+- columnas iniciales: fecha, acción, entidad, tenant, usuario y cambios
+- filtros por rango de fechas, acción, entidad, recurso, tenant, usuario, API key, IP y user agent
 - formatos de exportación `CSV` y `JSON`

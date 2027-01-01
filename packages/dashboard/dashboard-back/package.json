@@ -14,10 +14,7 @@
     "clean": "rm -rf dist",
     "copygql": "copyfiles -u 1 ./**/*.graphql dist/",
     "tsc": "tsc -b tsconfig.json",
-    "test": "node --import tsx --test test/**/*",
-    "testService": "node --import tsx --test test/services/*.ts",
-    "testExports": "node --import tsx --test test/exports/*.ts",
-    "testWorkers": "node --import tsx --test test/workers/*.ts"
+    "test": "vitest run"
   },
   "author": "Cristian Incarnato & Drax Team",
   "license": "ISC",
@@ -34,10 +31,13 @@
   "devDependencies": {
     "@types/node": "^25.2.3",
     "copyfiles": "^2.4.1",
+    "fastify": "^5.7.4",
+    "mongodb-memory-server": "^10.1.4",
     "mongoose-paginate-v2": "^1.8.3",
     "ts-node": "^10.9.2",
     "tsc-alias": "^1.8.10",
-    "typescript": "^5.6.2"
+    "typescript": "^5.6.2",
+    "vitest": "^3.2.4"
   },
   "gitHead": "55eccb1f82bf0e09736f3fa701088a1a8162129a"
 }

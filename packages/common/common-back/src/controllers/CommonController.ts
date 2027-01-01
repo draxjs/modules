@@ -39,6 +39,12 @@ class CommonController{
         }
     }
 
+    //Devolver reply evita que Fastify responda dos veces cuando hay un hook onSend asincrónico
+    protected replyError(e: unknown, reply: any): any {
+        this.handleError(e, reply)
+        return reply
+    }
+
 
 }
 

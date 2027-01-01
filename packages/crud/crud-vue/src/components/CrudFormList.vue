@@ -294,7 +294,7 @@ function clearDragState() {
           </v-expansion-panel-text>
 
         </v-expansion-panel>
-        <v-btn :id="`crud-form-list-accordion-add-${field.name}`" icon @click="addItem" class="crud-form-list__add-button text-blue text--darken-3">
+        <v-btn v-if="!readonly" :id="`crud-form-list-accordion-add-${field.name}`" icon @click="addItem" class="crud-form-list__add-button text-blue text--darken-3">
           <v-icon>mdi-plus</v-icon>
         </v-btn>
 
@@ -307,7 +307,7 @@ function clearDragState() {
         <v-col cols="12" sm="12" md="12">
           <v-card variant="flat">
             <v-card-text>
-              <v-btn :id="`crud-form-list-chips-add-${field.name}`" color="primary" rounded="xl" @click="addItem"
+              <v-btn v-if="!readonly" :id="`crud-form-list-chips-add-${field.name}`" color="primary" rounded="xl" @click="addItem"
                      class="crud-form-list__chips-add-button text-blue text--darken-3 float-left mt-1 mr-2">
                 <v-icon>mdi-plus</v-icon>
                 {{ label }}
@@ -324,18 +324,18 @@ function clearDragState() {
                         :id="`crud-form-list-chip-${field.name}-${index}`"
                         :value="index" @click="menuSelect(item, index)"
                         :draggable="isSortable"
-                        :class="['crud-form-list__chip', {'crud-form-list--drag-over': dragOverIndex === index}]"
+                        :class="['crud-form-list__chip', {'pr-0': !readonly, 'crud-form-list--drag-over': dragOverIndex === index}]"
                         @dragstart="onDragStart(index)"
                         @dragenter.prevent="onDragEnter(index)"
                         @dragover.prevent
                         @drop.prevent="onDrop(index)"
                         @dragend="clearDragState"
-                        label class="pr-0" :color="indexSelected === index ? 'primary' : ''"
+                        label :color="indexSelected === index ? 'primary' : ''"
                 >
                   {{ getItemTitle(index) || (index) }}
 
                   <template v-slot:append>
-                    <v-btn variant="text" :id="`crud-form-list-chip-remove-${field.name}-${index}`" class="crud-form-list__chip-remove-button ml-2" density="compact"
+                    <v-btn v-if="!readonly" variant="text" :id="`crud-form-list-chip-remove-${field.name}-${index}`" class="crud-form-list__chip-remove-button ml-2" density="compact"
                            icon="mdi-close-circle"
                            @click="removeItem(index)"
                     ></v-btn>
@@ -418,7 +418,7 @@ function clearDragState() {
                 >
                   <template v-slot:append>
                     <v-icon v-if="isSortable" size="small" class="crud-form-list__drag-icon mr-2">mdi-drag</v-icon>
-                    <v-btn size="x-small" variant="text" color="red" icon="mdi-delete"
+                    <v-btn v-if="!readonly" size="x-small" variant="text" color="red" icon="mdi-delete"
                            :id="`crud-form-list-menu-remove-${field.name}-${index}`"
                            class="crud-form-list__remove-button"
                            @click="removeItem(index)"
@@ -433,7 +433,7 @@ function clearDragState() {
 
               </v-list>
 
-              <v-btn :id="`crud-form-list-menu-add-${field.name}`" variant="text" @click="addItem" class="crud-form-list__add-button text-blue text--darken-3 float-right my-2">
+              <v-btn v-if="!readonly" :id="`crud-form-list-menu-add-${field.name}`" variant="text" @click="addItem" class="crud-form-list__add-button text-blue text--darken-3 float-right my-2">
                 <v-icon>mdi-plus</v-icon>
               </v-btn>
             </v-card-text>

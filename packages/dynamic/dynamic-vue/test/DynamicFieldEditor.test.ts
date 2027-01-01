@@ -205,3 +205,52 @@ it('hides the default input for an object list but shows it for its subfield', (
   expect(inputs.map(input => input.element.value)).toEqual(['María'])
   wrapper.unmount()
 })
+
+it('keeps archived fields compatible while allowing their values to change', async () => {
+  setActivePinia(createPinia())
+  const i18n = createI18n({legacy: false, locale: 'es', missingWarn: false, messages: DynamicEntityI18n})
+  const field = (name: string, required: boolean) => ({name, label: name, type: 'string', required})
+  const wrapper = mount(DynamicFieldEditor, {
+    props: {entityName: 'DynamicEntity', published: true, archived: true, uniqueLocked: true, hasRecords: false,
+      modelValue: reactive([field('code', true), field('notes', false)])},
+    global: {
+      plugins: [i18n],
+      config: {warnHandler: () => {}},
+      stubs: {
+        'v-btn': {template: '<button />'},
+        'v-select': {template: '<input />'},
+        'v-switch': {template: '<input />'},
+        'v-text-field': {template: '<input />'},
+      },
+    },
+  })
+  const disabled = (label: string) => wrapper.get<HTMLInputElement>(`input[label="${label}"]`).element.disabled
+  const select = (index: number) => wrapper.findAll('.field-editor__select')[index].trigger('click')
+  for (const label of ['Nombre del campo', 'Tipo']) expect(disabled(label)).toBe(true)
+  expect(disabled('Valor por defecto')).toBe(false)
+  expect(wrapper.findAll<HTMLButtonElement>('button[icon="mdi-trash-can-outline"]').map(button => button.element.disabled)).toEqual([true, true])
+  expect(disabled('Obligatorio')).toBe(false)
+  wrapper.props('modelValue')[0].required = false
+  await wrapper.vm.$nextTick()
+  expect(disabled('Obligatorio')).toBe(false)
+  await select(1)
+  expect(disabled('Obligatorio')).toBe(true)
+  await wrapper.get('button[prepend-icon="mdi-plus"]').trigger('click')
+  await wrapper.setProps({modelValue: reactive(wrapper.emitted('update:modelValue')![0][0] as DynamicField[])})
+  await select(2)
+  expect(disabled('Nombre del campo')).toBe(false)
+  expect(disabled('Obligatorio')).toBe(true)
+  wrapper.unmount()
+})
+
+it.each([['abc', false], ['5', true]])('locks the default %s of a populated field: %s', (value, locked) => {
+  setActivePinia(createPinia())
+  const i18n = createI18n({legacy: false, locale: 'es', missingWarn: false, messages: DynamicEntityI18n})
+  const wrapper = mount(DynamicFieldEditor, {
+    props: {entityName: 'DynamicEntity', published: true, hasRecords: true,
+      modelValue: reactive([{name: 'age', label: 'Edad', type: 'number', default: value}])},
+    global: {plugins: [i18n], config: {warnHandler: () => {}}, stubs: {'v-text-field': {template: '<input />'}}},
+  })
+  expect(wrapper.get<HTMLInputElement>('input[label="Valor por defecto"]').element.disabled).toBe(locked)
+  wrapper.unmount()
+})

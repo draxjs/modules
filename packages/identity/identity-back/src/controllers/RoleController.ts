@@ -27,7 +27,7 @@ class RoleController extends AbstractFastifyController<IRole, IRoleBase, IRoleBa
             }
             return role
         } catch (e) {
-            this.handleError(e,reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -38,7 +38,7 @@ class RoleController extends AbstractFastifyController<IRole, IRoleBase, IRoleBa
             let roles = await roleService.fetchAll()
             return roles.filter(role => canManageRole(role, request.rbac))
         } catch (e) {
-            this.handleError(e,reply)
+            return this.replyError(e, reply)
         }
     }
 
@@ -48,7 +48,7 @@ class RoleController extends AbstractFastifyController<IRole, IRoleBase, IRoleBa
             let permissions = PermissionService.getPermissions()
             return permissions
         }catch (e){
-            this.handleError(e,reply)
+            return this.replyError(e, reply)
         }
     }
 

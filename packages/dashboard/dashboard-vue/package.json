@@ -12,6 +12,7 @@
     "src"
   ],
   "scripts": {
+    "test": "vitest run",
     "vue-tsc": "vue-tsc --noEmit",
     "type-check": "vue-tsc --noEmit",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix --ignore-path .gitignore",
@@ -35,11 +36,13 @@
     "@vitejs/plugin-vue": "^6.0.4",
     "@vue/test-utils": "^2.4.6",
     "@vue/tsconfig": "^0.8.1",
+    "jsdom": "^26.0.0",
     "pinia": "^3.0.4",
     "typescript": "5.9.3",
     "vite": "^7.3.1",
     "vitest": "^3.2.4",
     "vue": "^3.5.28",
+    "vue-router": "^4.0.0",
     "vue-tsc": "^3.2.4",
     "vuetify": "^3.11.8"
   },

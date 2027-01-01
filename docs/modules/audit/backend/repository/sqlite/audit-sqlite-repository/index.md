@@ -14,7 +14,9 @@
 ## Adaptaciones
 
 - `prepareData()` serializa a JSON los campos compuestos antes de guardar
-- `prepareItem()` deserializa esos campos al leer
+- `jsonFields` deserializa esos campos al leer
+- `create()` conserva el `createdAt` recibido
+- `search()` busca en `entity`, `action`, `sessionId` y `requestId`
 
 ## Cuándo usarlo
 

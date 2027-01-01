@@ -16,6 +16,7 @@
 
 ## Detalles de implementación
 
+- indexa `createdAt` en orden descendente
 - aplica `uniqueValidator`
 - aplica `mongoosePaginate`
 - define virtual `id` desde `_id`

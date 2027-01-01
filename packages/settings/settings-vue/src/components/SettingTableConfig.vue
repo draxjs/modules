@@ -169,6 +169,8 @@ const getEntity = computed(() => {
                           readonly
                           :model-value="getRefValue(item.value)"
                           :entity="getEntity(item.entity)"
+                          :item-value="item.entityValue || '_id'"
+                          :item-title="item.entityText || 'name'"
                           :field="{name: item.key, type: 'ref', label: item.label, default:null}"
                           :clearable="false"
                       ></crud-autocomplete>

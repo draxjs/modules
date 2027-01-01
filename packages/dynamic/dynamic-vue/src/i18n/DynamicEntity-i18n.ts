@@ -1,5 +1,6 @@
 export const DynamicEntityI18n = {
     en: {
+        audit: {action: {deletedAll: 'All records deleted'}},
         dynamicentity: {
             entity: 'Dynamic entities',
             menu: 'Entity designer',
@@ -152,6 +153,7 @@ export const DynamicEntityI18n = {
             dynamic_option_length: 'Each option can have at most 200 characters.',
             dynamic_options_limit: 'You can add at most 100 options per field.',
             dynamic_fields_limit: 'You can add at most 100 fields per list.',
+            dynamic_indexes_limit: 'At most 62 fields can be indexed or unique per entity.',
             dynamic_field_depth: 'You cannot add subfields at this level.',
             dynamic_unknown_fields: 'Remove unrecognized properties.',
             dynamic_multiple_options_required: '{name}: enter at least one option in Allowed values',
@@ -164,6 +166,7 @@ export const DynamicEntityI18n = {
         },
     },
     es: {
+        audit: {action: {deletedAll: 'Eliminación de todos los registros'}},
         dynamicentity: {
             entity: 'Entidades dinámicas',
             menu: 'Configurador de entidades',
@@ -316,6 +319,7 @@ export const DynamicEntityI18n = {
             dynamic_option_length: 'Cada opción admite hasta 200 caracteres.',
             dynamic_options_limit: 'Podés agregar hasta 100 opciones por campo.',
             dynamic_fields_limit: 'Podés agregar hasta 100 campos por lista.',
+            dynamic_indexes_limit: 'Podés marcar hasta 62 campos como indexados o únicos por entidad.',
             dynamic_field_depth: 'No podés agregar subcampos en este nivel.',
             dynamic_unknown_fields: 'Quitá las propiedades que el esquema no reconoce.',
             dynamic_multiple_options_required: '{name}: tenés que ingresar al menos una opción en Valores permitidos',
