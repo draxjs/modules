@@ -306,6 +306,7 @@ describe('Native LDAP login (source routes, real Drax services and SQLite)', () 
     function absent() {
         ldap.compare.mockRejectedValueOnce(new NoSuchObjectError());
         ldap.search.mockResolvedValueOnce({searchEntries: []});
+        ldap.bind.mockRejectedValueOnce(new InvalidCredentialsError());
     }
     const localLogin = () => login('ldap.user', localPassword);
 
@@ -322,9 +323,23 @@ describe('Native LDAP login (source routes, real Drax services and SQLite)', () 
         expect((await localLogin()).statusCode).toBe(200);
         absent();
         expect((await login()).statusCode).toBe(401);
-        expect(ldap.bind).not.toHaveBeenCalled();
+        expect(ldap.bind).toHaveBeenCalledTimes(2);
         expect(console.warn).toHaveBeenCalledWith('[LDAP]', expect.objectContaining({reason: 'not-found'}));
     });
+    it('authenticates a directory user whose entry is hidden from anonymous searches', async () => {
+        ldap.compare.mockRejectedValueOnce(new NoSuchObjectError());
+        ldap.search.mockResolvedValueOnce({searchEntries: []});
+        expect((await login()).statusCode).toBe(200);
+        expect(raw()).toMatchObject({authProvider: 'LDAP', authSubject: directoryEntry.dn, role: roleId});
+    });
+    it.each([new InvalidCredentialsError('account locked'), new Error('unexpected failure')])(
+        'denies fallback for a hidden entry when the bind fails with %s', async error => {
+            local();
+            ldap.compare.mockRejectedValueOnce(new NoSuchObjectError());
+            ldap.search.mockResolvedValueOnce({searchEntries: []});
+            ldap.bind.mockRejectedValueOnce(error);
+            expect((await localLogin()).statusCode).not.toBe(200);
+        });
     it('does not treat lack of anonymous visibility as proof of absence', async () => {
         local();
         ldap.compare.mockRejectedValueOnce(new NoSuchObjectError());

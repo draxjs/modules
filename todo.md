@@ -17,3 +17,10 @@
 - [ ] **Hacer configurable el idioma del HTML.** La plantilla declara siempre `lang="es"`. Ver `packages/email/email-back/src/services/EmailLayoutService.ts`.
 - [ ] **Probar OAuth2 con un proveedor real.** Los tests usan un servidor SMTP local; falta probar la renovación del token con Gmail o Microsoft.
 - [ ] **Quitar `@drax/email-back` de `settings-back`.** Está en sus dependencias, pero su código no lo usa. Ver `packages/settings/settings-back/package.json`.
+
+## Módulo LDAP
+
+- [ ] **Decidir si una cuenta local vinculada puede entrar tras borrarse del directorio.** Conserva su contraseña local y el último rol que le dio LDAP, así que el respaldo local la sigue aceptando. Los tests actuales lo esperan. Ver `auth` en `packages/identity/identity-back/src/services/UserService.ts`.
+- [ ] **Registrar los errores inesperados de `ldapLogin`.** La mutación responde `error.server` sin dejar rastro en el log, a diferencia de `auth`. Ver `packages/ldap/ldap-back/src/graphql/resolvers/ldap.resolvers.ts`.
+- [ ] **Traducir `error.externalAuthUnavailable`.** No tiene texto en ningún idioma y el usuario ve la clave en pantalla. Ver `packages/identity/identity-back/src/errors/ExternalAuthUnavailableError.ts`.
+- [ ] **Probar el bind con entradas ocultas en un directorio real.** El caso solo está cubierto con un cliente simulado; falta correr `testLdapIntegration`, que requiere Docker.
