@@ -1,6 +1,6 @@
 {
   "name": "@drax/ldap-share",
-  "version": "3.79.0",
+  "version": "3.80.0",
   "type": "module",
   "publishConfig": {
     "access": "public"
@@ -13,7 +13,7 @@
     "types"
   ],
   "dependencies": {
-    "@drax/identity-share": "^3.79.0"
+    "@drax/identity-share": "^3.80.0"
   },
   "scripts": {
     "prepublish": "tsc"

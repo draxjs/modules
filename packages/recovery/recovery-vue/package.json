@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "3.79.2",
+  "version": "3.80.0",
   "type": "module",
   "main": "./src/index.ts",
   "module": "./src/index.ts",
@@ -19,8 +19,8 @@
     "format": "prettier --write src/"
   },
   "dependencies": {
-    "@drax/identity-vue": "^3.79.2",
-    "@drax/recovery-front": "^3.79.1"
+    "@drax/identity-vue": "^3.80.0",
+    "@drax/recovery-front": "^3.80.0"
   },
   "peerDependencies": {
     "vue": "^3.5.28",

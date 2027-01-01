@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "3.79.1",
+  "version": "3.80.0",
   "type": "module",
   "main": "./src/index.ts",
   "module": "./src/index.ts",
@@ -21,7 +21,7 @@
   "dependencies": {
     "@drax/crud-front": "^3.79.0",
     "@drax/crud-share": "^3.79.0",
-    "@drax/dashboard-front": "^3.79.1",
+    "@drax/dashboard-front": "^3.80.0",
     "@drax/dashboard-share": "^3.79.0"
   },
   "peerDependencies": {

@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "3.79.2",
+  "version": "3.80.0",
   "type": "module",
   "main": "./src/index.ts",
   "module": "./src/index.ts",
@@ -24,12 +24,12 @@
     "format": "prettier --write src/"
   },
   "dependencies": {
-    "@drax/ai-front": "^3.79.1",
-    "@drax/ai-share": "^3.79.0",
-    "@drax/common-front": "^3.79.1",
+    "@drax/ai-front": "^3.80.0",
+    "@drax/ai-share": "^3.80.0",
+    "@drax/common-front": "^3.80.0",
     "@drax/crud-share": "^3.79.0",
-    "@drax/crud-vue": "^3.79.2",
-    "@drax/identity-vue": "^3.79.2"
+    "@drax/crud-vue": "^3.80.0",
+    "@drax/identity-vue": "^3.80.0"
   },
   "peerDependencies": {
     "pinia": "^3.0.4",
