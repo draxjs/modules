@@ -149,7 +149,7 @@ const emit = defineEmits(['updateValue'])
       @input="onInput"
   >
 
-    <template v-if="addOnTheFly" v-slot:append>
+    <template v-if="addOnTheFly && !readonly" v-slot:append>
       <crud-create-on-the-fly-button :id="`crud-autocomplete-create-${field.name}`" class="crud-autocomplete__create-button" :entity="entity" @created="onCreated"></crud-create-on-the-fly-button>
     </template>
 
@@ -218,7 +218,7 @@ const emit = defineEmits(['updateValue'])
       @input="onInput"
   >
 
-    <template v-if="addOnTheFly" v-slot:append>
+    <template v-if="addOnTheFly && !readonly" v-slot:append>
       <crud-create-on-the-fly-button :id="`crud-autocomplete-create-${field.name}`" class="crud-autocomplete__create-button" :entity="entity" @created="onCreated"></crud-create-on-the-fly-button>
     </template>
 

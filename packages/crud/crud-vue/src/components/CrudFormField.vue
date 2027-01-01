@@ -661,6 +661,7 @@ const hasHideDetails = computed(() => {
         v-model="valueModel"
         :multiple="true"
         :chips="true"
+        :readonly="readonly"
         :label="label"
         :hint="hint ?? field.hint"
         :persistent-hint="persistentHint ?? field.persistentHint"
