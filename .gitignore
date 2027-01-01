@@ -21,3 +21,4 @@ lerna-debug.log
 /.idea/
 /packages/ai/ai-back/.env
 /packages/zuite/zuite-back/files-bkp/
+/interno/
